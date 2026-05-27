@@ -5,6 +5,7 @@ import Login from "../pages/Login.jsx";
 import Dashboard from "../pages/Dashboard.jsx";
 import FarmerRegistration from "../pages/FarmerRegistration.jsx";
 import GroupRegistration from "../pages/GroupRegistration.jsx";
+import GroupManagement from "../pages/GroupManagement.jsx";
 import VoucherAllocation from "../pages/VoucherAllocation.jsx";
 import AgroDealerPortal from "../pages/AgroDealerPortal.jsx";
 import Reports from "../pages/Reports.jsx";
@@ -42,6 +43,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute roles={["admin", "officer"]}>
               <GroupRegistration />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="groups/manage"
+          element={
+            <ProtectedRoute roles={["admin", "officer"]}>
+              <GroupManagement />
             </ProtectedRoute>
           }
         />

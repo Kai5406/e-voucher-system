@@ -1,7 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Paper, Typography, Grid, TextField, Button, Stack, Alert, MenuItem,
-  Divider, InputAdornment, IconButton
+  Paper,
+  Typography,
+  Grid,
+  TextField,
+  Button,
+  Stack,
+  Alert,
+  MenuItem,
+  Divider,
+  InputAdornment,
+  IconButton,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import { useForm } from "react-hook-form";
@@ -9,17 +18,41 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { apiGet, apiPost } from "../services/api.js";
 
+const NATIONAL_ID_REGEX = /^[A-Za-z0-9]{8}$/; // 8-char alphanumeric
+const PHONE_REGEX = /^[0-9]{10}$/; // 10 digits
+
 const schema = yup.object({
   groupId: yup.string().required("Group is required"),
   fullName: yup.string().required("Full name is required"),
-  nationalId: yup.string().required("National ID is required"),
-  phone: yup.string().required("Phone is required"),
-  district: yup.string().required("District is required"),
-  epa: yup.string().required("EPA is required"),
-  section: yup.string().required("Section is required"),
-  householdSize: yup.number().typeError("Household size must be a number").min(1).required(),
-  farmSize: yup.number().typeError("Farm size must be a number").min(0.1).required(),
-  biometricThumbId: yup.string().required("Thumb/biometric reference is required")
+  nationalId: yup
+    .string()
+    .required("National ID is required")
+    .matches(
+      NATIONAL_ID_REGEX,
+      "National ID must be exactly 8 alphanumeric characters (letters/numbers)"
+    ),
+  phone: yup
+    .string()
+    .required("Phone is required")
+    .matches(PHONE_REGEX, "Phone number must be exactly 10 digits"),
+  age: yup
+    .number()
+    .typeError("Age must be a number")
+    .min(0, "Age must be 0 or greater")
+    .max(120, "Age must be 120 or less")
+    .required("Age is required"),
+  disabilityStatus: yup.string().required("Disability status is required"),
+  householdSize: yup
+    .number()
+    .typeError("Household size must be a number")
+    .min(1)
+    .required(),
+  farmSize: yup
+    .number()
+    .typeError("Farm size must be a number")
+    .min(0.1)
+    .required(),
+  biometricThumbId: yup.string().required("Thumb/biometric reference is required"),
 });
 
 export default function FarmerRegistration() {
@@ -27,7 +60,6 @@ export default function FarmerRegistration() {
   const [success, setSuccess] = useState(null);
   const [error, setError] = useState(null);
 
-  // Dedup UX
   const [searching, setSearching] = useState(false);
   const [dedupResult, setDedupResult] = useState(null); // {found, farmer}
 
@@ -37,8 +69,12 @@ export default function FarmerRegistration() {
     reset,
     getValues,
     setValue,
-    formState: { errors, isSubmitting }
-  } = useForm({ resolver: yupResolver(schema) });
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: yupResolver(schema),
+    defaultValues: { disabilityStatus: "None" },
+  });
 
   useEffect(() => {
     (async () => {
@@ -48,6 +84,11 @@ export default function FarmerRegistration() {
   }, []);
 
   const groupOptions = useMemo(() => groups || [], [groups]);
+  const selectedGroupId = watch("groupId");
+  const selectedGroup = useMemo(
+    () => groupOptions.find((g) => g.id === selectedGroupId),
+    [groupOptions, selectedGroupId]
+  );
 
   const runDedupSearch = async () => {
     const nationalId = String(getValues("nationalId") || "").trim();
@@ -76,39 +117,44 @@ export default function FarmerRegistration() {
     }
   };
 
+  const fillFromDuplicate = () => {
+    const f = dedupResult?.farmer;
+    if (!f) return;
+    setValue("fullName", f.fullName || "");
+    setValue("phone", f.phone || "");
+    setValue("age", f.age || "");
+    setValue("disabilityStatus", f.disabilityStatus || "None");
+    setValue("householdSize", f.householdSize || "");
+    setValue("farmSize", f.farmSize || "");
+    setValue("biometricThumbId", f.biometricThumbId || "");
+    setValue("groupId", f.groupId || "");
+  };
+
   const onSubmit = async (data) => {
     setSuccess(null);
     setError(null);
 
-    // Soft-block if dedup found
     if (dedupResult?.found) {
       setError("Cannot register: duplicate National ID exists. Use a different National ID.");
       return;
     }
 
+    // Optional: attach district/epa/section from selected group so backend still receives them if needed
+    const payload = {
+      ...data,
+      district: selectedGroup?.district,
+      epa: selectedGroup?.epa,
+      section: selectedGroup?.section,
+    };
+
     try {
-      const res = await apiPost("/farmers", data);
-      setSuccess(`Registered farmer: ${res.data.fullName} (ID: ${res.data.id})`);
+      const res = await apiPost("/farmers", payload);
+      setSuccess(`Registered farmer: ${res.data.fullName} (Farmer ID: ${res.data.id})`);
       setDedupResult(null);
-      reset();
+      reset({ disabilityStatus: "None" });
     } catch (e) {
       setError(e?.response?.data?.message || e.message || "Failed to register farmer.");
     }
-  };
-
-  const fillFromDuplicate = () => {
-    const f = dedupResult?.farmer;
-    if (!f) return;
-    // Populate fields to help officer confirm details (read-only is not enforced here)
-    setValue("fullName", f.fullName || "");
-    setValue("phone", f.phone || "");
-    setValue("district", f.district || "");
-    setValue("epa", f.epa || "");
-    setValue("section", f.section || "");
-    setValue("householdSize", f.householdSize || "");
-    setValue("farmSize", f.farmSize || "");
-    setValue("biometricThumbId", f.biometricThumbId || "");
-    setValue("groupId", f.groupId || "");
   };
 
   return (
@@ -122,13 +168,21 @@ export default function FarmerRegistration() {
 
       <Divider sx={{ mb: 2 }} />
 
-      {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {success && (
+        <Alert severity="success" sx={{ mb: 2 }}>
+          {success}
+        </Alert>
+      )}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       {dedupResult?.found && dedupResult?.farmer && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Duplicate farmer found: <b>{dedupResult.farmer.fullName}</b> (Farmer ID: {dedupResult.farmer.id}).
-          {" "}You can load their details into the form for verification.
+          Duplicate farmer found: <b>{dedupResult.farmer.fullName}</b> (Farmer ID:{" "}
+          {dedupResult.farmer.id}). You can load their details into the form.
           <Button size="small" sx={{ ml: 2 }} variant="outlined" onClick={fillFromDuplicate}>
             Load details
           </Button>
@@ -148,16 +202,20 @@ export default function FarmerRegistration() {
             >
               {groupOptions.map((g) => (
                 <MenuItem key={g.id} value={g.id}>
-                  {g.name} ({g.district})
+                  {g.name} 
                 </MenuItem>
               ))}
             </TextField>
+            <Typography variant="caption" color="text.secondary">
+              Selected Group ID: <b>{selectedGroup?.id || "-"}</b>
+            </Typography>
           </Grid>
 
           <Grid item xs={12} md={6}>
             <TextField
-              label="National ID"
+              label="National ID (8 characters)"
               fullWidth
+              inputProps={{ maxLength: 8 }}
               {...register("nationalId")}
               error={!!errors.nationalId}
               helperText={errors.nationalId?.message}
@@ -168,7 +226,7 @@ export default function FarmerRegistration() {
                       <SearchIcon />
                     </IconButton>
                   </InputAdornment>
-                )
+                ),
               }}
             />
             <Typography variant="caption" color="text.secondary">
@@ -188,42 +246,59 @@ export default function FarmerRegistration() {
 
           <Grid item xs={12} md={6}>
             <TextField
-              label="Phone Number"
+              label="Phone Number (10 digits)"
               fullWidth
+              inputProps={{ maxLength: 10 }}
               {...register("phone")}
               error={!!errors.phone}
               helperText={errors.phone?.message}
             />
           </Grid>
 
-          <Grid item xs={12} md={4}>
+          <Grid item xs={12} md={3}>
             <TextField
-              label="District"
+              label="Age"
               fullWidth
-              {...register("district")}
-              error={!!errors.district}
-              helperText={errors.district?.message}
+              {...register("age")}
+              error={!!errors.age}
+              helperText={errors.age?.message}
             />
           </Grid>
 
-          <Grid item xs={12} md={4}>
+          <Grid item xs={12} md={3}>
             <TextField
-              label="EPA"
+              select
+              label="Disability Status"
               fullWidth
-              {...register("epa")}
-              error={!!errors.epa}
-              helperText={errors.epa?.message}
-            />
+              defaultValue="None"
+              {...register("disabilityStatus")}
+              error={!!errors.disabilityStatus}
+              helperText={errors.disabilityStatus?.message}
+            >
+              <MenuItem value="None">None</MenuItem>
+              <MenuItem value="Physical">Physical</MenuItem>
+              <MenuItem value="Visual">Visual</MenuItem>
+              <MenuItem value="Hearing">Hearing</MenuItem>
+              <MenuItem value="Other">Other</MenuItem>
+            </TextField>
           </Grid>
 
-          <Grid item xs={12} md={4}>
-            <TextField
-              label="Section"
-              fullWidth
-              {...register("section")}
-              error={!!errors.section}
-              helperText={errors.section?.message}
-            />
+          {/* Optional display (not editable) */}
+          <Grid item xs={12}>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                Group Location Details 
+              </Typography>
+              <Typography variant="body2">
+                District: {selectedGroup?.district || "-"}
+              </Typography>
+              <Typography variant="body2">
+                EPA: {selectedGroup?.epa || "-"}
+              </Typography>
+              <Typography variant="body2">
+                Section: {selectedGroup?.section || "-"}
+              </Typography>
+            </Paper>
           </Grid>
 
           <Grid item xs={12} md={6}>
@@ -261,9 +336,20 @@ export default function FarmerRegistration() {
           <Button type="submit" variant="contained" disabled={isSubmitting}>
             {isSubmitting ? "Saving..." : "Register Farmer"}
           </Button>
-          <Button type="button" variant="outlined" onClick={() => { reset(); setDedupResult(null); setError(null); setSuccess(null); }}>
+
+          <Button
+            type="button"
+            variant="outlined"
+            onClick={() => {
+              reset({ disabilityStatus: "None" });
+              setDedupResult(null);
+              setError(null);
+              setSuccess(null);
+            }}
+          >
             Clear
           </Button>
+
           <Button type="button" variant="text" onClick={runDedupSearch} disabled={searching}>
             {searching ? "Searching..." : "Search by National ID"}
           </Button>

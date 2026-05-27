@@ -20,6 +20,7 @@ export default function Sidebar() {
   const items = [
     { label: "Dashboard", icon: <DashboardIcon />, path: "/dashboard", roles: ["admin", "officer"] },
     { label: "Register Group", icon: <GroupAddIcon />, path: "/groups/register", roles: ["admin", "officer"] },
+    { label: "Group Management", icon: <GroupAddIcon />, path: "/groups/manage", roles: ["admin", "officer"] },
     { label: "Register Farmer", icon: <PersonAddIcon />, path: "/farmers/register", roles: ["admin", "officer"] },
     { label: "Voucher Allocation", icon: <ConfirmationNumberIcon />, path: "/vouchers/allocate", roles: ["admin"] },
     { label: "Agro-dealer Portal", icon: <StoreIcon />, path: "/dealer", roles: ["dealer"] },
