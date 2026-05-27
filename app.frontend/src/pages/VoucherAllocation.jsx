@@ -183,7 +183,7 @@ export default function VoucherAllocation() {
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 1 }}>
-        A) Search & Select Group
+        Search & Select Group
       </Typography>
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -228,7 +228,7 @@ export default function VoucherAllocation() {
       <Divider sx={{ my: 2 }} />
 
       <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 1 }}>
-        B) Select Farmer (Allocation Status)
+        Select Farmer (Allocation Status)
       </Typography>
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -277,7 +277,7 @@ export default function VoucherAllocation() {
       <Divider sx={{ my: 2 }} />
 
       <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 1 }}>
-        C) Voucher Generation Module
+        Voucher Generation Module
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
         Generate voucher code first, then assign to a selected farmer in a selected group (search works up to EPA).
@@ -369,33 +369,6 @@ export default function VoucherAllocation() {
           </Button>
         </Grid>
       </Grid>
-
-      <Divider sx={{ my: 2 }} />
-
-      <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 1 }}>
-        D) Direct Allocation (Quick Issue)
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        Issues voucher(s) directly to selected farmer. Combined package issues separate Seed & Fertilizer vouchers.
-      </Typography>
-
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
-        <TextField
-          select
-          label="Package Type"
-          value={packageKey}
-          onChange={(e) => setPackageKey(e.target.value)}
-          sx={{ minWidth: 280 }}
-        >
-          <MenuItem value="FERTILIZER">Fertilizer</MenuItem>
-          <MenuItem value="SEEDS">Seed</MenuItem>
-          <MenuItem value="FERTILIZER+SEEDS">Fertilizer + Seed</MenuItem>
-        </TextField>
-
-        <Button variant="contained" disabled={!farmerId} onClick={allocateDirect}>
-          Allocate to Farmer
-        </Button>
-      </Stack>
 
       <Divider sx={{ my: 2 }} />
 
