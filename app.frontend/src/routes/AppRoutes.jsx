@@ -1,18 +1,17 @@
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
-import Login from "../pages/Login.jsx";
-import Dashboard from "../pages/Dashboard.jsx";
+import Login from "../pages/Login";
+import Dashboard from "../pages/Dashboard";
 import FarmerRegistration from "../pages/FarmerRegistration.jsx";
 import GroupRegistration from "../pages/GroupRegistration.jsx";
 import GroupManagement from "../pages/GroupManagement.jsx";
 import VoucherAllocation from "../pages/VoucherAllocation.jsx";
 import AgroDealerPortal from "../pages/AgroDealerPortal.jsx";
 import Reports from "../pages/Reports.jsx";
-import UserManagement from "../pages/UserManagement.jsx";
-
-import AppLayout from "../components/AppLayout.jsx";
-import ProtectedRoute from "./ProtectedRoute.jsx";
+import AppLayout from "../layouts/AppLayout";
+import ProtectedRoute from "./ProtectedRoute";
+import { resourceRoutes } from "../resources/routes";
 
 export function AppRoutes() {
   return (
@@ -91,14 +90,7 @@ export function AppRoutes() {
           }
         />
 
-        <Route
-          path="users"
-          element={
-            <ProtectedRoute roles={["admin"]}>
-              <UserManagement />
-            </ProtectedRoute>
-          }
-        />
+        {resourceRoutes()}
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

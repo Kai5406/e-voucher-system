@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Paper, Typography, TextField, Button, Alert, Stack, Divider } from "@mui/material";
 import { apiPost } from "../services/api.js";
-import { useAuth } from "../context/AuthContext.jsx";
+import { useAuth } from "../context/AuthContext";
 
 export default function AgroDealerPortal() {
   const { user } = useAuth();

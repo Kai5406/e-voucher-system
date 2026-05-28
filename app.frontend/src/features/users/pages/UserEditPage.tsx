@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Box, CircularProgress } from "@mui/material";
+import PageHeader from "../../../components/resource/PageHeader";
+import UserForm from "../components/UserForm";
+import { getUser, updateUser } from "../api";
+import type { UserFormValues } from "../schema";
+import type { UserRecord } from "../types";
+
+export default function UserEditPage() {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const [user, setUser] = useState<UserRecord | null>(null);
+
+  useEffect(() => {
+    void getUser(id).then(setUser);
+  }, [id]);
+
+  if (!user) {
+    return (
+      <Box sx={{ p: 6, display: "grid", placeItems: "center" }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  const submit = async (values: UserFormValues) => {
+    await updateUser(id, values);
+    navigate(`/users/${id}`);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title={`Edit ${user.name}`}
+        crumbs={[
+          { label: "Users", to: "/users" },
+          { label: user.name, to: `/users/${id}` },
+          { label: "Edit" },
+        ]}
+      />
+      <UserForm
+        mode="edit"
+        defaultValues={{ name: user.name, email: user.email, role: user.role ?? "", password: "" }}
+        submitLabel="Save changes"
+        onSubmit={submit}
+      />
+    </>
+  );
+}
