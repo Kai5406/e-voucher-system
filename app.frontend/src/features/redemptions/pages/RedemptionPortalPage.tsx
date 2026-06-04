@@ -1,0 +1,178 @@
+import { useCallback, useEffect, useState } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import axios from "axios";
+import { useToast } from "../../../lib/toast";
+import { redeemVoucher } from "../api";
+import { getDealerDashboard, lookupVoucherRich } from "../portal/api";
+import type { DealerDashboard, LookupResult } from "../portal/types";
+import FlowStepper, { type FlowStep } from "../portal/components/FlowStepper";
+import ScanScreen from "../portal/screens/ScanScreen";
+import ReviewScreen from "../portal/screens/ReviewScreen";
+import DoneScreen from "../portal/screens/DoneScreen";
+
+/**
+ * Dealer-facing Redemption Portal.
+ *
+ * Three discrete states wrapped in one cohesive experience:
+ *
+ *   1. SCAN    — Hero input for the voucher code + today's stats + recent
+ *                redemptions strip. Mobile-first big tap target, autofocus,
+ *                auto-uppercased input.
+ *   2. REVIEW  — Rich confirmation card showing the farmer, the package
+ *                items (what to physically hand over), the four readiness
+ *                gates, a district-mismatch warning if applicable.
+ *   3. DONE    — Celebration + printable receipt + "redeem next" CTA.
+ *
+ * Errors are surfaced inline on the screen they belong to; no orphan alerts.
+ */
+export default function RedemptionPortalPage() {
+  const toast = useToast();
+
+  const [step, setStep] = useState<FlowStep>("scan");
+  const [code, setCode] = useState("");
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [result, setResult] = useState<LookupResult | null>(null);
+  const [redeemBusy, setRedeemBusy] = useState(false);
+  const [redeemError, setRedeemError] = useState<string | null>(null);
+  const [redeemedAt, setRedeemedAt] = useState<string | null>(null);
+  const [dashboard, setDashboard] = useState<DealerDashboard | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      setDashboard(await getDealerDashboard());
+    } catch {
+      // Silently degrade — dashboard is purely informational.
+      setDashboard(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const reset = () => {
+    setStep("scan");
+    setCode("");
+    setResult(null);
+    setLookupError(null);
+    setRedeemError(null);
+    setRedeemedAt(null);
+  };
+
+  const onLookup = async () => {
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed) {
+      setLookupError("Enter a voucher code.");
+      return;
+    }
+    setLookupBusy(true);
+    setLookupError(null);
+    try {
+      const res = await lookupVoucherRich(trimmed);
+      setResult(res);
+      setStep("review");
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 404) {
+        setLookupError(`No voucher matches "${trimmed}". Check the code and try again.`);
+      } else {
+        const data = axios.isAxiosError(err)
+          ? (err.response?.data as { message?: string } | undefined)
+          : undefined;
+        setLookupError(data?.message ?? "Could not look up the voucher.");
+      }
+    } finally {
+      setLookupBusy(false);
+    }
+  };
+
+  const onConfirm = async () => {
+    if (!result) return;
+    setRedeemBusy(true);
+    setRedeemError(null);
+    try {
+      const redemption = await redeemVoucher({ voucher_id: result.voucher.id });
+      setRedeemedAt(redemption.redeemed_at);
+      setStep("done");
+      toast.success("Voucher redeemed.", {
+        description: `${result.voucher.code} · ${result.farmer?.full_name ?? ""}`.trim(),
+      });
+      void loadDashboard();
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const data = err.response?.data as
+          | { message?: string; errors?: Record<string, string[]> }
+          | undefined;
+        const first = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;
+        setRedeemError(first ?? data?.message ?? "Could not redeem this voucher.");
+      } else {
+        setRedeemError("Unexpected error. Please try again.");
+      }
+    } finally {
+      setRedeemBusy(false);
+    }
+  };
+
+  return (
+    <Box sx={{ pb: 4 }}>
+      {/* Page header w/ inline stepper */}
+      <Stack
+        direction={{ xs: "column", md: "row" }}
+        alignItems={{ md: "flex-end" }}
+        justifyContent="space-between"
+        gap={2}
+        sx={{ mb: 3 }}
+      >
+        <Box>
+          <Typography
+            sx={{
+              fontFamily: '"Albert Sans", sans-serif',
+              fontSize: { xs: 22, md: 26 },
+              fontWeight: 700,
+              lineHeight: 1.2,
+              color: "text.primary",
+            }}
+          >
+            Redemption Portal
+          </Typography>
+          <Typography sx={{ fontSize: 13.5, color: "text.secondary", mt: 0.5 }}>
+            {dashboard?.dealer
+              ? `${dashboard.dealer.shop_name} · ${dashboard.dealer.shop_code} · ${dashboard.dealer.district}`
+              : "Look up a voucher and confirm the inputs handed over to the farmer."}
+          </Typography>
+        </Box>
+        <FlowStepper current={step} />
+      </Stack>
+
+      {step === "scan" && (
+        <ScanScreen
+          code={code}
+          setCode={setCode}
+          onLookup={() => void onLookup()}
+          busy={lookupBusy}
+          error={lookupError}
+          dashboard={dashboard}
+        />
+      )}
+
+      {step === "review" && result && (
+        <ReviewScreen
+          result={result}
+          onBack={reset}
+          onConfirm={() => void onConfirm()}
+          busy={redeemBusy}
+          error={redeemError}
+        />
+      )}
+
+      {step === "done" && result && redeemedAt && (
+        <DoneScreen
+          result={result}
+          redeemedAt={redeemedAt}
+          dealerName={dashboard?.dealer?.shop_name}
+          onNext={reset}
+        />
+      )}
+    </Box>
+  );
+}

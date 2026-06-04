@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable([
+    'farmer_code',
+    'group_id',
+    'full_name',
+    'national_id',
+    'phone',
+    'gender',
+    'age',
+    'household_size',
+    'farm_size_ha',
+    'disability_status',
+    'thumb_ref',
+    'gps_lat',
+    'gps_lng',
+    'validation_status',
+    'validation_note',
+    'validated_by_id',
+    'registered_by_id',
+])]
+class Farmer extends Model
+{
+    use HasFactory, HasUuids;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'age' => 'integer',
+            'household_size' => 'integer',
+            'farm_size_ha' => 'float',
+            'gps_lat' => 'float',
+            'gps_lng' => 'float',
+        ];
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class);
+    }
+
+    public function registeredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'registered_by_id');
+    }
+
+    public function validatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validated_by_id');
+    }
+
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
+    }
+}

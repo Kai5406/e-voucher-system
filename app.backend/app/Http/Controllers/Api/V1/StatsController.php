@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Farmer;
+use App\Models\Group;
+use App\Models\Voucher;
+use App\Services\AllocationStatusService;
+use Illuminate\Http\JsonResponse;
+
+class StatsController extends Controller
+{
+    public function __construct(private readonly AllocationStatusService $allocationStatus) {}
+
+    /**
+     * Programme-wide live counts for the dashboard.
+     */
+    public function index(): JsonResponse
+    {
+        $issued = (int) Voucher::query()->whereIn('status', ['ISSUED', 'REDEEMED'])->count();
+        $redeemed = (int) Voucher::query()->where('status', 'REDEEMED')->count();
+
+        return response()->json([
+            'data' => [
+                'registered_farmers' => (int) Farmer::query()->count(),
+                'total_groups' => (int) Group::query()->count(),
+                'vouchers_issued' => $issued,
+                'vouchers_redeemed' => $redeemed,
+                'redemption_rate' => $issued === 0 ? 0 : (int) round(($redeemed / $issued) * 100),
+            ],
+        ]);
+    }
+
+    /**
+     * Breakdowns powering the dashboard charts.
+     */
+    public function breakdowns(): JsonResponse
+    {
+        $voucherStatus = Voucher::query()
+            ->selectRaw('status, COUNT(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+
+        $voucherTypes = Voucher::query()
+            ->whereIn('status', ['ISSUED', 'REDEEMED'])
+            ->selectRaw('package_type, COUNT(*) as count')
+            ->groupBy('package_type')
+            ->pluck('count', 'package_type')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+
+        $groupsByDistrict = Group::query()
+            ->selectRaw('district, COUNT(*) as count')
+            ->groupBy('district')
+            ->orderByDesc('count')
+            ->get()
+            ->map(fn ($row) => ['district' => $row->district, 'count' => (int) $row->count])
+            ->values()
+            ->all();
+
+        $validationStatus = Farmer::query()
+            ->selectRaw('validation_status, COUNT(*) as count')
+            ->groupBy('validation_status')
+            ->pluck('count', 'validation_status')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+
+        $validated = Farmer::query()->where('validation_status', 'VALIDATED')->get();
+        $statuses = $this->allocationStatus->statusesFor($validated);
+        $allocationStatus = ['FULL' => 0, 'PARTIAL' => 0, 'NONE' => 0];
+        foreach ($statuses as $status) {
+            if (isset($allocationStatus[$status])) {
+                $allocationStatus[$status]++;
+            }
+        }
+
+        return response()->json([
+            'data' => [
+                'voucher_status' => $voucherStatus,
+                'voucher_types' => $voucherTypes,
+                'groups_by_district' => $groupsByDistrict,
+                'validation_status' => $validationStatus,
+                'allocation_status' => $allocationStatus,
+            ],
+        ]);
+    }
+}

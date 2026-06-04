@@ -10,8 +10,10 @@ import { resources } from "./registry";
  */
 export function resourceRoutes(): ReactElement[] {
   return resources.flatMap((resource) => {
-    const { pages, routeBase, roles, name } = resource;
-    const guard = (element: ReactElement) => <ProtectedRoute roles={roles}>{element}</ProtectedRoute>;
+    const { pages, routeBase, permissions, name } = resource;
+    const guard = (element: ReactElement) => (
+      <ProtectedRoute permissions={permissions}>{element}</ProtectedRoute>
+    );
 
     const List = pages.list;
     const routes: ReactElement[] = [

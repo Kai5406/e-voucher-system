@@ -41,7 +41,12 @@ export default function UserEditPage() {
       />
       <UserForm
         mode="edit"
-        defaultValues={{ name: user.name, email: user.email, role: user.role ?? "", password: "" }}
+        defaultValues={{
+          name: user.name,
+          email: user.email,
+          roles: user.roles ?? [],
+          password: "",
+        }}
         submitLabel="Save changes"
         onSubmit={submit}
       />

@@ -10,8 +10,8 @@ interface ListToolbarProps {
 }
 
 /**
- * Standard list toolbar: search on the left, primary actions on the right —
- * sits directly above the resource table.
+ * In-card toolbar (rendered inside `ResourceTable` via its `toolbar` prop):
+ * search on the left, primary actions on the right. Slim, dialo-style.
  */
 export default function ListToolbar({
   search,
@@ -23,10 +23,10 @@ export default function ListToolbar({
     <Box
       sx={{
         display: "flex",
-        gap: 1.5,
+        gap: 1.25,
         alignItems: "center",
-        justifyContent: "space-between",
-        mb: 1.5,
+        px: 2,
+        py: 1.25,
         flexWrap: "wrap",
       }}
     >
@@ -34,11 +34,15 @@ export default function ListToolbar({
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
         placeholder={searchPlaceholder}
-        sx={{ width: { xs: "100%", sm: 280 } }}
+        sx={{
+          width: { xs: "100%", sm: 280 },
+          "& .MuiOutlinedInput-root": { fontSize: 13 },
+          "& .MuiOutlinedInput-input": { padding: "6px 10px" },
+        }}
         InputProps={{
           startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon sx={{ fontSize: 18, color: "text.disabled" }} />
+            <InputAdornment position="start" sx={{ mr: 0.5 }}>
+              <SearchIcon sx={{ fontSize: 16, color: "text.disabled" }} />
             </InputAdornment>
           ),
         }}

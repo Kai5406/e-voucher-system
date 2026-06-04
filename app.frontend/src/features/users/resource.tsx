@@ -11,7 +11,8 @@ export const usersResource: ResourceConfig = {
   label: { singular: "User", plural: "Users" },
   icon: AdminPanelSettingsIcon,
   navGroup: "administration",
-  roles: ["admin"],
+  navSort: 0,
+  permissions: ["users.view"],
   pages: {
     list: UsersListPage,
     create: UserCreatePage,

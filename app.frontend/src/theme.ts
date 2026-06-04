@@ -26,7 +26,7 @@ export const theme = createTheme({
     h2: { fontFamily: displayFont, fontWeight: 800 },
     h3: { fontFamily: displayFont, fontWeight: 800, letterSpacing: -0.5 },
     h4: { fontFamily: displayFont, fontWeight: 800, letterSpacing: -0.3 },
-    h5: { fontFamily: displayFont, fontWeight: 800, letterSpacing: -0.2, fontSize: "1.5rem" },
+    h5: { fontFamily: displayFont, fontWeight: 700, letterSpacing: -0.2, fontSize: "1.25rem" },
     h6: { fontFamily: displayFont, fontWeight: 700 },
     subtitle1: { fontWeight: 600 },
     body2: { fontSize: 14 },

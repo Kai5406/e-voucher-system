@@ -1,0 +1,149 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Farmer;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class FarmerService
+{
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function create(array $data, ?User $registeredBy = null): Farmer
+    {
+        return DB::transaction(function () use ($data, $registeredBy): Farmer {
+            $farmer = new Farmer;
+            $farmer->fill($data);
+            $farmer->farmer_code = $this->generateUniqueFarmerCode();
+            $farmer->validation_status = $data['validation_status'] ?? 'PENDING';
+            $farmer->disability_status = $data['disability_status'] ?? 'NONE';
+            if ($registeredBy !== null) {
+                $farmer->registered_by_id = $registeredBy->getKey();
+            }
+            $farmer->save();
+
+            Auditor::log('farmer.registered', $farmer, ['group_id' => $farmer->group_id], $registeredBy);
+
+            return $farmer;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function update(Farmer $farmer, array $data): Farmer
+    {
+        return DB::transaction(function () use ($farmer, $data): Farmer {
+            $farmer->fill($data);
+            $farmer->save();
+
+            Auditor::log('farmer.updated', $farmer);
+
+            return $farmer;
+        });
+    }
+
+    public function delete(Farmer $farmer): void
+    {
+        Auditor::log('farmer.deleted', $farmer, [
+            'farmer_code' => $farmer->farmer_code,
+            'national_id' => $farmer->national_id,
+        ]);
+        $farmer->delete();
+    }
+
+    /**
+     * Transition a farmer's validation status (community validation workflow).
+     * When moving to anything other than PENDING we record who decided.
+     */
+    public function changeValidation(Farmer $farmer, string $status, ?string $note, ?User $validator = null): Farmer
+    {
+        $previous = $farmer->validation_status;
+        $farmer->validation_status = $status;
+        $farmer->validation_note = $note;
+        $farmer->validated_by_id = $status === 'PENDING' ? null : $validator?->getKey();
+        $farmer->save();
+
+        Auditor::log(
+            'farmer.validation_changed',
+            $farmer,
+            ['from' => $previous, 'to' => $status, 'note' => $note],
+            $validator,
+        );
+
+        return $farmer;
+    }
+
+    /**
+     * Bulk-set a validation status across many farmers in one transaction.
+     * Logs one audit event per farmer so the trail stays intact.
+     *
+     * @param  array<int, string>  $farmerIds
+     * @return int count of farmers updated
+     */
+    public function bulkValidate(array $farmerIds, string $status, ?string $note, ?User $validator = null): int
+    {
+        return DB::transaction(function () use ($farmerIds, $status, $note, $validator): int {
+            $count = 0;
+            $farmers = Farmer::query()->whereIn('id', $farmerIds)->get();
+            foreach ($farmers as $farmer) {
+                $previous = $farmer->validation_status;
+                if ($previous === $status) {
+                    continue;
+                }
+                $farmer->validation_status = $status;
+                $farmer->validation_note = $note;
+                $farmer->validated_by_id = $status === 'PENDING' ? null : $validator?->getKey();
+                $farmer->save();
+
+                Auditor::log(
+                    'farmer.validation_changed',
+                    $farmer,
+                    ['from' => $previous, 'to' => $status, 'note' => $note, 'bulk' => true],
+                    $validator,
+                );
+                $count++;
+            }
+
+            return $count;
+        });
+    }
+
+    /**
+     * Bulk-delete farmers. Logs one audit event per farmer.
+     *
+     * @param  array<int, string>  $farmerIds
+     * @return int count of farmers deleted
+     */
+    public function bulkDelete(array $farmerIds): int
+    {
+        return DB::transaction(function () use ($farmerIds): int {
+            $farmers = Farmer::query()->whereIn('id', $farmerIds)->get();
+            foreach ($farmers as $farmer) {
+                Auditor::log('farmer.deleted', $farmer, [
+                    'farmer_code' => $farmer->farmer_code,
+                    'national_id' => $farmer->national_id,
+                    'bulk' => true,
+                ]);
+                $farmer->delete();
+            }
+
+            return $farmers->count();
+        });
+    }
+
+    /**
+     * Readable, collision-checked code. Format: `F-XXXXXX`.
+     */
+    private function generateUniqueFarmerCode(): string
+    {
+        do {
+            $code = 'F-'.strtoupper(Str::random(6));
+        } while (Farmer::where('farmer_code', $code)->exists());
+
+        return $code;
+    }
+}

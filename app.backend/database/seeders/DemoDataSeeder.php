@@ -1,0 +1,188 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\AgroDealer;
+use App\Models\Farmer;
+use App\Models\Group;
+use App\Models\Role;
+use App\Models\Season;
+use App\Models\User;
+use App\Models\Voucher;
+use App\Services\FarmerService;
+use App\Services\GroupService;
+use App\Services\PackageService;
+use App\Services\RedemptionService;
+use App\Services\SeasonService;
+use App\Services\VoucherService;
+use Illuminate\Database\Seeder;
+
+/**
+ * Demo data for the SAPP II e-voucher system. Idempotent — safe to re-run.
+ *
+ * Usage:  php artisan db:seed --class=DemoDataSeeder
+ *
+ * Seeds officer / dealer / M&E user accounts (password: "password"), an active
+ * season with three packages, farmer groups across the SAPP II districts, a
+ * dozen farmers in mixed validation states, two agro-dealers, sample vouchers
+ * (issued / redeemed / cancelled), and a couple of completed redemptions.
+ */
+class DemoDataSeeder extends Seeder
+{
+    public function run(): void
+    {
+        foreach (['admin', 'officer', 'dealer', 'mne'] as $role) {
+            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+        }
+        $this->call(PermissionsSeeder::class);
+
+        $admin = $this->ensureUser('System Admin', 'admin@e-voucher.gov.mw', 'admin');
+        $officer = $this->ensureUser('Linda Mhone', 'officer@e-voucher.gov.mw', 'officer');
+        $dealerUser = $this->ensureUser('Patrick Banda', 'dealer@e-voucher.gov.mw', 'dealer');
+        $this->ensureUser('Grace Tembo', 'mne@e-voucher.gov.mw', 'mne');
+
+        $seasonService = new SeasonService;
+        $season = Season::firstWhere('name', '2025/26') ?? $seasonService->create([
+            'name' => '2025/26',
+            'year' => 2025,
+            'starts_at' => '2025-10-01',
+            'ends_at' => '2026-09-30',
+            'is_active' => true,
+        ]);
+
+        $packageService = new PackageService;
+        $fertilizerPkg = $season->packages()->where('type', 'FERTILIZER')->first()
+            ?? $packageService->create([
+                'season_id' => $season->id,
+                'name' => 'NPK Fertilizer Pack',
+                'type' => 'FERTILIZER',
+                'is_active' => true,
+                'items' => [
+                    ['input_name' => 'NPK 23-21-0+4S', 'unit' => 'kg', 'quantity' => 50],
+                    ['input_name' => 'Urea', 'unit' => 'kg', 'quantity' => 50],
+                ],
+            ]);
+        $seedsPkg = $season->packages()->where('type', 'SEEDS')->first()
+            ?? $packageService->create([
+                'season_id' => $season->id,
+                'name' => 'Hybrid Maize Seed Pack',
+                'type' => 'SEEDS',
+                'is_active' => true,
+                'items' => [
+                    ['input_name' => 'Hybrid Maize Seed', 'unit' => 'kg', 'quantity' => 10],
+                ],
+            ]);
+        $comboPkg = $season->packages()->where('type', 'COMBO')->first()
+            ?? $packageService->create([
+                'season_id' => $season->id,
+                'name' => 'Maize Starter Combo',
+                'type' => 'COMBO',
+                'is_active' => true,
+                'items' => [
+                    ['input_name' => 'NPK 23-21-0+4S', 'unit' => 'kg', 'quantity' => 50],
+                    ['input_name' => 'Hybrid Maize Seed', 'unit' => 'kg', 'quantity' => 5],
+                ],
+            ]);
+
+        $groupService = new GroupService;
+        $groupSpecs = [
+            ['Chimwemwe Club', 'CLUB', 'Lilongwe', 'Area 18', 'Kawale', 'Mary Banda', 'AB12CD34', '0999000111'],
+            ['Tiyeni Cooperative', 'COOP', 'Lilongwe', 'Mitundu', 'Mtsiriza', 'Peter Phiri', 'MN56OP78', '0888123456'],
+            ['Mphunzitsi Club', 'CLUB', 'Dowa', 'Mvera', 'Mponela', 'James Chirwa', 'PL98YT76', '0998765432'],
+            ['Pamodzi Cooperative', 'COOP', 'Balaka', 'Phalula', 'Bilira', 'Esther Nkhoma', 'XR45TT11', '0992223344'],
+            ['Kufunda Club', 'CLUB', 'Mzimba', 'Choma', 'Embangweni', 'Chimwemwe Nyirenda', 'LQ77NN22', '0993334455'],
+        ];
+        $groups = [];
+        foreach ($groupSpecs as [$name, $type, $district, $epa, $section, $lname, $lnid, $lphone]) {
+            $existing = Group::where('name', $name)->first();
+            $groups[] = $existing ?? $groupService->create([
+                'name' => $name, 'type' => $type, 'district' => $district, 'epa' => $epa, 'section' => $section,
+                'leader_name' => $lname, 'leader_national_id' => $lnid, 'leader_phone' => $lphone,
+            ], $admin);
+        }
+
+        $farmerService = new FarmerService;
+        $farmerSpecs = [
+            ['John Phiri', 'ZX12CV34', '0888100001', 'M', 34, 5, 'VALIDATED', 0],
+            ['Mary Banda', 'ZX12CV35', '0888100002', 'F', 41, 7, 'VALIDATED', 0],
+            ['Joseph Mwale', 'ZX12CV36', '0888100003', 'M', 29, 4, 'PENDING', 0],
+            ['Agnes Phiri', 'ZX12CV37', '0888100004', 'F', 38, 6, 'VALIDATED', 1],
+            ['Henry Banda', 'ZX12CV38', '0888100005', 'M', 52, 8, 'VALIDATED', 1],
+            ['Patricia Mhone', 'ZX12CV39', '0888100006', 'F', 45, 5, 'REJECTED', 1],
+            ['Daniel Chirwa', 'ZX12CV40', '0888100007', 'M', 31, 3, 'VALIDATED', 2],
+            ['Linda Nyasulu', 'ZX12CV41', '0888100008', 'F', 28, 4, 'PENDING', 2],
+            ['Esther Kachali', 'ZX12CV42', '0888100009', 'F', 47, 9, 'VALIDATED', 3],
+            ['Robert Nkhoma', 'ZX12CV43', '0888100010', 'M', 36, 5, 'VALIDATED', 3],
+            ['Florence Gondwe', 'ZX12CV44', '0888100011', 'F', 33, 4, 'VALIDATED', 4],
+            ['Wilson Nyirenda', 'ZX12CV45', '0888100012', 'M', 55, 7, 'VALIDATED', 4],
+        ];
+        $farmers = [];
+        foreach ($farmerSpecs as [$n, $nid, $ph, $g, $age, $hh, $vs, $gi]) {
+            $existing = Farmer::where('national_id', $nid)->first();
+            $farmers[] = $existing ?? $farmerService->create([
+                'group_id' => $groups[$gi]->id, 'full_name' => $n, 'national_id' => $nid,
+                'phone' => $ph, 'gender' => $g, 'age' => $age, 'household_size' => $hh,
+                'validation_status' => $vs,
+            ], $officer);
+        }
+
+        $dealerSpecs = [
+            ['Lilongwe Agri Supplies', 'Patrick Banda', 'Lilongwe', 'Area 18', 'Kawale', 'SMARTPHONE', 'ACCREDITED', $dealerUser->id],
+            ['Dowa Farm Shop', 'Peter Mphande', 'Dowa', 'Mvera', 'Mponela', 'SMARTPHONE', 'ACCREDITED', null],
+        ];
+        $dealers = [];
+        foreach ($dealerSpecs as $i => [$shop, $owner, $district, $epa, $section, $device, $acc, $userId]) {
+            $existing = AgroDealer::where('shop_name', $shop)->first();
+            if ($existing) {
+                $dealers[] = $existing;
+
+                continue;
+            }
+            $dealers[] = AgroDealer::create([
+                'shop_code' => 'AD-DEMO'.str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT),
+                'shop_name' => $shop, 'owner_name' => $owner, 'district' => $district, 'epa' => $epa, 'section' => $section,
+                'device_type' => $device, 'accreditation_status' => $acc, 'user_id' => $userId,
+                'registered_by_id' => $admin->id,
+            ]);
+        }
+
+        $voucherService = new VoucherService;
+        $validatedFarmers = collect($farmers)->where('validation_status', 'VALIDATED')->values();
+        $packages = [$fertilizerPkg, $seedsPkg, $comboPkg];
+        $vouchers = [];
+        foreach ($validatedFarmers as $i => $farmer) {
+            $pkg = $packages[$i % count($packages)];
+            $existing = Voucher::where('farmer_id', $farmer->id)->where('package_id', $pkg->id)->first();
+            $vouchers[] = $existing ?? $voucherService->allocate(
+                ['farmer_id' => $farmer->id, 'package_id' => $pkg->id],
+                $admin,
+            );
+        }
+
+        $redemptionService = new RedemptionService;
+        $issued = collect($vouchers)->where('status', 'ISSUED')->values();
+        foreach ($issued->take(2) as $voucher) {
+            $redemptionService->redeem(
+                ['voucher_id' => $voucher->id, 'agro_dealer_id' => $dealers[0]->id, 'channel' => 'WEB'],
+                $dealerUser,
+            );
+        }
+
+        if ($issued->count() > 2) {
+            $voucherService->cancel($issued->skip(2)->first());
+        }
+
+        $this->command?->info('Demo data seeded. Users: admin@/officer@/dealer@/mne@ e-voucher.gov.mw (password).');
+    }
+
+    private function ensureUser(string $name, string $email, string $role): User
+    {
+        $user = User::firstOrCreate(
+            ['email' => $email],
+            ['name' => $name, 'password' => 'password'],
+        );
+        $user->syncRoles([$role]);
+
+        return $user;
+    }
+}

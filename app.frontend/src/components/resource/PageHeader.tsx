@@ -23,15 +23,15 @@ export default function PageHeader({ title, subtitle, crumbs, actions }: PageHea
         alignItems: "flex-start",
         justifyContent: "space-between",
         gap: 2,
-        mb: 2.5,
+        mb: 2,
         flexWrap: "wrap",
       }}
     >
       <Box>
         {crumbs && crumbs.length > 0 && (
           <Breadcrumbs
-            separator={<NavigateNextIcon sx={{ fontSize: 16, color: "text.disabled" }} />}
-            sx={{ mb: 0.75, fontSize: 13 }}
+            separator={<NavigateNextIcon sx={{ fontSize: 14, color: "text.disabled" }} />}
+            sx={{ mb: 0.5, "& .MuiBreadcrumbs-ol": { fontSize: 11.5 } }}
           >
             {crumbs.map((crumb, index) =>
               crumb.to ? (
@@ -40,12 +40,15 @@ export default function PageHeader({ title, subtitle, crumbs, actions }: PageHea
                   component={RouterLink}
                   to={crumb.to}
                   underline="hover"
-                  sx={{ fontSize: 13, color: "text.secondary" }}
+                  sx={{ fontSize: 11.5, color: "text.secondary" }}
                 >
                   {crumb.label}
                 </MuiLink>
               ) : (
-                <Typography key={index} sx={{ fontSize: 13, color: "text.primary", fontWeight: 600 }}>
+                <Typography
+                  key={index}
+                  sx={{ fontSize: 11.5, color: "text.primary", fontWeight: 600 }}
+                >
                   {crumb.label}
                 </Typography>
               ),
@@ -54,7 +57,7 @@ export default function PageHeader({ title, subtitle, crumbs, actions }: PageHea
         )}
         <Typography variant="h5">{title}</Typography>
         {subtitle && (
-          <Typography color="text.secondary" sx={{ mt: 0.5, fontSize: 14 }}>
+          <Typography sx={{ mt: 0.25, fontSize: 13, color: "text.secondary" }}>
             {subtitle}
           </Typography>
         )}

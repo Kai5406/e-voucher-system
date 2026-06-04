@@ -1,21 +1,26 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import type { Role } from "../types/auth";
+import { isVisibleToUser } from "../lib/authz";
 
 interface ProtectedRouteProps {
   children: ReactNode;
-  roles?: Role[];
+  permissions?: string[];
 }
 
-export default function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
-  const { user } = useAuth();
+/**
+ * Guards a route by permissions only. No permissions = any authenticated user.
+ * Admin sails through everything via Gate::before on the backend (mirrored in
+ * the session's `permissions` list).
+ */
+export default function ProtectedRoute({ children, permissions }: ProtectedRouteProps) {
+  const { user, can } = useAuth();
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  if (roles && (!user.role || !roles.includes(user.role))) {
+  if (!isVisibleToUser({ permissions }, can)) {
     return <Navigate to="/dashboard" replace />;
   }
 

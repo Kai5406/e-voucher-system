@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
+import { ToastProvider } from "./lib/toast";
 import { theme } from "./theme";
 
 const rootElement = document.getElementById("root");
@@ -17,7 +18,9 @@ ReactDOM.createRoot(rootElement).render(
       <CssBaseline />
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <ToastProvider>
+            <App />
+          </ToastProvider>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

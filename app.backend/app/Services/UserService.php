@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\DB;
 class UserService
 {
     /**
-     * Create a user and assign its role.
+     * Create a user and assign its roles.
      *
-     * @param  array{name: string, email: string, password: string, role: string}  $data
+     * @param  array{name: string, email: string, password: string, roles: array<int, string>}  $data
      */
     public function create(array $data): User
     {
@@ -21,7 +21,7 @@ class UserService
                 'password' => $data['password'],
             ]);
 
-            $user->syncRoles([$data['role']]);
+            $user->syncRoles($data['roles']);
 
             return $user;
         });
@@ -30,7 +30,7 @@ class UserService
     /**
      * Update a user; password is replaced only when provided.
      *
-     * @param  array{name: string, email: string, role: string, password?: string|null}  $data
+     * @param  array{name: string, email: string, roles: array<int, string>, password?: string|null}  $data
      */
     public function update(User $user, array $data): User
     {
@@ -45,7 +45,7 @@ class UserService
             }
 
             $user->save();
-            $user->syncRoles([$data['role']]);
+            $user->syncRoles($data['roles']);
 
             return $user;
         });

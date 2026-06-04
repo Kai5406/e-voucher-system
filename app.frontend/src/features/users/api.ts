@@ -4,7 +4,7 @@ import type { UserRecord } from "./types";
 export interface UserPayload {
   name: string;
   email: string;
-  role: string;
+  roles: string[];
   password?: string;
 }
 

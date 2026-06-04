@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\BulkDeleteFarmersRequest;
+use App\Http\Requests\Api\V1\BulkValidateFarmersRequest;
+use App\Http\Requests\Api\V1\ChangeFarmerValidationRequest;
+use App\Http\Requests\Api\V1\StoreFarmerRequest;
+use App\Http\Requests\Api\V1\UpdateFarmerRequest;
+use App\Http\Resources\FarmerResource;
+use App\Models\Farmer;
+use App\Services\AllocationStatusService;
+use App\Services\FarmerService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+
+class FarmerController extends Controller
+{
+    public function __construct(
+        private readonly FarmerService $farmers,
+        private readonly AllocationStatusService $allocationStatus,
+    ) {}
+
+    /**
+     * Paginated, filterable index. `?all=1` falls back to returning every row
+     * — used by selects/exports that genuinely need the full list.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $query = Farmer::query()->with('group');
+
+        if ($search = $request->query('search')) {
+            $like = '%'.$search.'%';
+            // PostgreSQL has ilike; SQLite (tests) is case-insensitive on like by default.
+            $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($like, $op) {
+                $q->where('full_name', $op, $like)
+                    ->orWhere('national_id', $op, $like)
+                    ->orWhere('farmer_code', $op, $like)
+                    ->orWhere('phone', $op, $like)
+                    ->orWhereHas('group', fn ($g) => $g->where('name', $op, $like));
+            });
+        }
+
+        if ($status = $request->query('validation_status')) {
+            $query->where('validation_status', $status);
+        }
+        if ($gender = $request->query('gender')) {
+            $query->where('gender', $gender);
+        }
+        if ($groupId = $request->query('group_id')) {
+            $query->where('group_id', $groupId);
+        }
+
+        $sort = $request->query('sort', '-created_at');
+        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
+        $column = ltrim($sort, '-');
+        $allowedSorts = ['created_at', 'full_name', 'farmer_code', 'validation_status', 'age'];
+        if (in_array($column, $allowedSorts, true)) {
+            $query->orderBy($column, $direction);
+        } else {
+            $query->latest();
+        }
+
+        if ($request->boolean('all')) {
+            $farmers = $query->get();
+            $statuses = $this->allocationStatus->statusesFor($farmers);
+            $farmers->each(fn (Farmer $f) => $f->setAttribute(
+                'allocation_status',
+                $statuses[$f->id] ?? AllocationStatusService::NONE,
+            ));
+
+            return FarmerResource::collection($farmers);
+        }
+
+        $perPage = (int) $request->query('per_page', 25);
+        $perPage = max(1, min(100, $perPage));
+        $paginator = $query->paginate($perPage);
+
+        $statuses = $this->allocationStatus->statusesFor(collect($paginator->items()));
+        foreach ($paginator->items() as $farmer) {
+            $farmer->setAttribute(
+                'allocation_status',
+                $statuses[$farmer->id] ?? AllocationStatusService::NONE,
+            );
+        }
+
+        return FarmerResource::collection($paginator);
+    }
+
+    public function store(StoreFarmerRequest $request): JsonResponse
+    {
+        $farmer = $this->farmers->create($request->validated(), $request->user());
+
+        return FarmerResource::make($farmer->load('group'))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function show(Farmer $farmer): FarmerResource
+    {
+        $statuses = $this->allocationStatus->statusesFor(collect([$farmer]));
+        $farmer->setAttribute('allocation_status', $statuses[$farmer->id] ?? AllocationStatusService::NONE);
+
+        return FarmerResource::make($farmer->load('group'));
+    }
+
+    public function update(UpdateFarmerRequest $request, Farmer $farmer): FarmerResource
+    {
+        return FarmerResource::make(
+            $this->farmers->update($farmer, $request->validated())->load('group')
+        );
+    }
+
+    public function destroy(Farmer $farmer): JsonResponse
+    {
+        $this->farmers->delete($farmer);
+
+        return response()->json(null, 204);
+    }
+
+    /**
+     * Validate / Reject / Deregister a farmer (community-validation workflow).
+     */
+    public function changeValidation(ChangeFarmerValidationRequest $request, Farmer $farmer): FarmerResource
+    {
+        $updated = $this->farmers->changeValidation(
+            $farmer,
+            (string) $request->validated('status'),
+            $request->validated('note'),
+            $request->user(),
+        );
+
+        return FarmerResource::make($updated->load('group'));
+    }
+
+    /**
+     * Bulk-set validation status across many farmers in one call.
+     */
+    public function bulkValidate(BulkValidateFarmersRequest $request): JsonResponse
+    {
+        $updated = $this->farmers->bulkValidate(
+            $request->validated('farmer_ids'),
+            (string) $request->validated('status'),
+            $request->validated('note'),
+            $request->user(),
+        );
+
+        return response()->json([
+            'data' => ['updated' => $updated],
+        ]);
+    }
+
+    /**
+     * Bulk-delete farmers.
+     */
+    public function bulkDelete(BulkDeleteFarmersRequest $request): JsonResponse
+    {
+        $deleted = $this->farmers->bulkDelete($request->validated('farmer_ids'));
+
+        return response()->json([
+            'data' => ['deleted' => $deleted],
+        ]);
+    }
+}

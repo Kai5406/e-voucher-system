@@ -1,0 +1,96 @@
+import { api } from "../../lib/api";
+import type { FarmerRecord } from "./types";
+
+export interface FarmerPayload {
+  group_id: string;
+  full_name: string;
+  national_id: string;
+  phone: string;
+  gender: "M" | "F";
+  age: number;
+  household_size: number;
+  disability_status?: "NONE" | "MILD" | "MODERATE" | "SEVERE";
+  validation_status?: "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED";
+}
+
+export async function listFarmers(): Promise<FarmerRecord[]> {
+  const { data } = await api.get<{ data: FarmerRecord[] }>("/v1/farmers", {
+    params: { all: 1 },
+  });
+  return data.data;
+}
+
+export interface FarmerPageParams {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  validation_status?: string;
+  gender?: string;
+  group_id?: string;
+  sort?: string;
+}
+
+export interface FarmerPage {
+  data: FarmerRecord[];
+  meta: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function pageFarmers(params: FarmerPageParams = {}): Promise<FarmerPage> {
+  // Drop empty params so they don't leak as `?validation_status=` on the URL.
+  const cleaned: Record<string, string | number> = {};
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") cleaned[k] = v as string | number;
+  });
+  const { data } = await api.get<FarmerPage>("/v1/farmers", { params: cleaned });
+  return data;
+}
+
+export async function getFarmer(id: string): Promise<FarmerRecord> {
+  const { data } = await api.get<{ data: FarmerRecord }>(`/v1/farmers/${id}`);
+  return data.data;
+}
+
+export async function createFarmer(payload: FarmerPayload): Promise<FarmerRecord> {
+  const { data } = await api.post<{ data: FarmerRecord }>("/v1/farmers", payload);
+  return data.data;
+}
+
+export async function updateFarmer(id: string, payload: FarmerPayload): Promise<FarmerRecord> {
+  const { data } = await api.put<{ data: FarmerRecord }>(`/v1/farmers/${id}`, payload);
+  return data.data;
+}
+
+export async function deleteFarmer(id: string): Promise<void> {
+  await api.delete(`/v1/farmers/${id}`);
+}
+
+export async function changeFarmerValidation(
+  id: string,
+  status: "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED",
+  note?: string,
+): Promise<FarmerRecord> {
+  const { data } = await api.post<{ data: FarmerRecord }>(`/v1/farmers/${id}/validation`, {
+    status,
+    note: note ?? null,
+  });
+  return data.data;
+}
+
+export async function bulkValidateFarmers(payload: {
+  farmer_ids: string[];
+  status: "VALIDATED" | "REJECTED" | "DEREGISTERED" | "PENDING";
+  note?: string;
+}): Promise<{ updated: number }> {
+  const { data } = await api.post<{ data: { updated: number } }>(
+    "/v1/farmers/bulk/validation",
+    payload,
+  );
+  return data.data;
+}
+
+export async function bulkDeleteFarmers(farmerIds: string[]): Promise<{ deleted: number }> {
+  const { data } = await api.post<{ data: { deleted: number } }>("/v1/farmers/bulk/delete", {
+    farmer_ids: farmerIds,
+  });
+  return data.data;
+}

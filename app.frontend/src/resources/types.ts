@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 import type { SvgIconProps } from "@mui/material";
-import type { Role } from "../types/auth";
 
 export type NavGroupId =
   | "overview"
@@ -28,6 +27,9 @@ export const NAV_GROUPS: NavGroupMeta[] = [
 /**
  * A resource = one entity's admin UI (List/Create/View/Edit), Filament-style.
  * The registry turns these into both routes and navigation.
+ *
+ * Visibility is permission-based — list one or more permission names; a user
+ * holding ANY of them sees the resource. Admin (super-role) sees everything.
  */
 export interface ResourceConfig {
   name: string;
@@ -36,7 +38,7 @@ export interface ResourceConfig {
   icon: ComponentType<SvgIconProps>;
   navGroup: NavGroupId;
   navSort?: number;
-  roles?: Role[];
+  permissions?: string[];
   pages: {
     list: ComponentType;
     create?: ComponentType;

@@ -1,10 +1,20 @@
-export type Role = "admin" | "officer" | "dealer" | "mne";
+/**
+ * Roles are arbitrary names — admins can create, rename and delete any role
+ * via the Roles & Permissions matrix. So Role is just `string`. Effective
+ * power is determined by the permissions attached to the user's roles, not
+ * by the role name.
+ */
+export type Role = string;
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
   roles: Role[];
+  /**
+   * First assigned role name. UI uses this only for display (e.g. the topbar
+   * avatar tag). NEVER gate logic on this field — use `permissions` + `can()`.
+   */
   role: Role | null;
   permissions: string[];
 }

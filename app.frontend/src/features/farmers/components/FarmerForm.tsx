@@ -1,0 +1,446 @@
+import { useEffect, useMemo, useState } from "react";
+import { Controller, useForm, type Resolver } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import BadgeIcon from "@mui/icons-material/esm/Badge";
+import GroupsIcon from "@mui/icons-material/esm/Groups";
+import VerifiedIcon from "@mui/icons-material/esm/Verified";
+import AssessmentIcon from "@mui/icons-material/esm/Assessment";
+import LightbulbOutlinedIcon from "@mui/icons-material/esm/LightbulbOutlined";
+import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
+import MaleIcon from "@mui/icons-material/esm/Male";
+import FemaleIcon from "@mui/icons-material/esm/Female";
+import FormField from "../../../components/resource/FormField";
+import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
+import { farmerSchema, type FarmerFormValues } from "../schema";
+import { listGroups } from "../../groups/api";
+import type { GroupRecord } from "../../groups/types";
+
+interface FarmerFormProps {
+  mode: "create" | "edit";
+  defaultValues: Partial<FarmerFormValues>;
+  submitLabel: string;
+  onSubmit: (values: FarmerFormValues) => Promise<void>;
+}
+
+export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit }: FarmerFormProps) {
+  const navigate = useNavigate();
+  const [groups, setGroups] = useState<GroupRecord[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    watch,
+    setError,
+    formState: { errors, isSubmitting, isDirty },
+  } = useForm<FarmerFormValues>({
+    resolver: zodResolver(farmerSchema()) as Resolver<FarmerFormValues>,
+    defaultValues: {
+      group_id: "",
+      full_name: "",
+      national_id: "",
+      phone: "",
+      gender: "M",
+      age: undefined as unknown as number,
+      household_size: undefined as unknown as number,
+      disability_status: "NONE",
+      validation_status: "PENDING",
+      ...defaultValues,
+    },
+  });
+
+  useEffect(() => {
+    listGroups()
+      .then(setGroups)
+      .catch(() => setGroups([]));
+  }, []);
+
+  const selectedGroupId = watch("group_id");
+  const selectedGroup = useMemo(
+    () => groups.find((g) => g.id === selectedGroupId) ?? null,
+    [groups, selectedGroupId],
+  );
+
+  const submit = async (values: FarmerFormValues) => {
+    setFormError(null);
+    try {
+      await onSubmit(values);
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const data = err.response?.data as
+          | { message?: string; errors?: Record<string, string[]> }
+          | undefined;
+        if (data?.errors) {
+          Object.entries(data.errors).forEach(([field, messages]) => {
+            setError(field as keyof FarmerFormValues, { message: messages[0] });
+          });
+        }
+        setFormError(data?.message ?? "Could not save the farmer.");
+      } else {
+        setFormError("Unexpected error. Please try again.");
+      }
+    }
+  };
+
+  return (
+    <Box component="form" onSubmit={handleSubmit(submit)}>
+      <FormShell
+        banner={formError ? <Alert severity="error">{formError}</Alert> : null}
+        sidebar={<FarmerFormSidebar group={selectedGroup} />}
+        submitLabel={submitLabel}
+        onCancel={() => navigate("/farmers")}
+        submitting={isSubmitting}
+        submitDisabled={mode === "edit" && !isDirty}
+        bannerHint={isDirty ? "Unsaved changes" : undefined}
+      >
+        {/* ── Identity ───────────────────────────────────────── */}
+        <FormSection
+          icon={BadgeIcon}
+          title="Identity"
+          description="Who is this farmer? National ID + phone are the two unique handles we use to find them later."
+        >
+          <FieldGrid cols={2}>
+            <Box sx={{ gridColumn: { md: "1 / -1" } }}>
+              <FormField label="Full name" required error={errors.full_name?.message}>
+                <TextField
+                  hiddenLabel
+                  fullWidth
+                  placeholder="e.g. John Phiri"
+                  {...register("full_name")}
+                  error={Boolean(errors.full_name)}
+                />
+              </FormField>
+            </Box>
+            <FormField label="National ID" required error={errors.national_id?.message}>
+              <TextField
+                hiddenLabel
+                fullWidth
+                placeholder="e.g. ZX12CV34"
+                InputProps={{ sx: { fontFamily: "monospace" } }}
+                {...register("national_id")}
+                error={Boolean(errors.national_id)}
+              />
+            </FormField>
+            <FormField label="Phone" required error={errors.phone?.message}>
+              <TextField
+                hiddenLabel
+                fullWidth
+                placeholder="e.g. 0888123456"
+                InputProps={{ sx: { fontFamily: "monospace" } }}
+                {...register("phone")}
+                error={Boolean(errors.phone)}
+              />
+            </FormField>
+            <Box sx={{ gridColumn: { md: "1 / -1" } }}>
+              <Controller
+                name="gender"
+                control={control}
+                render={({ field }) => (
+                  <SegmentedField
+                    label="Gender"
+                    required
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={errors.gender?.message}
+                    options={[
+                      { value: "M", label: "Male", icon: MaleIcon },
+                      { value: "F", label: "Female", icon: FemaleIcon },
+                    ]}
+                  />
+                )}
+              />
+            </Box>
+          </FieldGrid>
+        </FormSection>
+
+        {/* ── Group ─────────────────────────────────────────── */}
+        <FormSection
+          icon={GroupsIcon}
+          title="Group"
+          description="Every farmer belongs to a registered club or cooperative."
+        >
+          <Controller
+            name="group_id"
+            control={control}
+            render={({ field }) => (
+              <FormField label="Farmer group" required error={errors.group_id?.message}>
+                <Autocomplete
+                  options={groups}
+                  value={groups.find((g) => g.id === field.value) ?? null}
+                  onChange={(_e, value) => field.onChange(value?.id ?? "")}
+                  getOptionLabel={(g) => g.name}
+                  isOptionEqualToValue={(a, b) => a.id === b.id}
+                  size="small"
+                  renderOption={(props, option) => {
+                    const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
+                      key: string;
+                    };
+                    return (
+                      <Box key={key} component="li" {...rest} sx={{ display: "block !important", py: 1 }}>
+                        <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{option.name}</Typography>
+                        <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                          <Box component="span" sx={{ fontFamily: "monospace" }}>
+                            {option.group_code}
+                          </Box>{" "}
+                          · {option.district}, {option.epa}
+                        </Typography>
+                      </Box>
+                    );
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      hiddenLabel
+                      placeholder="Search by group name or code…"
+                      error={Boolean(errors.group_id)}
+                    />
+                  )}
+                />
+              </FormField>
+            )}
+          />
+        </FormSection>
+
+        {/* ── Demographics ──────────────────────────────────── */}
+        <FormSection
+          icon={AssessmentIcon}
+          title="Demographics"
+          description="Used in M&E reports — disaggregation by age, gender, household size, and disability."
+        >
+          <FieldGrid cols={3}>
+            <FormField label="Age" required error={errors.age?.message}>
+              <TextField
+                hiddenLabel
+                fullWidth
+                type="number"
+                inputProps={{ min: 0, max: 120 }}
+                placeholder="34"
+                {...register("age", { valueAsNumber: true })}
+                error={Boolean(errors.age)}
+              />
+            </FormField>
+            <FormField label="Household size" required error={errors.household_size?.message}>
+              <TextField
+                hiddenLabel
+                fullWidth
+                type="number"
+                inputProps={{ min: 1, max: 50 }}
+                placeholder="5"
+                {...register("household_size", { valueAsNumber: true })}
+                error={Boolean(errors.household_size)}
+              />
+            </FormField>
+            <FormField label="Disability" error={errors.disability_status?.message}>
+              <TextField
+                select
+                hiddenLabel
+                fullWidth
+                defaultValue={defaultValues.disability_status ?? "NONE"}
+                {...register("disability_status")}
+                error={Boolean(errors.disability_status)}
+              >
+                <MenuItem value="NONE">None</MenuItem>
+                <MenuItem value="MILD">Mild</MenuItem>
+                <MenuItem value="MODERATE">Moderate</MenuItem>
+                <MenuItem value="SEVERE">Severe</MenuItem>
+              </TextField>
+            </FormField>
+          </FieldGrid>
+        </FormSection>
+
+        {/* ── Validation ────────────────────────────────────── */}
+        <FormSection
+          icon={VerifiedIcon}
+          title="Validation"
+          description={
+            mode === "create"
+              ? "New registrations default to pending until a community validator reviews."
+              : "Status transitions are recorded in the audit trail."
+          }
+        >
+          <Controller
+            name="validation_status"
+            control={control}
+            render={({ field }) => (
+              <SegmentedField
+                label="Status"
+                hideLabel
+                value={field.value}
+                onChange={field.onChange}
+                variant="card"
+                error={errors.validation_status?.message}
+                options={[
+                  {
+                    value: "PENDING",
+                    label: "Pending",
+                    description: "Awaiting community validation.",
+                    tone: "warning",
+                  },
+                  {
+                    value: "VALIDATED",
+                    label: "Validated",
+                    description: "Eligible to receive vouchers.",
+                    tone: "success",
+                  },
+                  {
+                    value: "REJECTED",
+                    label: "Rejected",
+                    description: "Failed community validation (duplicate, ineligible).",
+                    tone: "error",
+                  },
+                  {
+                    value: "DEREGISTERED",
+                    label: "Deregistered",
+                    description: "Removed from the programme.",
+                    tone: "neutral",
+                  },
+                ]}
+              />
+            )}
+          />
+        </FormSection>
+      </FormShell>
+    </Box>
+  );
+}
+
+function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
+  return (
+    <>
+      <Box
+        sx={{
+          borderRadius: 2,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          overflow: "hidden",
+        }}
+      >
+        <Box
+          sx={{
+            px: 2.5,
+            py: 1.5,
+            borderBottom: 1,
+            borderColor: "divider",
+            bgcolor: "rgba(46,125,32,0.04)",
+          }}
+        >
+          <Typography
+            sx={{
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: 0.6,
+              textTransform: "uppercase",
+              color: "text.secondary",
+            }}
+          >
+            Group preview
+          </Typography>
+        </Box>
+        <Box sx={{ p: 2.5 }}>
+          {!group ? (
+            <Stack alignItems="flex-start" gap={0.75}>
+              <Typography sx={{ fontSize: 13, color: "text.disabled" }}>
+                Pick a group above to see its details and remaining capacity.
+              </Typography>
+            </Stack>
+          ) : (
+            <Stack gap={1.25}>
+              <Box sx={{ lineHeight: 1.3 }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{group.name}</Typography>
+                <Typography
+                  sx={{ fontSize: 11.5, fontFamily: "monospace", color: "text.secondary" }}
+                >
+                  {group.group_code}
+                </Typography>
+              </Box>
+              <Stack direction="row" alignItems="center" gap={0.75}>
+                <LocationOnIcon sx={{ fontSize: 14, color: "text.disabled" }} />
+                <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                  {group.district} · {group.epa}
+                </Typography>
+              </Stack>
+              <Box
+                sx={{
+                  mt: 0.5,
+                  px: 1.5,
+                  py: 1,
+                  borderRadius: 1.5,
+                  bgcolor: "rgba(46,125,32,0.06)",
+                  border: 1,
+                  borderColor: "rgba(46,125,32,0.10)",
+                }}
+              >
+                <Typography sx={{ fontSize: 11, color: "text.secondary", letterSpacing: 0.4 }}>
+                  Capacity
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: 16,
+                    fontWeight: 800,
+                    fontFamily: '"Albert Sans", sans-serif',
+                    color: "primary.dark",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {group.farmers_count ?? 0}{" "}
+                  <Box component="span" sx={{ fontWeight: 500, color: "text.disabled", fontSize: 14 }}>
+                    / {group.max_members}
+                  </Box>
+                </Typography>
+              </Box>
+            </Stack>
+          )}
+        </Box>
+      </Box>
+
+      <Box
+        sx={{
+          borderRadius: 2,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          p: 2.5,
+        }}
+      >
+        <Stack direction="row" alignItems="flex-start" gap={1.25}>
+          <Box
+            sx={{
+              width: 28,
+              height: 28,
+              borderRadius: 1.25,
+              display: "grid",
+              placeItems: "center",
+              bgcolor: "rgba(249,168,37,0.14)",
+              color: "#8d6e00",
+              flexShrink: 0,
+            }}
+          >
+            <LightbulbOutlinedIcon sx={{ fontSize: 16 }} />
+          </Box>
+          <Box sx={{ lineHeight: 1.4 }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: "text.primary" }}>
+              Why we collect this
+            </Typography>
+            <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.5 }}>
+              Demographic data drives reach reports for IFAD / SAPP II monitoring. Validation status
+              gates voucher allocation downstream.
+            </Typography>
+          </Box>
+        </Stack>
+      </Box>
+    </>
+  );
+}

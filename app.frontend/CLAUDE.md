@@ -155,9 +155,10 @@ Nav items link to `/<resource>` (the list). Routes are generated from the regist
 
 The **Users** resource is the reference implementation. Reuse the shared primitives in `src/components/resource/` — don't re-roll per page:
 
-- **PageHeader** — `h5` title (Albert Sans), optional subtitle, chevron breadcrumbs. List pages put their primary action in the toolbar, not here.
-- **ListToolbar** — sits directly above the table: **search on the left, primary actions (e.g. "New …") on the right**.
-- **ResourceTable** — generic themed DataGrid: muted uppercase headers, 52px rows, row hover, no cell focus outline.
+- **PageHeader** — ~20px Albert Sans title, optional subtitle, chevron breadcrumbs. List pages put their primary action in the toolbar, not here.
+- **ListToolbar** — sits **inside** the table card (passed via `ResourceTable`'s `toolbar` prop): search on the left, primary actions on the right.
+- **ResourceTable** — outlined card wrapping the DataGrid + optional toolbar header. Tight density (rowHeight 44, 13px body, 10.5px uppercase letter-spaced headers), row hover, no cell focus outline. One unified card surface per list.
+- **Identity cells** — when a row is "a person/thing with a name", combine into one cell: initials avatar + primary name + muted secondary line (email, code, etc.). See `UsersListPage` Name column.
 - **FormField** — shadcn-style field: **label on top**, compact `size="small"` control with `hiddenLabel`, helper/error below. Use for every form input.
 - **ConfirmDialog** — destructive confirmations.
 

@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class AgroDealerResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'shop_code' => $this->shop_code,
+            'shop_name' => $this->shop_name,
+            'owner_name' => $this->owner_name,
+            'district' => $this->district,
+            'epa' => $this->epa,
+            'section' => $this->section,
+            'gps_lat' => $this->gps_lat,
+            'gps_lng' => $this->gps_lng,
+            'device_type' => $this->device_type,
+            'accreditation_status' => $this->accreditation_status,
+            'user_id' => $this->user_id,
+            'user' => $this->whenLoaded('user', fn () => [
+                'id' => $this->user->id,
+                'name' => $this->user->name,
+                'email' => $this->user->email,
+            ]),
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
+        ];
+    }
+}

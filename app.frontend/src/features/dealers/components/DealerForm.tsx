@@ -1,0 +1,413 @@
+import { useEffect, useMemo, useState } from "react";
+import { Controller, useForm, type Resolver } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Chip,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import StoreIcon from "@mui/icons-material/esm/Store";
+import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
+import PhoneAndroidIcon from "@mui/icons-material/esm/PhoneAndroid";
+import DialpadIcon from "@mui/icons-material/esm/Dialpad";
+import VerifiedIcon from "@mui/icons-material/esm/Verified";
+import HourglassEmptyIcon from "@mui/icons-material/esm/HourglassEmpty";
+import BlockIcon from "@mui/icons-material/esm/Block";
+import LinkIcon from "@mui/icons-material/esm/Link";
+import FormField from "../../../components/resource/FormField";
+import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
+import { dealerSchema, type DealerFormValues } from "../schema";
+import { listUsers } from "../../users/api";
+import type { UserRecord } from "../../users/types";
+
+interface DealerFormProps {
+  defaultValues: Partial<DealerFormValues>;
+  submitLabel: string;
+  onSubmit: (values: DealerFormValues) => Promise<void>;
+}
+
+const ACC_TONE = { PENDING: "warning", ACCREDITED: "success", REVOKED: "error" } as const;
+
+export default function DealerForm({ defaultValues, submitLabel, onSubmit }: DealerFormProps) {
+  const navigate = useNavigate();
+  const [dealerUsers, setDealerUsers] = useState<UserRecord[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    setError,
+    formState: { errors, isSubmitting, isDirty },
+  } = useForm<DealerFormValues>({
+    resolver: zodResolver(dealerSchema()) as Resolver<DealerFormValues>,
+    defaultValues: {
+      shop_name: "",
+      owner_name: "",
+      district: "",
+      epa: "",
+      section: "",
+      device_type: "SMARTPHONE",
+      accreditation_status: "PENDING",
+      user_id: "",
+      ...defaultValues,
+    },
+  });
+
+  useEffect(() => {
+    listUsers()
+      .then((users) =>
+        setDealerUsers(users.filter((u) => (u.roles ?? []).includes("dealer"))),
+      )
+      .catch(() => setDealerUsers([]));
+  }, []);
+
+  const shopName = watch("shop_name");
+  const ownerName = watch("owner_name");
+  const district = watch("district");
+  const epa = watch("epa");
+  const deviceType = watch("device_type");
+  const accreditation = watch("accreditation_status");
+  const userId = watch("user_id");
+  const linkedUser = useMemo(
+    () => dealerUsers.find((u) => u.id === userId) ?? null,
+    [dealerUsers, userId],
+  );
+
+  const submit = async (values: DealerFormValues) => {
+    setFormError(null);
+    try {
+      await onSubmit(values);
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const data = err.response?.data as
+          | { message?: string; errors?: Record<string, string[]> }
+          | undefined;
+        if (data?.errors) {
+          Object.entries(data.errors).forEach(([field, messages]) => {
+            setError(field as keyof DealerFormValues, { message: messages[0] });
+          });
+        }
+        setFormError(data?.message ?? "Could not save the dealer.");
+      } else {
+        setFormError("Unexpected error. Please try again.");
+      }
+    }
+  };
+
+  return (
+    <Box component="form" onSubmit={handleSubmit(submit)}>
+      <FormShell
+        banner={formError ? <Alert severity="error">{formError}</Alert> : null}
+        sidebar={
+          <DealerFormSidebar
+            shopName={shopName}
+            ownerName={ownerName}
+            district={district}
+            epa={epa}
+            deviceType={deviceType}
+            accreditation={accreditation}
+            linkedUser={linkedUser}
+          />
+        }
+        submitLabel={submitLabel}
+        onCancel={() => navigate("/agro-dealers")}
+        submitting={isSubmitting}
+        submitDisabled={!isDirty && Boolean(defaultValues.shop_name)}
+        bannerHint={isDirty ? "Unsaved changes" : undefined}
+      >
+        <FormSection
+          icon={StoreIcon}
+          title="Shop"
+          description="Identity of the agro-dealer business — shop and the human running it."
+        >
+          <FieldGrid cols={2}>
+            <FormField label="Shop name" required error={errors.shop_name?.message}>
+              <TextField
+                hiddenLabel
+                fullWidth
+                placeholder="e.g. Lilongwe Agri Supplies"
+                {...register("shop_name")}
+                error={Boolean(errors.shop_name)}
+              />
+            </FormField>
+            <FormField label="Owner name" required error={errors.owner_name?.message}>
+              <TextField
+                hiddenLabel
+                fullWidth
+                placeholder="e.g. Patricia Phiri"
+                {...register("owner_name")}
+                error={Boolean(errors.owner_name)}
+              />
+            </FormField>
+          </FieldGrid>
+        </FormSection>
+
+        <FormSection
+          icon={LocationOnIcon}
+          title="Location"
+          description="Where the shop is — used for district-match fraud signals at redemption time."
+        >
+          <FieldGrid cols={2}>
+            <FormField label="District" required error={errors.district?.message}>
+              <TextField
+                hiddenLabel
+                fullWidth
+                placeholder="e.g. Lilongwe"
+                {...register("district")}
+                error={Boolean(errors.district)}
+              />
+            </FormField>
+            <FormField label="EPA" required error={errors.epa?.message} hint="Extension Planning Area">
+              <TextField
+                hiddenLabel
+                fullWidth
+                placeholder="e.g. Area 18"
+                {...register("epa")}
+                error={Boolean(errors.epa)}
+              />
+            </FormField>
+            <Box sx={{ gridColumn: { md: "1 / -1" } }}>
+              <FormField label="Section" error={errors.section?.message}>
+                <TextField
+                  hiddenLabel
+                  fullWidth
+                  placeholder="Optional"
+                  {...register("section")}
+                  error={Boolean(errors.section)}
+                />
+              </FormField>
+            </Box>
+          </FieldGrid>
+        </FormSection>
+
+        <FormSection
+          icon={VerifiedIcon}
+          title="Device & accreditation"
+          description="How the dealer redeems vouchers, and where they sit in the accreditation flow."
+        >
+          <Stack spacing={2.5}>
+            <Controller
+              name="device_type"
+              control={control}
+              render={({ field }) => (
+                <SegmentedField
+                  label="Device type"
+                  required
+                  value={field.value}
+                  onChange={field.onChange}
+                  variant="card"
+                  error={errors.device_type?.message}
+                  options={[
+                    {
+                      value: "SMARTPHONE",
+                      label: "Smartphone / Web",
+                      description: "Dealer uses the web portal with internet connectivity.",
+                      icon: PhoneAndroidIcon,
+                    },
+                    {
+                      value: "USSD",
+                      label: "USSD",
+                      description: "Feature phone — redeems via USSD short-code.",
+                      icon: DialpadIcon,
+                    },
+                  ]}
+                />
+              )}
+            />
+            <Controller
+              name="accreditation_status"
+              control={control}
+              render={({ field }) => (
+                <SegmentedField
+                  label="Accreditation status"
+                  value={field.value}
+                  onChange={field.onChange}
+                  error={errors.accreditation_status?.message}
+                  options={[
+                    { value: "PENDING", label: "Pending", icon: HourglassEmptyIcon, tone: "warning" },
+                    { value: "ACCREDITED", label: "Accredited", icon: VerifiedIcon, tone: "success" },
+                    { value: "REVOKED", label: "Revoked", icon: BlockIcon, tone: "error" },
+                  ]}
+                />
+              )}
+            />
+          </Stack>
+        </FormSection>
+
+        <FormSection
+          icon={LinkIcon}
+          title="Linked user account"
+          description="Connect this shop to a user with the dealer role so they can log in and redeem. Optional — link later if needed."
+        >
+          <Controller
+            name="user_id"
+            control={control}
+            render={({ field }) => (
+              <FormField label="Dealer user" error={errors.user_id?.message}>
+                <Autocomplete
+                  options={dealerUsers}
+                  value={dealerUsers.find((u) => u.id === field.value) ?? null}
+                  onChange={(_e, value) => field.onChange(value?.id ?? "")}
+                  getOptionLabel={(u) => u.name}
+                  isOptionEqualToValue={(a, b) => a.id === b.id}
+                  size="small"
+                  renderOption={(props, option) => {
+                    const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
+                      key: string;
+                    };
+                    return (
+                      <Box key={key} component="li" {...rest} sx={{ display: "block !important", py: 1 }}>
+                        <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{option.name}</Typography>
+                        <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                          {option.email}
+                        </Typography>
+                      </Box>
+                    );
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      hiddenLabel
+                      placeholder="Search by name or email…"
+                      error={Boolean(errors.user_id)}
+                    />
+                  )}
+                />
+              </FormField>
+            )}
+          />
+        </FormSection>
+      </FormShell>
+    </Box>
+  );
+}
+
+function DealerFormSidebar(props: {
+  shopName: string;
+  ownerName: string;
+  district: string;
+  epa: string;
+  deviceType: string;
+  accreditation: string;
+  linkedUser: UserRecord | null;
+}) {
+  const { shopName, ownerName, district, epa, deviceType, accreditation, linkedUser } = props;
+  const accTone = ACC_TONE[accreditation as keyof typeof ACC_TONE] ?? "default";
+  const accColor =
+    accTone === "success" ? "success" : accTone === "warning" ? "warning" : accTone === "error" ? "error" : "default";
+
+  return (
+    <Box
+      sx={{
+        borderRadius: 2,
+        border: 1,
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        overflow: "hidden",
+      }}
+    >
+      <Box sx={{ px: 2.5, py: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "rgba(46,125,32,0.04)" }}>
+        <Typography
+          sx={{
+            fontSize: 11,
+            fontWeight: 700,
+            letterSpacing: 0.6,
+            textTransform: "uppercase",
+            color: "text.secondary",
+          }}
+        >
+          Live preview
+        </Typography>
+      </Box>
+      <Box sx={{ p: 2.5 }}>
+        <Stack direction="row" gap={1.5} alignItems="flex-start">
+          <Box
+            sx={{
+              width: 40,
+              height: 40,
+              borderRadius: 1.5,
+              display: "grid",
+              placeItems: "center",
+              bgcolor: "rgba(46,125,32,0.12)",
+              color: "primary.dark",
+              flexShrink: 0,
+            }}
+          >
+            <StoreIcon sx={{ fontSize: 22 }} />
+          </Box>
+          <Box sx={{ minWidth: 0, lineHeight: 1.3 }}>
+            <Typography
+              sx={{
+                fontSize: 14.5,
+                fontWeight: 700,
+                color: shopName ? "text.primary" : "text.disabled",
+              }}
+            >
+              {shopName || "Untitled shop"}
+            </Typography>
+            {ownerName && (
+              <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25 }}>
+                Owner: {ownerName}
+              </Typography>
+            )}
+            {(district || epa) && (
+              <Stack direction="row" alignItems="center" gap={0.5} sx={{ mt: 0.5 }}>
+                <LocationOnIcon sx={{ fontSize: 12, color: "text.disabled" }} />
+                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                  {district}
+                  {district && epa ? `, ${epa}` : epa}
+                </Typography>
+              </Stack>
+            )}
+          </Box>
+        </Stack>
+        <Stack direction="row" gap={0.75} sx={{ mt: 2, flexWrap: "wrap" }}>
+          <Chip
+            size="small"
+            label={deviceType === "USSD" ? "USSD" : "Smartphone"}
+            variant="outlined"
+            sx={{ fontSize: 11, height: 22, fontWeight: 600 }}
+          />
+          <Chip
+            size="small"
+            color={accColor}
+            label={accreditation.toLowerCase()}
+            sx={{ fontSize: 11, height: 22, fontWeight: 600, textTransform: "capitalize" }}
+          />
+        </Stack>
+        <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
+          <Typography
+            sx={{
+              fontSize: 10.5,
+              fontWeight: 700,
+              letterSpacing: 0.5,
+              textTransform: "uppercase",
+              color: "text.disabled",
+              mb: 0.5,
+            }}
+          >
+            Linked user
+          </Typography>
+          {linkedUser ? (
+            <>
+              <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{linkedUser.name}</Typography>
+              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{linkedUser.email}</Typography>
+            </>
+          ) : (
+            <Typography sx={{ fontSize: 12, color: "text.disabled" }}>
+              No user linked yet. Dealer won't be able to redeem vouchers until linked.
+            </Typography>
+          )}
+        </Box>
+      </Box>
+    </Box>
+  );
+}

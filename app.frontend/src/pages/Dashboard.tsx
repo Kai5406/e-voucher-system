@@ -1,124 +1,56 @@
-import { useEffect, useMemo, useState } from "react";
-import { Box, Card, CardContent, Grid, Typography } from "@mui/material";
-import { Bar } from "react-chartjs-2";
-import {
-  BarElement,
-  CategoryScale,
-  Chart as ChartJS,
-  Legend,
-  LinearScale,
-  Tooltip,
-} from "chart.js";
-import { apiGet } from "../services/api.js";
-
-ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
-
-interface Stats {
-  registeredFarmers: number;
-  totalGroups: number;
-  vouchersIssued: number;
-  vouchersRedeemed: number;
-  redemptionRate: number;
-}
-
-const statCards = [
-  { key: "registeredFarmers", label: "Registered Farmers" },
-  { key: "totalGroups", label: "Groups Registered" },
-  { key: "vouchersIssued", label: "Vouchers Issued" },
-  { key: "vouchersRedeemed", label: "Vouchers Redeemed" },
-] as const satisfies ReadonlyArray<{ key: keyof Stats; label: string }>;
+import { useMemo } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import { useAuth } from "../context/AuthContext";
+import { useLocalStorage } from "../lib/useLocalStorage";
+import { isVisibleToUser } from "../lib/authz";
+import { dashboards } from "../dashboards/registry";
+import DashboardPicker from "../dashboards/DashboardPicker";
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<Stats | null>(null);
+  const { can } = useAuth();
 
-  useEffect(() => {
-    void (async () => {
-      const res = await apiGet("/stats");
-      setStats(res.data as Stats);
-    })();
-  }, []);
-
-  const chartData = useMemo(
-    () => ({
-      labels: ["Farmers", "Groups", "Issued", "Redeemed"],
-      datasets: [
-        {
-          label: "Count",
-          backgroundColor: "#2e7d32",
-          borderRadius: 6,
-          data: stats
-            ? [stats.registeredFarmers, stats.totalGroups, stats.vouchersIssued, stats.vouchersRedeemed]
-            : [0, 0, 0, 0],
-        },
-      ],
-    }),
-    [stats],
+  const visible = useMemo(
+    () => dashboards.filter((d) => isVisibleToUser(d, can)),
+    [can],
   );
+
+  const fallback = visible[0]?.id ?? "";
+  const [selectedId, setSelectedId] = useLocalStorage<string>("dashboard.selected", fallback);
+  const selected = visible.find((d) => d.id === selectedId) ?? visible[0];
+
+  if (!selected) {
+    return (
+      <Box>
+        <Typography variant="h5" sx={{ mb: 0.5 }}>Dashboard</Typography>
+        <Typography sx={{ color: "text.secondary" }}>
+          No dashboards are available for your current permissions.
+        </Typography>
+      </Box>
+    );
+  }
+
+  const Body = selected.component;
 
   return (
     <Box>
-      <Typography variant="h5" sx={{ mb: 0.5 }}>
-        Dashboard
-      </Typography>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Programme overview at a glance.
-      </Typography>
-
-      <Grid container spacing={2}>
-        {statCards.map((card) => (
-          <Grid item xs={12} sm={6} md={3} key={card.key}>
-            <Card sx={{ height: "100%" }}>
-              <CardContent>
-                <Typography
-                  sx={{
-                    fontSize: 12,
-                    letterSpacing: 0.6,
-                    textTransform: "uppercase",
-                    color: "text.secondary",
-                    fontWeight: 700,
-                  }}
-                >
-                  {card.label}
-                </Typography>
-                <Typography variant="h3" sx={{ mt: 1 }}>
-                  {stats ? stats[card.key] : "—"}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        ))}
-
-        <Grid item xs={12} md={3}>
-          <Card sx={{ height: "100%", border: "none", bgcolor: "primary.main", color: "#fff" }}>
-            <CardContent>
-              <Typography
-                sx={{ fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.85, fontWeight: 700 }}
-              >
-                Redemption Rate
-              </Typography>
-              <Typography variant="h3" sx={{ mt: 1 }}>
-                {stats ? `${stats.redemptionRate}%` : "—"}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        <Grid item xs={12} md={9}>
-          <Card sx={{ height: "100%" }}>
-            <CardContent>
-              <Typography variant="h6" sx={{ mb: 2 }}>
-                Overview
-              </Typography>
-              <Box sx={{ height: 300 }}>
-                <Bar
-                  data={chartData}
-                  options={{ maintainAspectRatio: false, plugins: { legend: { display: false } } }}
-                />
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        alignItems={{ sm: "flex-start" }}
+        justifyContent="space-between"
+        gap={2}
+        sx={{ mb: 2.5 }}
+      >
+        <Box>
+          <Typography variant="h5" sx={{ mb: 0.25 }}>
+            {selected.label}
+          </Typography>
+          {selected.description && (
+            <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{selected.description}</Typography>
+          )}
+        </Box>
+        <DashboardPicker dashboards={visible} value={selected.id} onChange={setSelectedId} />
+      </Stack>
+      <Body />
     </Box>
   );
 }

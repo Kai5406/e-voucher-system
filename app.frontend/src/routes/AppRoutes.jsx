@@ -3,12 +3,14 @@ import { Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "../pages/Login";
 import Dashboard from "../pages/Dashboard";
-import FarmerRegistration from "../pages/FarmerRegistration.jsx";
-import GroupRegistration from "../pages/GroupRegistration.jsx";
-import GroupManagement from "../pages/GroupManagement.jsx";
-import VoucherAllocation from "../pages/VoucherAllocation.jsx";
-import AgroDealerPortal from "../pages/AgroDealerPortal.jsx";
-import Reports from "../pages/Reports.jsx";
+import RedemptionPortalPage from "../features/redemptions/pages/RedemptionPortalPage";
+import ProfilePage from "../features/profile/pages/ProfilePage";
+import AuditLogPage from "../features/audit/pages/AuditLogPage";
+import ReportsIndexPage from "../features/reports/pages/ReportsIndexPage";
+import DistrictReachReport from "../features/reports/pages/DistrictReachReport";
+import VoucherFunnelReport from "../features/reports/pages/VoucherFunnelReport";
+import DealerScorecardReport from "../features/reports/pages/DealerScorecardReport";
+import ValidationPipelineReport from "../features/reports/pages/ValidationPipelineReport";
 import AppLayout from "../layouts/AppLayout";
 import ProtectedRoute from "./ProtectedRoute";
 import { resourceRoutes } from "../resources/routes";
@@ -29,45 +31,19 @@ export function AppRoutes() {
         <Route index element={<Navigate to="/dashboard" replace />} />
 
         <Route
+          path="profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
           path="dashboard"
           element={
-            <ProtectedRoute roles={["admin", "officer"]}>
+            <ProtectedRoute permissions={["dashboards.view"]}>
               <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="groups/register"
-          element={
-            <ProtectedRoute roles={["admin", "officer"]}>
-              <GroupRegistration />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="groups/manage"
-          element={
-            <ProtectedRoute roles={["admin", "officer"]}>
-              <GroupManagement />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="farmers/register"
-          element={
-            <ProtectedRoute roles={["admin", "officer"]}>
-              <FarmerRegistration />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="vouchers/allocate"
-          element={
-            <ProtectedRoute roles={["admin"]}>
-              <VoucherAllocation />
             </ProtectedRoute>
           }
         />
@@ -75,8 +51,17 @@ export function AppRoutes() {
         <Route
           path="dealer"
           element={
-            <ProtectedRoute roles={["dealer"]}>
-              <AgroDealerPortal />
+            <ProtectedRoute permissions={["redemptions.create"]}>
+              <RedemptionPortalPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="audit"
+          element={
+            <ProtectedRoute permissions={["audit.view"]}>
+              <AuditLogPage />
             </ProtectedRoute>
           }
         />
@@ -84,8 +69,40 @@ export function AppRoutes() {
         <Route
           path="reports"
           element={
-            <ProtectedRoute roles={["admin", "officer"]}>
-              <Reports />
+            <ProtectedRoute permissions={["reports.view"]}>
+              <ReportsIndexPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="reports/district-reach"
+          element={
+            <ProtectedRoute permissions={["reports.view"]}>
+              <DistrictReachReport />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="reports/voucher-funnel"
+          element={
+            <ProtectedRoute permissions={["reports.view"]}>
+              <VoucherFunnelReport />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="reports/dealer-scorecard"
+          element={
+            <ProtectedRoute permissions={["reports.view"]}>
+              <DealerScorecardReport />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="reports/validation-pipeline"
+          element={
+            <ProtectedRoute permissions={["reports.view"]}>
+              <ValidationPipelineReport />
             </ProtectedRoute>
           }
         />

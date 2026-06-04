@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * Canonical permissions catalog. Edit this file to add or rename permissions;
+ * then call `PermissionsService::sync()` (or the Sync button in the matrix UI)
+ * to mirror it into the `permissions` table.
+ *
+ * Each "module" carries:
+ *  - `view`    permission name used as the row's READ-ONLY state.
+ *  - `update`  permission name used (with `view`) as the row's FULL state.
+ *  - `actions` granular operations (validate, cancel, allocate, …) which the
+ *              Action Permissions tab will manage in a follow-up pass.
+ */
+class PermissionsCatalog
+{
+    public const CORE_ROLES = ['admin', 'officer', 'dealer', 'mne'];
+
+    public const SUPER_ROLE = 'admin';
+
+    /**
+     * @return array<int, array{
+     *   key: string,
+     *   label: string,
+     *   view: string,
+     *   update: string,
+     *   actions: array<int, array{key: string, label: string}>
+     * }>
+     */
+    public function modules(): array
+    {
+        return [
+            [
+                'key' => 'groups',
+                'label' => 'Groups',
+                'view' => 'groups.view',
+                'update' => 'groups.update',
+                'actions' => [
+                    ['key' => 'groups.create', 'label' => 'Create groups'],
+                    ['key' => 'groups.delete', 'label' => 'Delete groups'],
+                ],
+            ],
+            [
+                'key' => 'farmers',
+                'label' => 'Farmers',
+                'view' => 'farmers.view',
+                'update' => 'farmers.update',
+                'actions' => [
+                    ['key' => 'farmers.create', 'label' => 'Create farmers'],
+                    ['key' => 'farmers.delete', 'label' => 'Delete farmers'],
+                    ['key' => 'farmers.validate', 'label' => 'Validate / reject farmers'],
+                ],
+            ],
+            [
+                'key' => 'seasons',
+                'label' => 'Seasons',
+                'view' => 'seasons.view',
+                'update' => 'seasons.update',
+                'actions' => [],
+            ],
+            [
+                'key' => 'packages',
+                'label' => 'Packages',
+                'view' => 'packages.view',
+                'update' => 'packages.update',
+                'actions' => [],
+            ],
+            [
+                'key' => 'vouchers',
+                'label' => 'Vouchers',
+                'view' => 'vouchers.view',
+                'update' => 'vouchers.update',
+                'actions' => [
+                    ['key' => 'vouchers.allocate', 'label' => 'Allocate vouchers'],
+                    ['key' => 'vouchers.cancel', 'label' => 'Cancel vouchers'],
+                    ['key' => 'vouchers.delete', 'label' => 'Delete vouchers'],
+                ],
+            ],
+            [
+                'key' => 'dealers',
+                'label' => 'Agro-dealers',
+                'view' => 'dealers.view',
+                'update' => 'dealers.update',
+                'actions' => [],
+            ],
+            [
+                'key' => 'redemptions',
+                'label' => 'Redemptions',
+                'view' => 'redemptions.view',
+                'update' => 'redemptions.update',
+                'actions' => [
+                    ['key' => 'redemptions.create', 'label' => 'Redeem vouchers'],
+                ],
+            ],
+            [
+                'key' => 'users',
+                'label' => 'Users',
+                'view' => 'users.view',
+                'update' => 'users.update',
+                'actions' => [],
+            ],
+            [
+                'key' => 'roles',
+                'label' => 'Roles & Permissions',
+                'view' => 'roles.view',
+                'update' => 'roles.update',
+                'actions' => [],
+            ],
+            [
+                'key' => 'dashboards',
+                'label' => 'Dashboards',
+                'view' => 'dashboards.view',
+                'update' => 'dashboards.update',
+                'actions' => [],
+            ],
+            [
+                'key' => 'reports',
+                'label' => 'Reports',
+                'view' => 'reports.view',
+                'update' => 'reports.update',
+                'actions' => [],
+            ],
+            [
+                'key' => 'audit',
+                'label' => 'Audit log',
+                'view' => 'audit.view',
+                'update' => 'audit.update',
+                'actions' => [],
+            ],
+        ];
+    }
+
+    /**
+     * Flat list of every permission name in the catalog.
+     *
+     * @return list<string>
+     */
+    public function allPermissions(): array
+    {
+        $names = [];
+        foreach ($this->modules() as $module) {
+            $names[] = $module['view'];
+            $names[] = $module['update'];
+            foreach ($module['actions'] as $action) {
+                $names[] = $action['key'];
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    public function isCoreRole(string $name): bool
+    {
+        return in_array($name, self::CORE_ROLES, true);
+    }
+}

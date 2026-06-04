@@ -3,7 +3,7 @@ import { z } from "zod";
 export interface UserFormValues {
   name: string;
   email: string;
-  role: string;
+  roles: string[];
   password: string;
 }
 
@@ -15,7 +15,7 @@ export function userSchema(mode: "create" | "edit") {
   return z.object({
     name: z.string().min(1, "Name is required").max(255),
     email: z.string().min(1, "Email is required").email("Enter a valid email"),
-    role: z.string().min(1, "Role is required"),
+    roles: z.array(z.string()).min(1, "Pick at least one role"),
     password:
       mode === "create"
         ? z.string().min(8, "At least 8 characters")

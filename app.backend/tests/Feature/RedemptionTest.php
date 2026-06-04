@@ -1,0 +1,254 @@
+<?php
+
+use App\Models\AgroDealer;
+use App\Models\Redemption;
+use App\Models\Role;
+use App\Models\Season;
+use App\Models\User;
+use App\Models\Voucher;
+use App\Services\FarmerService;
+use App\Services\GroupService;
+use App\Services\PackageService;
+use App\Services\PermissionsService;
+use App\Services\VoucherService;
+use App\Support\PermissionsCatalog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\getJson;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    foreach (['admin', 'officer', 'dealer', 'mne'] as $role) {
+        Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+    }
+    (new PermissionsService(new PermissionsCatalog))->seedDefaults();
+});
+
+function redeemerActor(string $role): User
+{
+    $user = User::factory()->create();
+    $user->assignRole($role);
+
+    return $user;
+}
+
+/**
+ * Create season, package, group, validated farmer, voucher, accredited dealer
+ * (with a linked dealer user). Returns everything as an array.
+ *
+ * @return array{voucher: Voucher, dealer: AgroDealer, dealerUser: User}
+ */
+function setupRedemptionCtx(): array
+{
+    Season::create(['name' => '2025/26', 'year' => 2025, 'is_active' => true]);
+
+    $package = (new PackageService)->create([
+        'season_id' => Season::query()->where('is_active', true)->value('id'),
+        'name' => 'Starter Pack',
+        'type' => 'FERTILIZER',
+        'items' => [['input_name' => 'NPK', 'unit' => 'kg', 'quantity' => 50]],
+    ]);
+
+    $group = (new GroupService)->create([
+        'name' => 'Chimwemwe Club',
+        'type' => 'CLUB',
+        'district' => 'Lilongwe',
+        'epa' => 'Area 18',
+        'leader_name' => 'Mary Banda',
+        'leader_national_id' => 'AB12CD34',
+        'leader_phone' => '0999000111',
+    ]);
+
+    $farmer = (new FarmerService)->create([
+        'group_id' => $group->id,
+        'full_name' => 'John Phiri',
+        'national_id' => 'NID-'.uniqid(),
+        'phone' => '0888123456',
+        'gender' => 'M',
+        'age' => 34,
+        'household_size' => 5,
+        'validation_status' => 'VALIDATED',
+    ]);
+
+    $voucher = (new VoucherService)->allocate([
+        'farmer_id' => $farmer->id,
+        'package_id' => $package->id,
+    ]);
+
+    $dealerUser = User::factory()->create();
+    $dealerUser->assignRole('dealer');
+
+    $dealer = AgroDealer::create([
+        'shop_code' => 'AD-TEST'.substr(uniqid(), -3),
+        'shop_name' => 'Test Shop',
+        'owner_name' => 'Owner',
+        'district' => 'Lilongwe',
+        'epa' => 'Area 18',
+        'device_type' => 'SMARTPHONE',
+        'accreditation_status' => 'ACCREDITED',
+        'user_id' => $dealerUser->id,
+    ]);
+
+    return compact('voucher', 'dealer', 'dealerUser');
+}
+
+it('lets a dealer look up a voucher by its code', function () {
+    ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
+
+    actingAs($user, 'sanctum')
+        ->getJson('/api/v1/vouchers/lookup?code='.$voucher->voucher_code)
+        ->assertOk()
+        ->assertJsonPath('data.voucher_code', $voucher->voucher_code)
+        ->assertJsonPath('data.status', 'ISSUED');
+});
+
+it('returns 404 when looking up an unknown voucher code', function () {
+    ['dealerUser' => $user] = setupRedemptionCtx();
+
+    actingAs($user, 'sanctum')
+        ->getJson('/api/v1/vouchers/lookup?code=V-NOPE99')
+        ->assertNotFound();
+});
+
+it('lets a dealer redeem an ISSUED voucher (auto-resolves their dealer)', function () {
+    ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
+
+    $response = actingAs($user, 'sanctum')
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id]);
+
+    $response->assertCreated()
+        ->assertJsonPath('data.voucher.status', 'REDEEMED');
+
+    $voucher->refresh();
+    expect($voucher->status)->toBe('REDEEMED');
+    expect($voucher->redeemed_at)->not->toBeNull();
+    expect(Redemption::where('voucher_id', $voucher->id)->exists())->toBeTrue();
+});
+
+it('rejects redemption of an already-REDEEMED voucher', function () {
+    ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
+
+    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])->assertCreated();
+    actingAs($user, 'sanctum')
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['voucher_id']);
+});
+
+it('rejects redemption of a CANCELLED voucher', function () {
+    ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
+    $voucher->update(['status' => 'CANCELLED']);
+
+    actingAs($user, 'sanctum')
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['voucher_id']);
+});
+
+it('rejects redemption when the user has no linked dealer', function () {
+    ['voucher' => $voucher] = setupRedemptionCtx();
+    $loneDealer = redeemerActor('dealer'); // unlinked
+
+    actingAs($loneDealer, 'sanctum')
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['agro_dealer_id']);
+});
+
+it('lets an admin/officer/M&E list redemptions; dealer cannot list all', function () {
+    ['voucher' => $voucher, 'dealerUser' => $dealerUser] = setupRedemptionCtx();
+    actingAs($dealerUser, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])->assertCreated();
+
+    actingAs(redeemerActor('admin'), 'sanctum')->getJson('/api/v1/redemptions')->assertOk();
+    actingAs(redeemerActor('officer'), 'sanctum')->getJson('/api/v1/redemptions')->assertOk();
+    actingAs(redeemerActor('mne'), 'sanctum')->getJson('/api/v1/redemptions')->assertOk();
+    actingAs($dealerUser, 'sanctum')->getJson('/api/v1/redemptions')->assertForbidden();
+});
+
+it('rejects unauthenticated voucher lookup and redemption', function () {
+    getJson('/api/v1/vouchers/lookup?code=V-WHATEVER')->assertUnauthorized();
+    getJson('/api/v1/redemptions')->assertUnauthorized();
+});
+
+it('returns a rich lookup payload with package items, gates, and dealer match', function () {
+    ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
+
+    $response = actingAs($user, 'sanctum')
+        ->getJson('/api/v1/vouchers/lookup?code='.$voucher->voucher_code)
+        ->assertOk();
+
+    // Back-compat fields preserved.
+    $response->assertJsonPath('data.voucher_code', $voucher->voucher_code);
+    $response->assertJsonPath('data.status', 'ISSUED');
+
+    // Rich payload structure.
+    $response->assertJsonStructure([
+        'data' => [
+            'voucher' => ['id', 'code', 'status', 'package_type'],
+            'farmer' => ['full_name', 'farmer_code', 'validation_status', 'group' => ['district']],
+            'package' => ['name', 'type', 'items'],
+            'season' => ['name', 'is_active'],
+            'gates' => ['farmer_validated', 'voucher_active', 'season_active', 'not_expired'],
+            'dealer_match' => ['dealer_district', 'farmer_district', 'matches'],
+            'ready_to_redeem',
+        ],
+    ]);
+
+    expect($response->json('data.gates.farmer_validated'))->toBeTrue();
+    expect($response->json('data.gates.voucher_active'))->toBeTrue();
+    expect($response->json('data.ready_to_redeem'))->toBeTrue();
+    expect(count($response->json('data.package.items')))->toBe(1);
+    expect($response->json('data.package.items.0.input_name'))->toBe('NPK');
+});
+
+it('reports redemption details when looking up an already-redeemed voucher', function () {
+    ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
+    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])->assertCreated();
+
+    $response = actingAs($user, 'sanctum')
+        ->getJson('/api/v1/vouchers/lookup?code='.$voucher->voucher_code)
+        ->assertOk();
+
+    expect($response->json('data.status'))->toBe('REDEEMED');
+    expect($response->json('data.gates.voucher_active'))->toBeFalse();
+    expect($response->json('data.ready_to_redeem'))->toBeFalse();
+    expect($response->json('data.redemption.dealer.shop_name'))->toBe('Test Shop');
+});
+
+it('uppercases the lookup code for case-insensitive match', function () {
+    ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
+    $lower = strtolower($voucher->voucher_code);
+
+    actingAs($user, 'sanctum')
+        ->getJson('/api/v1/vouchers/lookup?code='.$lower)
+        ->assertOk()
+        ->assertJsonPath('data.voucher_code', $voucher->voucher_code);
+});
+
+it('returns dealer dashboard with today count + recent redemptions', function () {
+    ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
+    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])->assertCreated();
+
+    $response = actingAs($user, 'sanctum')
+        ->getJson('/api/v1/dealer/dashboard')
+        ->assertOk();
+
+    expect($response->json('data.dealer.shop_name'))->toBe('Test Shop');
+    expect($response->json('data.today.count'))->toBe(1);
+    expect(count($response->json('data.recent')))->toBe(1);
+    expect($response->json('data.recent.0.voucher_code'))->toBe($voucher->voucher_code);
+});
+
+it('returns empty dealer dashboard when user has no linked dealer', function () {
+    $unlinked = redeemerActor('dealer');
+
+    $response = actingAs($unlinked, 'sanctum')
+        ->getJson('/api/v1/dealer/dashboard')
+        ->assertOk();
+
+    expect($response->json('data.dealer'))->toBeNull();
+    expect($response->json('data.today.count'))->toBe(0);
+    expect($response->json('data.recent'))->toBe([]);
+});

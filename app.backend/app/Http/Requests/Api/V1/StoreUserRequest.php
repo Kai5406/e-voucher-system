@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 class StoreUserRequest extends FormRequest
 {
     /**
-     * Authorization is handled by the `role:admin` route middleware.
+     * Authorization is handled by the `permission:users.update` route middleware.
      */
     public function authorize(): bool
     {
@@ -25,7 +25,8 @@ class StoreUserRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'min:8'],
-            'role' => ['required', 'string', Rule::exists('roles', 'name')],
+            'roles' => ['required', 'array', 'min:1'],
+            'roles.*' => ['string', Rule::exists('roles', 'name')],
         ];
     }
 }

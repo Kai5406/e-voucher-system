@@ -14,6 +14,7 @@ import {
 } from "@mui/material";
 import EditIcon from "@mui/icons-material/esm/Edit";
 import PageHeader from "../../../components/resource/PageHeader";
+import { useAuth } from "../../../context/AuthContext";
 import { getUser } from "../api";
 import type { UserRecord } from "../types";
 
@@ -39,6 +40,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export default function UserViewPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const { can } = useAuth();
+  const canWrite = can("users.update");
   const [user, setUser] = useState<UserRecord | null>(null);
 
   useEffect(() => {
@@ -59,9 +62,11 @@ export default function UserViewPage() {
         title={user.name}
         crumbs={[{ label: "Users", to: "/users" }, { label: user.name }]}
         actions={
-          <Button variant="contained" startIcon={<EditIcon />} onClick={() => navigate(`/users/${id}/edit`)}>
-            Edit
-          </Button>
+          canWrite ? (
+            <Button variant="contained" startIcon={<EditIcon />} onClick={() => navigate(`/users/${id}/edit`)}>
+              Edit
+            </Button>
+          ) : null
         }
       />
       <Card sx={{ maxWidth: 640 }}>
@@ -75,9 +80,18 @@ export default function UserViewPage() {
               <Typography>{user.email}</Typography>
             </Field>
             <Divider />
-            <Field label="Role">
-              {user.role ? (
-                <Chip size="small" label={user.role} sx={{ textTransform: "capitalize" }} />
+            <Field label="Roles">
+              {(user.roles ?? []).length > 0 ? (
+                <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
+                  {user.roles.map((role) => (
+                    <Chip
+                      key={role}
+                      size="small"
+                      label={role}
+                      sx={{ textTransform: "capitalize" }}
+                    />
+                  ))}
+                </Stack>
               ) : (
                 <Typography color="text.secondary">—</Typography>
               )}

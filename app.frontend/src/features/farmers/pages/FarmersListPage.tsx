@@ -1,0 +1,487 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Box, Button, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { type GridColDef, type GridRowSelectionModel } from "@mui/x-data-grid";
+import AddIcon from "@mui/icons-material/esm/Add";
+import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
+import DeleteIcon from "@mui/icons-material/esm/Delete";
+import CloseIcon from "@mui/icons-material/esm/Close";
+import { useNavigate } from "react-router-dom";
+import PageHeader from "../../../components/resource/PageHeader";
+import ListToolbar from "../../../components/resource/ListToolbar";
+import ResourceTable from "../../../components/resource/ResourceTable";
+import ConfirmDialog from "../../../components/resource/ConfirmDialog";
+import RowActions from "../../../components/resource/RowActions";
+import EmptyState from "../../../components/resource/EmptyState";
+import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
+import IdentityCell from "../../../components/resource/IdentityCell";
+import PersonIcon from "@mui/icons-material/esm/Person";
+import { useAuth } from "../../../context/AuthContext";
+import { useToast } from "../../../lib/toast";
+import {
+  bulkDeleteFarmers,
+  bulkValidateFarmers,
+  deleteFarmer,
+  pageFarmers,
+} from "../api";
+import type { AllocationStatus, FarmerRecord, ValidationStatus } from "../types";
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+const VALIDATION_LABEL: Record<ValidationStatus, string> = {
+  PENDING: "Pending",
+  VALIDATED: "Validated",
+  REJECTED: "Rejected",
+  DEREGISTERED: "Deregistered",
+};
+
+const VALIDATION_COLOR: Record<ValidationStatus, "default" | "success" | "warning" | "error"> = {
+  PENDING: "warning",
+  VALIDATED: "success",
+  REJECTED: "error",
+  DEREGISTERED: "default",
+};
+
+const ALLOCATION_LABEL: Record<AllocationStatus, string> = {
+  FULL: "Full",
+  PARTIAL: "Partial",
+  NONE: "None",
+};
+
+const ALLOCATION_COLOR: Record<AllocationStatus, "default" | "success" | "warning"> = {
+  FULL: "success",
+  PARTIAL: "warning",
+  NONE: "default",
+};
+
+const FILTERS: FilterDef[] = [
+  {
+    key: "validation_status",
+    label: "Validation",
+    options: [
+      { value: "PENDING", label: "Pending" },
+      { value: "VALIDATED", label: "Validated" },
+      { value: "REJECTED", label: "Rejected" },
+      { value: "DEREGISTERED", label: "Deregistered" },
+    ],
+  },
+  {
+    key: "gender",
+    label: "Gender",
+    options: [
+      { value: "M", label: "Male" },
+      { value: "F", label: "Female" },
+    ],
+  },
+];
+
+export default function FarmersListPage() {
+  const navigate = useNavigate();
+  const { can } = useAuth();
+  const toast = useToast();
+  const canWrite = can("farmers.update");
+  const canValidate = can("farmers.validate");
+
+  const [rows, setRows] = useState<FarmerRecord[]>([]);
+  const [rowCount, setRowCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+
+  const [toDelete, setToDelete] = useState<FarmerRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [selection, setSelection] = useState<GridRowSelectionModel>([]);
+  const [bulkStatus, setBulkStatus] = useState<ValidationStatus | "">("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await pageFarmers({
+        page: paginationModel.page + 1,
+        per_page: paginationModel.pageSize,
+        search: search.trim() || undefined,
+        ...filters,
+      });
+      setRows(res.data);
+      setRowCount(res.meta.total);
+    } finally {
+      setLoading(false);
+    }
+  }, [paginationModel.page, paginationModel.pageSize, search, filters]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Reset to page 1 whenever search or filters change.
+  useEffect(() => {
+    setPaginationModel((p) => ({ ...p, page: 0 }));
+  }, [search, filters]);
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await deleteFarmer(toDelete.id);
+      toast.success("Farmer deleted.", { description: toDelete.full_name });
+      setToDelete(null);
+      await load();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const selectionIds = useMemo(() => selection.map(String), [selection]);
+
+  const runBulkValidate = async () => {
+    if (!bulkStatus || selectionIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const res = await bulkValidateFarmers({ farmer_ids: selectionIds, status: bulkStatus });
+      toast.success(`Updated ${res.updated} farmer${res.updated === 1 ? "" : "s"}.`, {
+        description: `Status set to ${VALIDATION_LABEL[bulkStatus]}.`,
+      });
+      setSelection([]);
+      setBulkStatus("");
+      await load();
+    } catch {
+      toast.error("Bulk update failed.");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const runBulkDelete = async () => {
+    if (selectionIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const res = await bulkDeleteFarmers(selectionIds);
+      toast.success(`Deleted ${res.deleted} farmer${res.deleted === 1 ? "" : "s"}.`);
+      setSelection([]);
+      setBulkDeleteOpen(false);
+      await load();
+    } catch {
+      toast.error("Bulk delete failed.");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const columns: GridColDef<FarmerRecord>[] = [
+    {
+      field: "full_name",
+      headerName: "Farmer",
+      flex: 1.4,
+      minWidth: 240,
+      renderCell: (params) => (
+        <IdentityCell
+          initials={initials(params.row.full_name)}
+          primary={params.row.full_name}
+          secondary={params.row.farmer_code}
+        />
+      ),
+    },
+    {
+      field: "group",
+      headerName: "Group",
+      flex: 1,
+      minWidth: 180,
+      sortable: false,
+      renderCell: (params) =>
+        params.row.group ? (
+          <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+            <Typography sx={{ fontSize: 13.5, color: "text.primary", lineHeight: 1.3 }}>
+              {params.row.group.name}
+            </Typography>
+            <Typography
+              sx={{
+                fontSize: 11.5,
+                color: "text.secondary",
+                fontFamily: "monospace",
+                lineHeight: 1.3,
+                mt: 0.125,
+              }}
+            >
+              {params.row.group.group_code}
+            </Typography>
+          </Box>
+        ) : (
+          <Typography sx={{ fontSize: 12, color: "text.disabled" }}>—</Typography>
+        ),
+    },
+    {
+      field: "validation_status",
+      headerName: "Validation",
+      width: 130,
+      renderCell: (params) => (
+        <Chip
+          size="small"
+          label={VALIDATION_LABEL[params.value as ValidationStatus]}
+          color={VALIDATION_COLOR[params.value as ValidationStatus]}
+          sx={{ fontSize: 11, height: 22 }}
+        />
+      ),
+    },
+    {
+      field: "allocation_status",
+      headerName: "Allocation",
+      width: 120,
+      sortable: false,
+      renderCell: (params) => {
+        const value = (params.value ?? "NONE") as AllocationStatus;
+        return (
+          <Chip
+            size="small"
+            label={ALLOCATION_LABEL[value]}
+            color={ALLOCATION_COLOR[value]}
+            variant={value === "NONE" ? "outlined" : "filled"}
+            sx={{ fontSize: 11, height: 22 }}
+          />
+        );
+      },
+    },
+    { field: "age", headerName: "Age", width: 70, align: "right", headerAlign: "right" },
+    {
+      field: "actions",
+      headerName: "",
+      width: 180,
+      sortable: false,
+      filterable: false,
+      align: "right",
+      headerAlign: "right",
+      renderCell: (params) => (
+        <RowActions
+          actions={[
+            { key: "view", label: "View", onClick: () => navigate(`/farmers/${params.row.id}`) },
+            {
+              key: "edit",
+              label: "Edit",
+              onClick: () => navigate(`/farmers/${params.row.id}/edit`),
+              hidden: !canWrite,
+            },
+            {
+              key: "delete",
+              label: "Delete",
+              tone: "danger",
+              onClick: () => setToDelete(params.row),
+              hidden: !canWrite,
+            },
+          ]}
+        />
+      ),
+    },
+  ];
+
+  const hasSelection = selectionIds.length > 0;
+  const allowBulk = canWrite || canValidate;
+  const filteredCaption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "farmer" : "farmers"}`;
+
+  return (
+    <>
+      <PageHeader title="Farmers" subtitle="Beneficiaries registered under farmer groups." />
+
+      <Box
+        sx={{
+          mb: 1.5,
+          px: 2,
+          py: 1,
+          borderRadius: 2,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
+        <FilterChips
+          filters={FILTERS}
+          value={filters}
+          onChange={setFilters}
+          caption={filteredCaption}
+        />
+      </Box>
+
+      {hasSelection && allowBulk && (
+        <Box
+          sx={{
+            mb: 1.5,
+            px: 2,
+            py: 1.25,
+            borderRadius: 2,
+            border: 1,
+            borderColor: "primary.light",
+            bgcolor: "rgba(46,125,32,0.06)",
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            flexWrap: "wrap",
+          }}
+        >
+          <Typography sx={{ fontSize: 13, fontWeight: 700, color: "primary.dark", flexShrink: 0 }}>
+            {selectionIds.length} selected
+          </Typography>
+
+          {canValidate && (
+            <Stack direction="row" alignItems="center" gap={1}>
+              <TextField
+                select
+                size="small"
+                value={bulkStatus}
+                onChange={(e) => setBulkStatus(e.target.value as ValidationStatus | "")}
+                hiddenLabel
+                placeholder="Set status…"
+                sx={{ minWidth: 160, bgcolor: "background.paper" }}
+                SelectProps={{ displayEmpty: true }}
+              >
+                <MenuItem value="" disabled>
+                  <Box component="span" sx={{ color: "text.disabled" }}>Set status…</Box>
+                </MenuItem>
+                <MenuItem value="VALIDATED">Validate</MenuItem>
+                <MenuItem value="REJECTED">Reject</MenuItem>
+                <MenuItem value="DEREGISTERED">Deregister</MenuItem>
+                <MenuItem value="PENDING">Reset to pending</MenuItem>
+              </TextField>
+              <Button
+                size="small"
+                variant="contained"
+                color="primary"
+                startIcon={<CheckCircleIcon sx={{ fontSize: 16 }} />}
+                disabled={!bulkStatus || bulkBusy}
+                onClick={() => void runBulkValidate()}
+              >
+                Apply
+              </Button>
+            </Stack>
+          )}
+
+          {canWrite && (
+            <Button
+              size="small"
+              variant="outlined"
+              color="error"
+              startIcon={<DeleteIcon sx={{ fontSize: 16 }} />}
+              disabled={bulkBusy}
+              onClick={() => setBulkDeleteOpen(true)}
+              sx={{ bgcolor: "background.paper" }}
+            >
+              Delete selected
+            </Button>
+          )}
+
+          <Box sx={{ flex: 1 }} />
+
+          <Button
+            size="small"
+            color="inherit"
+            startIcon={<CloseIcon sx={{ fontSize: 14 }} />}
+            disabled={bulkBusy}
+            onClick={() => setSelection([])}
+          >
+            Clear selection
+          </Button>
+        </Box>
+      )}
+
+      <ResourceTable
+        rows={rows}
+        columns={columns}
+        loading={loading}
+        getRowId={(row) => row.id}
+        checkboxSelection={allowBulk}
+        rowSelectionModel={selection}
+        onRowSelectionModelChange={setSelection}
+        keepNonExistentRowsSelected
+        paginationMode="server"
+        rowCount={rowCount}
+        paginationModel={paginationModel}
+        onPaginationModelChange={setPaginationModel}
+        pageSizeOptions={[10, 25, 50, 100]}
+        autoHeight={false}
+        sx={{ height: "calc(100vh - 360px)", "& .MuiDataGrid-overlay": { bgcolor: "transparent" } }}
+        slots={{
+          noRowsOverlay: () => {
+            const hasActiveFilters = search || Object.keys(filters).length > 0;
+            return hasActiveFilters ? (
+              <EmptyState
+                icon={PersonIcon}
+                size="compact"
+                title="No farmers match the current filters"
+                description="Try clearing a filter or adjusting your search."
+                primary={{
+                  label: "Clear all",
+                  onClick: () => {
+                    setSearch("");
+                    setFilters({});
+                  },
+                  variant: "outlined",
+                }}
+              />
+            ) : (
+              <EmptyState
+                icon={PersonIcon}
+                title="No farmers registered yet"
+                description="Farmers belong to groups. Register the first one to start building your beneficiary roster."
+                primary={
+                  canWrite
+                    ? { label: "Register first farmer", onClick: () => navigate("/farmers/create") }
+                    : undefined
+                }
+                secondary={
+                  canWrite ? { label: "Manage groups", onClick: () => navigate("/groups") } : undefined
+                }
+              />
+            );
+          },
+        }}
+        toolbar={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search by name, national ID, code, phone, group…"
+            actions={
+              canWrite ? (
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                  onClick={() => navigate("/farmers/create")}
+                  sx={{ fontSize: 12.5 }}
+                >
+                  New farmer
+                </Button>
+              ) : null
+            }
+          />
+        }
+      />
+      <ConfirmDialog
+        open={Boolean(toDelete)}
+        title="Delete farmer"
+        message={`Delete ${toDelete?.full_name ?? "this farmer"}? Vouchers linked to them may be affected.`}
+        confirmLabel="Delete"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onClose={() => setToDelete(null)}
+      />
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Delete ${selectionIds.length} farmer${selectionIds.length === 1 ? "" : "s"}?`}
+        message="This cannot be undone. Vouchers linked to any of them may be affected."
+        confirmLabel="Delete"
+        loading={bulkBusy}
+        onConfirm={runBulkDelete}
+        onClose={() => setBulkDeleteOpen(false)}
+      />
+    </>
+  );
+}

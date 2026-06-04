@@ -1,20 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Chip, IconButton, Stack, Tooltip } from "@mui/material";
+import { Button, Chip, Stack, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
-import VisibilityIcon from "@mui/icons-material/esm/Visibility";
-import EditIcon from "@mui/icons-material/esm/Edit";
-import DeleteIcon from "@mui/icons-material/esm/Delete";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../../components/resource/PageHeader";
 import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
+import RowActions from "../../../components/resource/RowActions";
+import IdentityCell from "../../../components/resource/IdentityCell";
+import { useAuth } from "../../../context/AuthContext";
 import { deleteUser, listUsers } from "../api";
 import type { UserRecord } from "../types";
 
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
 export default function UsersListPage() {
   const navigate = useNavigate();
+  const { can } = useAuth();
+  const canWrite = can("users.update");
   const [rows, setRows] = useState<UserRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -41,7 +53,7 @@ export default function UsersListPage() {
       (user) =>
         user.name.toLowerCase().includes(query) ||
         user.email.toLowerCase().includes(query) ||
-        (user.role ?? "").toLowerCase().includes(query),
+        (user.roles ?? []).some((role) => role.toLowerCase().includes(query)),
     );
   }, [rows, search]);
 
@@ -58,45 +70,72 @@ export default function UsersListPage() {
   };
 
   const columns: GridColDef<UserRecord>[] = [
-    { field: "name", headerName: "Name", flex: 1, minWidth: 160 },
-    { field: "email", headerName: "Email", flex: 1, minWidth: 220 },
     {
-      field: "role",
-      headerName: "Role",
-      width: 150,
-      renderCell: (params) =>
-        params.value ? (
-          <Chip size="small" label={params.value} sx={{ textTransform: "capitalize" }} />
-        ) : (
-          "—"
-        ),
+      field: "name",
+      headerName: "User",
+      flex: 1.4,
+      minWidth: 240,
+      renderCell: (params) => (
+        <IdentityCell
+          initials={initials(params.row.name)}
+          primary={params.row.name}
+          secondary={params.row.email}
+          monoSecondary={false}
+        />
+      ),
+    },
+    {
+      field: "roles",
+      headerName: "Roles",
+      flex: 0.9,
+      minWidth: 180,
+      sortable: false,
+      renderCell: (params) => {
+        const roles = (params.row.roles ?? []) as string[];
+        if (roles.length === 0) {
+          return <Typography sx={{ fontSize: 12, color: "text.disabled" }}>—</Typography>;
+        }
+        return (
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5 }}>
+            {roles.map((role) => (
+              <Chip
+                key={role}
+                size="small"
+                label={role}
+                sx={{ textTransform: "capitalize", fontSize: 11, height: 22, fontWeight: 600 }}
+              />
+            ))}
+          </Stack>
+        );
+      },
     },
     {
       field: "actions",
       headerName: "",
-      width: 140,
+      width: 180,
       sortable: false,
       filterable: false,
       align: "right",
       headerAlign: "right",
       renderCell: (params) => (
-        <Stack direction="row" spacing={0.5}>
-          <Tooltip title="View">
-            <IconButton size="small" onClick={() => navigate(`/users/${params.row.id}`)}>
-              <VisibilityIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Edit">
-            <IconButton size="small" onClick={() => navigate(`/users/${params.row.id}/edit`)}>
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Delete">
-            <IconButton size="small" color="error" onClick={() => setToDelete(params.row)}>
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        </Stack>
+        <RowActions
+          actions={[
+            { key: "view", label: "View", onClick: () => navigate(`/users/${params.row.id}`) },
+            {
+              key: "edit",
+              label: "Edit",
+              onClick: () => navigate(`/users/${params.row.id}/edit`),
+              hidden: !canWrite,
+            },
+            {
+              key: "delete",
+              label: "Delete",
+              tone: "danger",
+              onClick: () => setToDelete(params.row),
+              hidden: !canWrite,
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -104,17 +143,32 @@ export default function UsersListPage() {
   return (
     <>
       <PageHeader title="Users" subtitle="Manage system users and their roles." />
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search users…"
-        actions={
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate("/users/create")}>
-            New user
-          </Button>
+      <ResourceTable
+        rows={filtered}
+        columns={columns}
+        loading={loading}
+        getRowId={(row) => row.id}
+        toolbar={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search users…"
+            actions={
+              canWrite ? (
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                  onClick={() => navigate("/users/create")}
+                  sx={{ fontSize: 12.5 }}
+                >
+                  New user
+                </Button>
+              ) : null
+            }
+          />
         }
       />
-      <ResourceTable rows={filtered} columns={columns} loading={loading} getRowId={(row) => row.id} />
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="Delete user"

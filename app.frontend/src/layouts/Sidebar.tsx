@@ -1,17 +1,19 @@
 import { Box, Paper, Typography } from "@mui/material";
 import { useAuth } from "../context/AuthContext";
 import { navGroups } from "../resources/navigation";
+import { isVisibleToUser } from "../lib/authz";
 import NavGroup from "./NavGroup";
 import { LAYOUT_GAP, SIDEBAR_GRADIENT, SIDEBAR_WIDTH, TOPBAR_HEIGHT } from "./constants";
 
 export default function Sidebar() {
-  const { user } = useAuth();
-  const role = user?.role;
+  const { can } = useAuth();
 
   const groups = navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.roles || (role != null && item.roles.includes(role))),
+      items: group.items.filter((item) =>
+        isVisibleToUser({ permissions: item.permissions }, can),
+      ),
     }))
     .filter((group) => group.items.length > 0);
 

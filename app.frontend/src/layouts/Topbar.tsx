@@ -18,6 +18,8 @@ import {
 import AgricultureRoundedIcon from "@mui/icons-material/esm/AgricultureRounded";
 import NotificationsNoneIcon from "@mui/icons-material/esm/NotificationsNone";
 import LogoutIcon from "@mui/icons-material/esm/Logout";
+import PersonOutlineIcon from "@mui/icons-material/esm/PersonOutline";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { TOPBAR_HEIGHT } from "./constants";
 
@@ -33,6 +35,7 @@ function initials(name: string): string {
 
 export default function Topbar() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   return (
@@ -126,6 +129,17 @@ export default function Topbar() {
                 </Box>
               </MenuItem>
               <Divider />
+              <MenuItem
+                onClick={() => {
+                  setAnchor(null);
+                  navigate("/profile");
+                }}
+              >
+                <ListItemIcon>
+                  <PersonOutlineIcon fontSize="small" />
+                </ListItemIcon>
+                My profile
+              </MenuItem>
               <MenuItem
                 onClick={() => {
                   setAnchor(null);
