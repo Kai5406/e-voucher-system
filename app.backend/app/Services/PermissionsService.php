@@ -6,6 +6,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Support\PermissionsCatalog;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\PermissionRegistrar;
 
 class PermissionsService
 {
@@ -59,7 +60,7 @@ class PermissionsService
      */
     public function sync(): array
     {
-        return DB::transaction(function (): array {
+        $result = DB::transaction(function (): array {
             $desired = $this->catalog->allPermissions();
             $current = Permission::query()->pluck('name')->all();
 
@@ -79,6 +80,10 @@ class PermissionsService
                 'total' => count($desired),
             ];
         });
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $result;
     }
 
     /**
@@ -90,6 +95,7 @@ class PermissionsService
     public function seedDefaults(): array
     {
         $syncResult = $this->sync();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
         $grants = [];
 
         foreach (self::DEFAULT_GRANTS as $roleName => $permissions) {
