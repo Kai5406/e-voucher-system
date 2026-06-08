@@ -1,4 +1,4 @@
-import { Box, Chip, Stack, Typography } from "@mui/material";
+﻿import { Box, Chip, Stack, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/esm/Close";
 
 export interface FilterOption<V extends string = string> {
@@ -83,7 +83,7 @@ export default function FilterChips({ filters, value, onChange, caption }: Filte
                       border: 1,
                       borderColor: active ? "primary.main" : "divider",
                       "&:hover": {
-                        bgcolor: active ? "primary.dark" : "rgba(46,125,32,0.06)",
+                        bgcolor: active ? "primary.dark" : "rgba(0,110,182,0.06)",
                         borderColor: active ? "primary.dark" : "primary.light",
                       },
                     }}

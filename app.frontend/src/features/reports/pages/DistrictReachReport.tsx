@@ -3,7 +3,7 @@ import { Box, CircularProgress, Typography } from "@mui/material";
 import BarChart from "../../../components/charts/BarChart";
 import ReportShell from "../components/ReportShell";
 import ReportDataTable, { type DataColumn } from "../components/ReportDataTable";
-import { getDistrictReach } from "../api";
+import { exportDistrictReachPdf, getDistrictReach } from "../api";
 import type { DistrictReachReport as DistrictReachData, DistrictReachRow } from "../types";
 import { reports } from "../registry";
 
@@ -64,6 +64,7 @@ export default function DistrictReachReport() {
       accent={SPEC.accent}
       headline={headline}
       subhead={subhead}
+      onExportPdf={exportDistrictReachPdf}
       visualization={
         sorted.length === 0 ? (
           <Box sx={{ p: 4, color: "text.disabled", textAlign: "center", fontSize: 13 }}>

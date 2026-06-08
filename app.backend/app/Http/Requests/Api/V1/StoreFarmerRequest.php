@@ -46,8 +46,32 @@ class StoreFarmerRequest extends FormRequest
             'age' => ['required', 'integer', 'min:0', 'max:120'],
             'household_size' => ['required', 'integer', 'min:1', 'max:50'],
             'farm_size_ha' => ['nullable', 'numeric', 'min:0', 'max:10000'],
-            'disability_status' => ['nullable', 'string', 'in:NONE,MILD,MODERATE,SEVERE'],
+            'disability_status' => ['nullable', 'string', 'in:NONE,PHYSICAL,VISUAL,HEARING'],
             'thumb_ref' => ['nullable', 'string', 'max:128'],
+            'biometric_ref' => ['nullable', 'string', 'max:128'],
+            'office_role' => [
+                'nullable',
+                'string',
+                'in:CHAIRPERSON,SECRETARY,TREASURER',
+                // Only one farmer per role per group. We check it here at
+                // request validation so the error lands cleanly on the field
+                // instead of bubbling up as a 500 from a DB unique violation.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! $value) {
+                        return;
+                    }
+                    $groupId = $this->input('group_id');
+                    if (! $groupId) {
+                        return;
+                    }
+                    $exists = Farmer::where('group_id', $groupId)
+                        ->where('office_role', $value)
+                        ->exists();
+                    if ($exists) {
+                        $fail("This group already has a {$value}.");
+                    }
+                },
+            ],
             'gps_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'gps_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'validation_status' => ['nullable', 'string', 'in:PENDING,VALIDATED,REJECTED,DEREGISTERED'],

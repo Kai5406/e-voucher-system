@@ -20,10 +20,13 @@ class GroupService
             $group->group_code = $this->generateUniqueGroupCode();
             $group->status = $data['status'] ?? 'ACTIVE';
             $group->max_members = $data['max_members'] ?? 25;
+            $group->validation_status = 'PENDING';
             if ($registeredBy !== null) {
                 $group->registered_by_id = $registeredBy->getKey();
             }
             $group->save();
+
+            Auditor::log('group.created', $group, ['name' => $group->name], $registeredBy);
 
             return $group;
         });
@@ -38,13 +41,39 @@ class GroupService
             $group->fill($data);
             $group->save();
 
+            Auditor::log('group.updated', $group);
+
+            return $group;
+        });
+    }
+
+    /**
+     * Officer-driven group validation. Stakeholder requirement: a group is
+     * "confirmed" by an officer before it counts as constituted. Validation
+     * is one-way (PENDING → VALIDATED); de-validation isn't a flow we expose.
+     */
+    public function validateGroup(Group $group, User $approver, ?string $note = null): Group
+    {
+        return DB::transaction(function () use ($group, $approver, $note): Group {
+            $group->validation_status = 'VALIDATED';
+            $group->validated_at = now();
+            $group->validated_by_id = $approver->getKey();
+            $group->validation_note = $note;
+            $group->save();
+
+            Auditor::log('group.validated', $group, [
+                'note' => $note,
+            ], $approver);
+
             return $group;
         });
     }
 
     public function delete(Group $group): void
     {
+        $label = $group->name;
         $group->delete();
+        Auditor::log('group.deleted', subject: null, meta: ['name' => $label]);
     }
 
     /**

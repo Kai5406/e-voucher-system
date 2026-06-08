@@ -1,39 +1,61 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Box, Chip, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import PageHeader from "../../../components/resource/PageHeader";
 import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import EmptyState from "../../../components/resource/EmptyState";
+import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
+import ExportButton from "../../../components/resource/ExportButton";
 import ReceiptLongIcon from "@mui/icons-material/esm/ReceiptLong";
-import { listRedemptions } from "../api";
+import { exportRedemptionsCsv, pageRedemptions } from "../api";
 import type { RedemptionRecord } from "../types";
 
 const CHANNEL_LABEL: Record<string, string> = { WEB: "Web", USSD: "USSD", APP: "App" };
 const TYPE_LABEL: Record<string, string> = { FERTILIZER: "Fertilizer", SEEDS: "Seeds", COMBO: "Combo" };
 
+const FILTERS: FilterDef[] = [
+  {
+    key: "channel",
+    label: "Channel",
+    options: [
+      { value: "WEB", label: "Web" },
+      { value: "USSD", label: "USSD" },
+      { value: "APP", label: "App" },
+    ],
+  },
+];
+
 export default function RedemptionsListPage() {
   const [rows, setRows] = useState<RedemptionRecord[]>([]);
+  const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setRows(await listRedemptions()); } finally { setLoading(false); }
-  }, []);
+    try {
+      const res = await pageRedemptions({
+        page: paginationModel.page + 1,
+        per_page: paginationModel.pageSize,
+        search: search.trim() || undefined,
+        ...filters,
+      });
+      setRows(res.data);
+      setRowCount(res.meta.total);
+    } finally {
+      setLoading(false);
+    }
+  }, [paginationModel.page, paginationModel.pageSize, search, filters]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        (r.voucher?.voucher_code ?? "").toLowerCase().includes(q) ||
-        (r.agro_dealer?.shop_name ?? "").toLowerCase().includes(q) ||
-        (r.agro_dealer?.shop_code ?? "").toLowerCase().includes(q),
-    );
-  }, [rows, search]);
+  useEffect(() => {
+    setPaginationModel((p) => ({ ...p, page: 0 }));
+  }, [search, filters]);
 
   const columns: GridColDef<RedemptionRecord>[] = [
     {
@@ -81,6 +103,28 @@ export default function RedemptionsListPage() {
       ),
     },
     {
+      field: "redeemed_by",
+      headerName: "Confirmed by",
+      flex: 1,
+      minWidth: 170,
+      sortable: false,
+      renderCell: (params) => {
+        const u = params.row.redeemed_by;
+        return u ? (
+          <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+            <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>
+              {u.name}
+            </Typography>
+            <Typography sx={{ fontSize: 11, color: "text.secondary", lineHeight: 1.3 }}>
+              {u.email}
+            </Typography>
+          </Box>
+        ) : (
+          <Typography sx={{ fontSize: 12, color: "text.disabled" }}>—</Typography>
+        );
+      },
+    },
+    {
       field: "channel",
       headerName: "Channel",
       width: 110,
@@ -95,23 +139,50 @@ export default function RedemptionsListPage() {
     },
   ];
 
+  const caption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "redemption" : "redemptions"}`;
+
   return (
     <>
       <PageHeader title="Redemptions" subtitle="Audit trail of every voucher redemption across the programme." />
+
+      <Box
+        sx={{
+          mb: 1.5,
+          px: 2,
+          py: 1,
+          borderRadius: 2,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
+        <FilterChips filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />
+      </Box>
+
       <ResourceTable
-        rows={filtered}
+        rows={rows}
         columns={columns}
         loading={loading}
         getRowId={(row) => row.id}
+        paginationMode="server"
+        rowCount={rowCount}
+        paginationModel={paginationModel}
+        onPaginationModelChange={setPaginationModel}
+        pageSizeOptions={[10, 25, 50, 100]}
         slots={{
-          noRowsOverlay: () =>
-            search ? (
+          noRowsOverlay: () => {
+            const hasActive = search || Object.keys(filters).length > 0;
+            return hasActive ? (
               <EmptyState
                 icon={ReceiptLongIcon}
                 size="compact"
-                title="No redemptions match this search"
-                description={`Nothing for "${search}". Try a different voucher code or dealer.`}
-                primary={{ label: "Clear search", onClick: () => setSearch(""), variant: "outlined" }}
+                title="No redemptions match the current filters"
+                description="Try clearing a filter or adjusting your search."
+                primary={{
+                  label: "Clear all",
+                  onClick: () => { setSearch(""); setFilters({}); },
+                  variant: "outlined",
+                }}
               />
             ) : (
               <EmptyState
@@ -119,14 +190,20 @@ export default function RedemptionsListPage() {
                 title="No redemptions yet"
                 description="Once dealers start scanning vouchers in the field, every redemption will appear here with its voucher, dealer, and channel."
               />
-            ),
+            );
+          },
         }}
-        sx={{ "& .MuiDataGrid-overlay": { bgcolor: "transparent" } }}
         toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search voucher code or dealer…"
+            actions={
+              <ExportButton
+                onExport={() => exportRedemptionsCsv({ search: search.trim() || undefined, ...filters })}
+                successMessage="Redemptions exported. Check your downloads."
+              />
+            }
           />
         }
       />

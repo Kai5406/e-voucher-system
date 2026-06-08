@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import ReportShell from "../components/ReportShell";
 import ReportDataTable, { type DataColumn } from "../components/ReportDataTable";
-import { getVoucherFunnel } from "../api";
+import { exportVoucherFunnelPdf, getVoucherFunnel } from "../api";
 import type { FunnelPackageRow, VoucherFunnelReport as FunnelData } from "../types";
 import { reports } from "../registry";
 
@@ -225,6 +225,7 @@ export default function VoucherFunnelReport() {
       headline={headline}
       subhead={subhead}
       filters={filterControls}
+      onExportPdf={() => exportVoucherFunnelPdf({ season_id: seasonId, package_type: packageType })}
       visualization={
         <Box
           sx={{

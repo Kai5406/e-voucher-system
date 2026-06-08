@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -55,7 +55,10 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
       gender: "M",
       age: undefined as unknown as number,
       household_size: undefined as unknown as number,
+      farm_size_ha: null,
       disability_status: "NONE",
+      biometric_ref: "",
+      office_role: "",
       validation_status: "PENDING",
       ...defaultValues,
     },
@@ -162,6 +165,22 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                 )}
               />
             </Box>
+            <Box sx={{ gridColumn: { md: "1 / -1" } }}>
+              <FormField
+                label="Biometric reference"
+                hint="Optional today — capture pipeline still being chosen."
+                error={errors.biometric_ref?.message}
+              >
+                <TextField
+                  hiddenLabel
+                  fullWidth
+                  placeholder="Identifier from biometric device (optional)"
+                  InputProps={{ sx: { fontFamily: "monospace" } }}
+                  {...register("biometric_ref")}
+                  error={Boolean(errors.biometric_ref)}
+                />
+              </FormField>
+            </Box>
           </FieldGrid>
         </FormSection>
 
@@ -194,7 +213,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                           <Box component="span" sx={{ fontFamily: "monospace" }}>
                             {option.group_code}
                           </Box>{" "}
-                          · {option.district}, {option.epa}
+                          · {option.district?.name ?? "—"}, {option.epa}
                         </Typography>
                       </Box>
                     );
@@ -217,9 +236,9 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
         <FormSection
           icon={AssessmentIcon}
           title="Demographics"
-          description="Used in M&E reports — disaggregation by age, gender, household size, and disability."
+          description="Used in M&E reports — disaggregation by age, gender, household size, farm size, and disability type."
         >
-          <FieldGrid cols={3}>
+          <FieldGrid cols={2}>
             <FormField label="Age" required error={errors.age?.message}>
               <TextField
                 hiddenLabel
@@ -242,6 +261,24 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                 error={Boolean(errors.household_size)}
               />
             </FormField>
+            <FormField
+              label="Farm size (hectares)"
+              hint="Total cultivated land — optional."
+              error={errors.farm_size_ha?.message}
+            >
+              <TextField
+                hiddenLabel
+                fullWidth
+                type="number"
+                inputProps={{ min: 0, max: 10000, step: 0.1 }}
+                placeholder="e.g. 1.5"
+                {...register("farm_size_ha", {
+                  setValueAs: (v) =>
+                    v === "" || v === null || v === undefined ? null : Number(v),
+                })}
+                error={Boolean(errors.farm_size_ha)}
+              />
+            </FormField>
             <FormField label="Disability" error={errors.disability_status?.message}>
               <TextField
                 select
@@ -252,9 +289,28 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                 error={Boolean(errors.disability_status)}
               >
                 <MenuItem value="NONE">None</MenuItem>
-                <MenuItem value="MILD">Mild</MenuItem>
-                <MenuItem value="MODERATE">Moderate</MenuItem>
-                <MenuItem value="SEVERE">Severe</MenuItem>
+                <MenuItem value="PHYSICAL">Physical</MenuItem>
+                <MenuItem value="VISUAL">Visual</MenuItem>
+                <MenuItem value="HEARING">Hearing</MenuItem>
+              </TextField>
+            </FormField>
+            <FormField
+              label="Role"
+              hint="Optional — tag a member as the group's chairperson, secretary, or treasurer."
+              error={errors.office_role?.message}
+            >
+              <TextField
+                select
+                hiddenLabel
+                fullWidth
+                defaultValue={defaultValues.office_role ?? ""}
+                {...register("office_role")}
+                error={Boolean(errors.office_role)}
+              >
+                <MenuItem value="">Member</MenuItem>
+                <MenuItem value="CHAIRPERSON">Chairperson</MenuItem>
+                <MenuItem value="SECRETARY">Secretary</MenuItem>
+                <MenuItem value="TREASURER">Treasurer</MenuItem>
               </TextField>
             </FormField>
           </FieldGrid>
@@ -334,7 +390,7 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
             py: 1.5,
             borderBottom: 1,
             borderColor: "divider",
-            bgcolor: "rgba(46,125,32,0.04)",
+            bgcolor: "rgba(0,110,182,0.04)",
           }}
         >
           <Typography
@@ -369,7 +425,7 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
               <Stack direction="row" alignItems="center" gap={0.75}>
                 <LocationOnIcon sx={{ fontSize: 14, color: "text.disabled" }} />
                 <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
-                  {group.district} · {group.epa}
+                  {group.district?.name ?? "—"} · {group.epa}
                 </Typography>
               </Stack>
               <Box
@@ -378,9 +434,9 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
                   px: 1.5,
                   py: 1,
                   borderRadius: 1.5,
-                  bgcolor: "rgba(46,125,32,0.06)",
+                  bgcolor: "rgba(0,110,182,0.06)",
                   border: 1,
-                  borderColor: "rgba(46,125,32,0.10)",
+                  borderColor: "rgba(0,110,182,0.10)",
                 }}
               >
                 <Typography sx={{ fontSize: 11, color: "text.secondary", letterSpacing: 0.4 }}>

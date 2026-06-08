@@ -8,20 +8,79 @@ use App\Http\Resources\VoucherResource;
 use App\Models\AgroDealer;
 use App\Models\Redemption;
 use App\Models\Voucher;
+use App\Services\CsvExporter;
 use App\Services\VoucherService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VoucherController extends Controller
 {
-    public function __construct(private readonly VoucherService $vouchers) {}
+    public function __construct(
+        private readonly VoucherService $vouchers,
+        private readonly CsvExporter $csv,
+    ) {}
 
-    public function index(): AnonymousResourceCollection
+    /**
+     * Build the shared filtered query for `index()` and `export()`.
+     */
+    private function filteredQuery(Request $request): Builder
     {
-        return VoucherResource::collection(
-            Voucher::query()->with(['farmer', 'package', 'group', 'season'])->latest()->get()
-        );
+        $query = Voucher::query()->with(['farmer.group', 'package', 'group', 'season']);
+
+        if ($search = $request->query('search')) {
+            $like = '%'.$search.'%';
+            $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($like, $op) {
+                $q->where('voucher_code', $op, $like)
+                    ->orWhereHas('farmer', fn ($f) => $f
+                        ->where('full_name', $op, $like)
+                        ->orWhere('farmer_code', $op, $like))
+                    ->orWhereHas('package', fn ($p) => $p->where('name', $op, $like))
+                    ->orWhereHas('group', fn ($g) => $g->where('name', $op, $like));
+            });
+        }
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($type = $request->query('package_type')) {
+            $query->where('package_type', $type);
+        }
+        if ($seasonId = $request->query('season_id')) {
+            $query->where('season_id', $seasonId);
+        }
+
+        $sort = $request->query('sort', '-created_at');
+        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
+        $column = ltrim($sort, '-');
+        $allowedSorts = ['created_at', 'voucher_code', 'status', 'package_type', 'issued_at'];
+        if (in_array($column, $allowedSorts, true)) {
+            $query->orderBy($column, $direction);
+        } else {
+            $query->latest();
+        }
+
+        return $query;
+    }
+
+    /**
+     * Paginated, filterable index. `?all=1` returns every row (selects/exports).
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $query = $this->filteredQuery($request);
+
+        if ($request->boolean('all')) {
+            return VoucherResource::collection($query->get());
+        }
+
+        $perPage = max(1, min(100, (int) $request->query('per_page', 25)));
+
+        return VoucherResource::collection($query->paginate($perPage));
     }
 
     public function store(StoreVoucherRequest $request): JsonResponse
@@ -56,10 +115,10 @@ class VoucherController extends Controller
 
         $voucher = Voucher::query()
             ->with([
-                'farmer.group',
+                'farmer.group.district',
                 'package.items',
                 'season',
-                'redemption.agroDealer',
+                'redemption.agroDealer.district',
             ])
             ->where('voucher_code', $code)
             ->first();
@@ -86,13 +145,17 @@ class VoucherController extends Controller
         $dealerMatch = null;
         if ($request->user()) {
             $dealer = AgroDealer::query()
+                ->with('district')
                 ->where('user_id', $request->user()->getKey())
                 ->first();
             if ($dealer && $group) {
+                $dealerDistrict = $dealer->district?->name;
+                $farmerDistrict = $group->district?->name;
                 $dealerMatch = [
-                    'dealer_district' => $dealer->district,
-                    'farmer_district' => $group->district,
-                    'matches' => strcasecmp((string) $dealer->district, (string) $group->district) === 0,
+                    'dealer_district' => $dealerDistrict,
+                    'farmer_district' => $farmerDistrict,
+                    'matches' => $dealerDistrict && $farmerDistrict
+                        && strcasecmp($dealerDistrict, $farmerDistrict) === 0,
                 ];
             }
         }
@@ -125,7 +188,9 @@ class VoucherController extends Controller
                         'id' => $group->id,
                         'name' => $group->name,
                         'group_code' => $group->group_code,
-                        'district' => $group->district,
+                        'district' => $group->district?->name,
+                        'district_code' => $group->district?->code,
+                        'vote_code' => $group->district?->vote_code,
                         'epa' => $group->epa,
                     ] : null,
                 ] : null,
@@ -151,7 +216,7 @@ class VoucherController extends Controller
                     'dealer' => $redemption->agroDealer ? [
                         'shop_name' => $redemption->agroDealer->shop_name,
                         'shop_code' => $redemption->agroDealer->shop_code,
-                        'district' => $redemption->agroDealer->district,
+                        'district' => $redemption->agroDealer->district?->name,
                     ] : null,
                 ] : null,
                 'dealer_match' => $dealerMatch,
@@ -170,7 +235,7 @@ class VoucherController extends Controller
     {
         $user = $request->user();
         $dealer = $user
-            ? AgroDealer::query()->where('user_id', $user->getKey())->first()
+            ? AgroDealer::query()->with('district')->where('user_id', $user->getKey())->first()
             : null;
 
         if ($dealer === null) {
@@ -220,7 +285,7 @@ class VoucherController extends Controller
                     'id' => $dealer->id,
                     'shop_name' => $dealer->shop_name,
                     'shop_code' => $dealer->shop_code,
-                    'district' => $dealer->district,
+                    'district' => $dealer->district?->name,
                     'accreditation_status' => $dealer->accreditation_status,
                 ],
                 'today' => [
@@ -244,5 +309,26 @@ class VoucherController extends Controller
         $this->vouchers->delete($voucher);
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Stream the filtered voucher set as CSV — mirrors what's on screen.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        return $this->csv->stream($this->filteredQuery($request), [
+            'Voucher code' => fn (Voucher $v) => $v->voucher_code,
+            'Status' => fn (Voucher $v) => $v->status,
+            'Package' => fn (Voucher $v) => $v->package?->name,
+            'Package type' => fn (Voucher $v) => $v->package_type,
+            'Season' => fn (Voucher $v) => $v->season?->name,
+            'Farmer code' => fn (Voucher $v) => $v->farmer?->farmer_code,
+            'Farmer name' => fn (Voucher $v) => $v->farmer?->full_name,
+            'Group' => fn (Voucher $v) => $v->group?->name,
+            'District' => fn (Voucher $v) => $v->farmer?->group?->district,
+            'Issued at' => fn (Voucher $v) => $v->issued_at,
+            'Redeemed at' => fn (Voucher $v) => $v->redeemed_at,
+            'Expires at' => fn (Voucher $v) => $v->expires_at,
+        ], 'vouchers-'.now()->format('Y-m-d'));
     }
 }

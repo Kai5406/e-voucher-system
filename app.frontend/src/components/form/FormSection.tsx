@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+﻿import type { ComponentType, ReactNode } from "react";
 import { Box, Stack, Typography, type SvgIconProps } from "@mui/material";
 
 interface FormSectionProps {
@@ -25,6 +25,10 @@ export default function FormSection({ icon: Icon, title, description, children }
         borderColor: "divider",
         bgcolor: "background.paper",
         overflow: "hidden",
+        // Stop flex parents (e.g. the drawer's scrollable body) from
+        // shrinking the section past its content — combined with the
+        // `overflow: hidden` above, shrinking would crop the fields.
+        flexShrink: 0,
       }}
     >
       <Stack
@@ -37,7 +41,7 @@ export default function FormSection({ icon: Icon, title, description, children }
           pb: 1.5,
           borderBottom: 1,
           borderColor: "divider",
-          bgcolor: "rgba(46,125,32,0.025)",
+          bgcolor: "rgba(0,110,182,0.025)",
         }}
       >
         {Icon && (
@@ -48,7 +52,7 @@ export default function FormSection({ icon: Icon, title, description, children }
               borderRadius: 1.25,
               display: "grid",
               placeItems: "center",
-              bgcolor: "rgba(46,125,32,0.10)",
+              bgcolor: "rgba(0,110,182,0.10)",
               color: "primary.main",
               flexShrink: 0,
               mt: 0.125,
@@ -79,7 +83,20 @@ export default function FormSection({ icon: Icon, title, description, children }
         </Box>
       </Stack>
 
-      <Box sx={{ px: { xs: 2.25, sm: 3 }, py: 2.5 }}>{children}</Box>
+      <Box
+        sx={{
+          px: { xs: 2.25, sm: 3 },
+          py: 2.5,
+          // Siblings inside a section (multiple FieldGrids, Controllers,
+          // helper rows) breathe with a consistent vertical rhythm — fixes
+          // the "second FieldGrid sits on top of the previous one" cramp.
+          display: "flex",
+          flexDirection: "column",
+          gap: 2.5,
+        }}
+      >
+        {children}
+      </Box>
     </Box>
   );
 }

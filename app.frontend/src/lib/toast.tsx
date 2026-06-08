@@ -1,4 +1,4 @@
-import {
+﻿import {
   createContext,
   useCallback,
   useContext,
@@ -67,7 +67,7 @@ const TONE_ICONS: Record<ToastTone, typeof CheckCircleIcon> = {
 };
 
 const TONE_COLORS: Record<ToastTone, { ring: string; fg: string }> = {
-  success: { ring: "#2e7d32", fg: "#1b5e20" },
+  success: { ring: "#006eb6", fg: "#004f88" },
   error: { ring: "#c62828", fg: "#b71c1c" },
   warning: { ring: "#f9a825", fg: "#8d6e00" },
   info: { ring: "#1565c0", fg: "#0d47a1" },

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 import axios from "axios";
+import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { redeemVoucher } from "../api";
+import type { RedemptionUserRef } from "../types";
 import { getDealerDashboard, lookupVoucherRich } from "../portal/api";
 import type { DealerDashboard, LookupResult } from "../portal/types";
 import FlowStepper, { type FlowStep } from "../portal/components/FlowStepper";
@@ -27,6 +29,7 @@ import DoneScreen from "../portal/screens/DoneScreen";
  */
 export default function RedemptionPortalPage() {
   const toast = useToast();
+  const { user } = useAuth();
 
   const [step, setStep] = useState<FlowStep>("scan");
   const [code, setCode] = useState("");
@@ -36,6 +39,7 @@ export default function RedemptionPortalPage() {
   const [redeemBusy, setRedeemBusy] = useState(false);
   const [redeemError, setRedeemError] = useState<string | null>(null);
   const [redeemedAt, setRedeemedAt] = useState<string | null>(null);
+  const [confirmedBy, setConfirmedBy] = useState<RedemptionUserRef | null>(null);
   const [dashboard, setDashboard] = useState<DealerDashboard | null>(null);
 
   const loadDashboard = useCallback(async () => {
@@ -58,6 +62,7 @@ export default function RedemptionPortalPage() {
     setLookupError(null);
     setRedeemError(null);
     setRedeemedAt(null);
+    setConfirmedBy(null);
   };
 
   const onLookup = async () => {
@@ -93,6 +98,13 @@ export default function RedemptionPortalPage() {
     try {
       const redemption = await redeemVoucher({ voucher_id: result.voucher.id });
       setRedeemedAt(redemption.redeemed_at);
+      // Stakeholder requirement: receipt names the human who confirmed the
+      // redemption. Prefer the server-returned `redeemed_by` (matches what's
+      // persisted in audit), fall back to the auth context user.
+      setConfirmedBy(
+        redemption.redeemed_by ??
+          (user ? { id: user.id, name: user.name, email: user.email } : null),
+      );
       setStep("done");
       toast.success("Voucher redeemed.", {
         description: `${result.voucher.code} · ${result.farmer?.full_name ?? ""}`.trim(),
@@ -170,6 +182,7 @@ export default function RedemptionPortalPage() {
           result={result}
           redeemedAt={redeemedAt}
           dealerName={dashboard?.dealer?.shop_name}
+          confirmedBy={confirmedBy}
           onNext={reset}
         />
       )}

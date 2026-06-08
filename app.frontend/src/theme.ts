@@ -1,4 +1,4 @@
-import { alpha, createTheme } from "@mui/material/styles";
+﻿import { alpha, createTheme } from "@mui/material/styles";
 
 /** Manrope drives the UI/body; Albert Sans gives headings their character. */
 const bodyFont = '"Manrope", "Segoe UI", Roboto, system-ui, sans-serif';
@@ -6,16 +6,18 @@ const displayFont = '"Albert Sans", "Manrope", "Segoe UI", system-ui, sans-serif
 const borderSoft = "rgba(28,43,31,0.16)";
 
 /**
- * SAPP II / Ministry of Agriculture identity, tuned for a premium, shadcn-like
- * admin feel: compact inputs, soft borders, a focus ring, refined typography.
+ * SAPP II / Ministry of Agriculture / IFAD identity, tuned for a premium,
+ * shadcn-like admin feel: compact inputs, soft borders, focus ring, refined
+ * typography. Primary palette is UNDP blue (#006eb6) to align with donor
+ * branding; maize accent (#f9a825) remains for highlights.
  * The theme is the single source of the app's feel.
  */
 export const theme = createTheme({
   palette: {
     mode: "light",
-    primary: { main: "#2e7d32", dark: "#1b5e20", light: "#60ad5e", contrastText: "#ffffff" },
+    primary: { main: "#006eb6", dark: "#004f88", light: "#4a9fdb", contrastText: "#ffffff" },
     secondary: { main: "#f9a825" },
-    background: { default: "#f3f6f3", paper: "#ffffff" },
+    background: { default: "#f1f5f9", paper: "#ffffff" },
     text: { primary: "#1c2b1f", secondary: "#5d6f62" },
     divider: "rgba(28,43,31,0.10)",
   },

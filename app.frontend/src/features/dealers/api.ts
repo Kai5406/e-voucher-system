@@ -1,10 +1,11 @@
 import { api } from "../../lib/api";
+import { downloadFile, todayStamp } from "../../lib/download";
 import type { AgroDealerRecord } from "./types";
 
 export interface DealerPayload {
   shop_name: string;
   owner_name: string;
-  district: string;
+  district_id: string;
   epa: string;
   section?: string | null;
   device_type: "SMARTPHONE" | "USSD";
@@ -13,8 +14,40 @@ export interface DealerPayload {
 }
 
 export async function listDealers(): Promise<AgroDealerRecord[]> {
-  const { data } = await api.get<{ data: AgroDealerRecord[] }>("/v1/agro-dealers");
+  const { data } = await api.get<{ data: AgroDealerRecord[] }>("/v1/agro-dealers", {
+    params: { all: 1 },
+  });
   return data.data;
+}
+
+export interface DealerPageParams {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  accreditation_status?: string;
+  device_type?: string;
+  district?: string;
+  sort?: string;
+}
+
+export interface DealerPage {
+  data: AgroDealerRecord[];
+  meta: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function exportDealersCsv(
+  params: Omit<DealerPageParams, "page" | "per_page"> = {},
+): Promise<void> {
+  await downloadFile("/v1/agro-dealers/export", `agro-dealers-${todayStamp()}.csv`, params);
+}
+
+export async function pageDealers(params: DealerPageParams = {}): Promise<DealerPage> {
+  const cleaned: Record<string, string | number> = {};
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") cleaned[k] = v as string | number;
+  });
+  const { data } = await api.get<DealerPage>("/v1/agro-dealers", { params: cleaned });
+  return data;
 }
 
 export async function getDealer(id: string): Promise<AgroDealerRecord> {

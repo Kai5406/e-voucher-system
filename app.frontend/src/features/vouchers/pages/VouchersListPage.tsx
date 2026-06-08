@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Box, Button, Chip, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
@@ -9,10 +9,13 @@ import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
 import EmptyState from "../../../components/resource/EmptyState";
+import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
 import IdentityCell from "../../../components/resource/IdentityCell";
+import ExportButton from "../../../components/resource/ExportButton";
 import ConfirmationNumberIcon from "@mui/icons-material/esm/ConfirmationNumber";
 import { useAuth } from "../../../context/AuthContext";
-import { cancelVoucher, deleteVoucher, listVouchers } from "../api";
+import { useToast } from "../../../lib/toast";
+import { cancelVoucher, deleteVoucher, exportVouchersCsv, pageVouchers } from "../api";
 import type { VoucherPackageType, VoucherRecord, VoucherStatus } from "../types";
 
 const STATUS_LABEL: Record<VoucherStatus, string> = {
@@ -41,48 +44,97 @@ const TYPE_COLOR: Record<VoucherPackageType, "primary" | "warning" | "success"> 
   COMBO: "primary",
 };
 
+const FILTERS: FilterDef[] = [
+  {
+    key: "status",
+    label: "Status",
+    options: [
+      { value: "ISSUED", label: "Issued" },
+      { value: "REDEEMED", label: "Redeemed" },
+      { value: "CANCELLED", label: "Cancelled" },
+      { value: "EXPIRED", label: "Expired" },
+    ],
+  },
+  {
+    key: "package_type",
+    label: "Type",
+    options: [
+      { value: "FERTILIZER", label: "Fertilizer" },
+      { value: "SEEDS", label: "Seeds" },
+      { value: "COMBO", label: "Combo" },
+    ],
+  },
+];
+
 export default function VouchersListPage() {
   const navigate = useNavigate();
   const { can } = useAuth();
+  const toast = useToast();
   const canAllocate = can("vouchers.allocate");
   const canCancel = can("vouchers.cancel");
   const canDelete = can("vouchers.delete");
+
   const [rows, setRows] = useState<VoucherRecord[]>([]);
+  const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+
   const [toDelete, setToDelete] = useState<VoucherRecord | null>(null);
   const [toCancel, setToCancel] = useState<VoucherRecord | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setRows(await listVouchers()); } finally { setLoading(false); }
-  }, []);
+    try {
+      const res = await pageVouchers({
+        page: paginationModel.page + 1,
+        per_page: paginationModel.pageSize,
+        search: search.trim() || undefined,
+        ...filters,
+      });
+      setRows(res.data);
+      setRowCount(res.meta.total);
+    } finally {
+      setLoading(false);
+    }
+  }, [paginationModel.page, paginationModel.pageSize, search, filters]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (v) =>
-        v.voucher_code.toLowerCase().includes(q) ||
-        (v.farmer?.full_name ?? "").toLowerCase().includes(q) ||
-        (v.farmer?.farmer_code ?? "").toLowerCase().includes(q) ||
-        (v.package?.name ?? "").toLowerCase().includes(q) ||
-        (v.group?.name ?? "").toLowerCase().includes(q),
-    );
-  }, [rows, search]);
+  useEffect(() => {
+    setPaginationModel((p) => ({ ...p, page: 0 }));
+  }, [search, filters]);
 
   const confirmCancel = async () => {
     if (!toCancel) return;
     setBusy(true);
-    try { await cancelVoucher(toCancel.id); setToCancel(null); await load(); } finally { setBusy(false); }
+    try {
+      await cancelVoucher(toCancel.id);
+      toast.success("Voucher cancelled.", { description: toCancel.voucher_code });
+      setToCancel(null);
+      await load();
+    } catch {
+      toast.error("Cancel failed.");
+    } finally {
+      setBusy(false);
+    }
   };
   const confirmDelete = async () => {
     if (!toDelete) return;
     setBusy(true);
-    try { await deleteVoucher(toDelete.id); setToDelete(null); await load(); } finally { setBusy(false); }
+    try {
+      await deleteVoucher(toDelete.id);
+      toast.success("Voucher deleted.", { description: toDelete.voucher_code });
+      setToDelete(null);
+      await load();
+    } catch {
+      toast.error("Delete failed.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const columns: GridColDef<VoucherRecord>[] = [
@@ -189,23 +241,58 @@ export default function VouchersListPage() {
     },
   ];
 
+  const filteredCaption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "voucher" : "vouchers"}`;
+
   return (
     <>
       <PageHeader title="Vouchers" subtitle="Issued, redeemed and cancelled vouchers across all seasons." />
+
+      <Box
+        sx={{
+          mb: 1.5,
+          px: 2,
+          py: 1,
+          borderRadius: 2,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
+        <FilterChips
+          filters={FILTERS}
+          value={filters}
+          onChange={setFilters}
+          caption={filteredCaption}
+        />
+      </Box>
+
       <ResourceTable
-        rows={filtered}
+        rows={rows}
         columns={columns}
         loading={loading}
         getRowId={(row) => row.id}
+        paginationMode="server"
+        rowCount={rowCount}
+        paginationModel={paginationModel}
+        onPaginationModelChange={setPaginationModel}
+        pageSizeOptions={[10, 25, 50, 100]}
         slots={{
-          noRowsOverlay: () =>
-            search ? (
+          noRowsOverlay: () => {
+            const hasActiveFilters = search || Object.keys(filters).length > 0;
+            return hasActiveFilters ? (
               <EmptyState
                 icon={ConfirmationNumberIcon}
                 size="compact"
-                title="No vouchers match this search"
-                description={`Nothing for "${search}". Try a different code, farmer, or package.`}
-                primary={{ label: "Clear search", onClick: () => setSearch(""), variant: "outlined" }}
+                title="No vouchers match the current filters"
+                description="Try clearing a filter or adjusting your search."
+                primary={{
+                  label: "Clear all",
+                  onClick: () => {
+                    setSearch("");
+                    setFilters({});
+                  },
+                  variant: "outlined",
+                }}
               />
             ) : (
               <EmptyState
@@ -218,26 +305,32 @@ export default function VouchersListPage() {
                     : undefined
                 }
               />
-            ),
+            );
+          },
         }}
-        sx={{ "& .MuiDataGrid-overlay": { bgcolor: "transparent" } }}
         toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Search by code, farmer, package…"
+            searchPlaceholder="Search by code, farmer, package, group…"
             actions={
-              canAllocate ? (
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={<AddIcon sx={{ fontSize: 16 }} />}
-                  onClick={() => navigate("/vouchers/create")}
-                  sx={{ fontSize: 12.5 }}
-                >
-                  Allocate voucher
-                </Button>
-              ) : null
+              <>
+                <ExportButton
+                  onExport={() => exportVouchersCsv({ search: search.trim() || undefined, ...filters })}
+                  successMessage="Vouchers exported. Check your downloads."
+                />
+                {canAllocate && (
+                  <Button
+                    variant="contained"
+                    size="small"
+                    startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                    onClick={() => navigate("/vouchers/create")}
+                    sx={{ fontSize: 12.5 }}
+                  >
+                    Allocate voucher
+                  </Button>
+                )}
+              </>
             }
           />
         }

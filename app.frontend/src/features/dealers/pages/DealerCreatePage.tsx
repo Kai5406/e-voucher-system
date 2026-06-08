@@ -11,7 +11,7 @@ export default function DealerCreatePage() {
     await createDealer({
       shop_name: values.shop_name,
       owner_name: values.owner_name,
-      district: values.district,
+      district_id: values.district_id,
       epa: values.epa,
       section: values.section || null,
       device_type: values.device_type,

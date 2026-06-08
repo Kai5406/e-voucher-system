@@ -78,7 +78,20 @@ export default function DealerViewPage() {
             <Box>
               <SectionTitle>Location</SectionTitle>
               <Stack spacing={2}>
-                <Field label="District"><Typography>{dealer.district}</Typography></Field>
+                <Field label="District">
+                  {dealer.district ? (
+                    <Box>
+                      <Typography>{dealer.district.name}</Typography>
+                      <Typography
+                        sx={{ fontSize: 11.5, color: "text.secondary", fontFamily: "monospace", mt: 0.25 }}
+                      >
+                        {dealer.district.code} · vote {dealer.district.vote_code}
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <Typography sx={{ color: "text.disabled" }}>—</Typography>
+                  )}
+                </Field>
                 <Field label="EPA"><Typography>{dealer.epa}</Typography></Field>
                 <Field label="Section"><Typography>{dealer.section ?? "—"}</Typography></Field>
               </Stack>

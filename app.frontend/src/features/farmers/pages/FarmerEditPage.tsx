@@ -25,7 +25,11 @@ export default function FarmerEditPage() {
   }
 
   const submit = async (values: FarmerFormValues) => {
-    await updateFarmer(id, values);
+    await updateFarmer(id, {
+      ...values,
+      office_role: values.office_role || null,
+      biometric_ref: values.biometric_ref || null,
+    });
     navigate(`/farmers/${id}`);
   };
 
@@ -49,7 +53,10 @@ export default function FarmerEditPage() {
           gender: farmer.gender,
           age: farmer.age,
           household_size: farmer.household_size,
+          farm_size_ha: farmer.farm_size_ha,
           disability_status: farmer.disability_status,
+          biometric_ref: farmer.biometric_ref ?? "",
+          office_role: farmer.office_role ?? "",
           validation_status: farmer.validation_status,
         }}
         submitLabel="Save changes"

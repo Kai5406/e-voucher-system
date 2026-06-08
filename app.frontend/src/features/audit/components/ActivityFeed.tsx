@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+﻿import type { ReactNode } from "react";
 import { Box, Chip, CircularProgress, Stack, Tooltip, Typography } from "@mui/material";
 import type { AuditEvent } from "../types";
 
@@ -124,7 +124,7 @@ export default function ActivityFeed({
       {events.map((event) => {
         const tone = ACTION_TONE[event.action] ?? "default";
         const dotColor =
-          tone === "success" ? "#2e7d32"
+          tone === "success" ? "#006eb6"
           : tone === "error" ? "#c62828"
           : tone === "warning" ? "#f9a825"
           : tone === "primary" ? "#1565c0"

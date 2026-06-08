@@ -8,7 +8,11 @@ export interface FarmerFormValues {
   gender: "M" | "F";
   age: number;
   household_size: number;
-  disability_status: "NONE" | "MILD" | "MODERATE" | "SEVERE";
+  farm_size_ha: number | null;
+  disability_status: "NONE" | "PHYSICAL" | "VISUAL" | "HEARING";
+  biometric_ref: string;
+  /** Empty string means "no office"; backend treats as null. */
+  office_role: "" | "CHAIRPERSON" | "SECRETARY" | "TREASURER";
   validation_status: "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED";
 }
 
@@ -21,7 +25,13 @@ export function farmerSchema() {
     gender: z.enum(["M", "F"]),
     age: z.number().int().min(0, "Age is required").max(120),
     household_size: z.number().int().min(1, "Household size is required").max(50),
-    disability_status: z.enum(["NONE", "MILD", "MODERATE", "SEVERE"]),
+    farm_size_ha: z
+      .union([z.number().nonnegative().max(10000), z.null()])
+      .optional()
+      .default(null),
+    disability_status: z.enum(["NONE", "PHYSICAL", "VISUAL", "HEARING"]),
+    biometric_ref: z.string().max(128),
+    office_role: z.enum(["", "CHAIRPERSON", "SECRETARY", "TREASURER"]),
     validation_status: z.enum(["PENDING", "VALIDATED", "REJECTED", "DEREGISTERED"]),
   });
 }

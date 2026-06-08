@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import axios from "axios";
 import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
@@ -94,7 +94,7 @@ export default function Login() {
           p: { md: 6, lg: 8 },
           color: "#fff",
           background:
-            "linear-gradient(150deg, #1b5e20 0%, #2e7d32 55%, #357a38 100%)",
+            "linear-gradient(150deg, #004f88 0%, #006eb6 55%, #357a38 100%)",
         }}
       >
         <Box
@@ -120,7 +120,7 @@ export default function Login() {
             width: 420,
             height: 420,
             borderRadius: "50%",
-            bgcolor: "#60ad5e",
+            bgcolor: "#4a9fdb",
             opacity: 0.25,
             filter: "blur(12px)",
           }}

@@ -8,6 +8,7 @@ use App\Models\Group;
 use App\Models\Voucher;
 use App\Services\AllocationStatusService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 class StatsController extends Controller
 {
@@ -52,12 +53,16 @@ class StatsController extends Controller
             ->map(fn ($v) => (int) $v)
             ->all();
 
-        $groupsByDistrict = Group::query()
-            ->selectRaw('district, COUNT(*) as count')
+        // Districts moved to a reference table in Phase 2 — join through it
+        // so the chart label stays the district name. Groups without a
+        // resolved district (legacy NULL backfill) fall under "Unknown".
+        $groupsByDistrict = DB::table('groups')
+            ->leftJoin('districts', 'districts.id', '=', 'groups.district_id')
+            ->selectRaw('COALESCE(districts.name, ?) as district, COUNT(*) as count', ['Unknown'])
             ->groupBy('district')
             ->orderByDesc('count')
             ->get()
-            ->map(fn ($row) => ['district' => $row->district, 'count' => (int) $row->count])
+            ->map(fn ($row) => ['district' => (string) $row->district, 'count' => (int) $row->count])
             ->values()
             ->all();
 

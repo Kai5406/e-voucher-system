@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import { Box, Button, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { type GridColDef, type GridRowSelectionModel } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
@@ -14,6 +14,7 @@ import RowActions from "../../../components/resource/RowActions";
 import EmptyState from "../../../components/resource/EmptyState";
 import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
 import IdentityCell from "../../../components/resource/IdentityCell";
+import ExportButton from "../../../components/resource/ExportButton";
 import PersonIcon from "@mui/icons-material/esm/Person";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
@@ -21,6 +22,7 @@ import {
   bulkDeleteFarmers,
   bulkValidateFarmers,
   deleteFarmer,
+  exportFarmersCsv,
   pageFarmers,
 } from "../api";
 import type { AllocationStatus, FarmerRecord, ValidationStatus } from "../types";
@@ -55,8 +57,8 @@ const ALLOCATION_LABEL: Record<AllocationStatus, string> = {
   NONE: "None",
 };
 
-const ALLOCATION_COLOR: Record<AllocationStatus, "default" | "success" | "warning"> = {
-  FULL: "success",
+const ALLOCATION_COLOR: Record<AllocationStatus, "default" | "primary" | "warning"> = {
+  FULL: "primary",
   PARTIAL: "warning",
   NONE: "default",
 };
@@ -320,7 +322,7 @@ export default function FarmersListPage() {
             borderRadius: 2,
             border: 1,
             borderColor: "primary.light",
-            bgcolor: "rgba(46,125,32,0.06)",
+            bgcolor: "rgba(0,110,182,0.06)",
             display: "flex",
             alignItems: "center",
             gap: 1.5,
@@ -406,8 +408,6 @@ export default function FarmersListPage() {
         paginationModel={paginationModel}
         onPaginationModelChange={setPaginationModel}
         pageSizeOptions={[10, 25, 50, 100]}
-        autoHeight={false}
-        sx={{ height: "calc(100vh - 360px)", "& .MuiDataGrid-overlay": { bgcolor: "transparent" } }}
         slots={{
           noRowsOverlay: () => {
             const hasActiveFilters = search || Object.keys(filters).length > 0;
@@ -449,17 +449,23 @@ export default function FarmersListPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Search by name, national ID, code, phone, group…"
             actions={
-              canWrite ? (
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={<AddIcon sx={{ fontSize: 16 }} />}
-                  onClick={() => navigate("/farmers/create")}
-                  sx={{ fontSize: 12.5 }}
-                >
-                  New farmer
-                </Button>
-              ) : null
+              <>
+                <ExportButton
+                  onExport={() => exportFarmersCsv({ search: search.trim() || undefined, ...filters })}
+                  successMessage="Farmers exported. Check your downloads."
+                />
+                {canWrite && (
+                  <Button
+                    variant="contained"
+                    size="small"
+                    startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                    onClick={() => navigate("/farmers/create")}
+                    sx={{ fontSize: 12.5 }}
+                  >
+                    New farmer
+                  </Button>
+                )}
+              </>
             }
           />
         }

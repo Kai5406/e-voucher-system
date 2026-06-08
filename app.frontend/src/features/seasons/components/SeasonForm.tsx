@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -147,8 +147,8 @@ export default function SeasonForm({ defaultValues, submitLabel, onSubmit }: Sea
                   py: 1.5,
                   borderRadius: 1.5,
                   border: 1,
-                  borderColor: field.value ? "rgba(46,125,32,0.30)" : "divider",
-                  bgcolor: field.value ? "rgba(46,125,32,0.05)" : "background.paper",
+                  borderColor: field.value ? "rgba(0,110,182,0.30)" : "divider",
+                  bgcolor: field.value ? "rgba(0,110,182,0.05)" : "background.paper",
                 }}
               >
                 <Box sx={{ minWidth: 0 }}>

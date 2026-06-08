@@ -1,8 +1,13 @@
 <?php
 
+use App\Models\Farmer;
 use App\Models\Group;
+use App\Models\Package;
+use App\Models\PackageItem;
 use App\Models\Role;
+use App\Models\Season;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Services\GroupService;
 use App\Services\PermissionsService;
 use App\Support\PermissionsCatalog;
@@ -37,13 +42,10 @@ function groupPayload(array $overrides = []): array
     return array_merge([
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-        'district' => 'Lilongwe',
+        'district_id' => testDistrict()->id,
         'epa' => 'Area 18',
         'section' => 'Kawale',
-        'leader_name' => 'Mary Banda',
-        'leader_national_id' => 'AB12CD34',
-        'leader_phone' => '0999000111',
-    ], $overrides);
+    ], testGroupLeaders(), $overrides);
 }
 
 it('lets an officer list groups', function () {
@@ -71,8 +73,97 @@ it('validates required group fields', function () {
         ->postJson('/api/v1/groups', ['type' => 'INVALID'])
         ->assertStatus(422)
         ->assertJsonValidationErrors([
-            'name', 'type', 'district', 'epa', 'leader_name', 'leader_national_id', 'leader_phone',
+            'name', 'type', 'district_id', 'epa',
+            'chairperson_name', 'chairperson_national_id', 'chairperson_phone',
+            'secretary_name', 'secretary_national_id', 'secretary_phone',
+            'treasurer_name', 'treasurer_national_id', 'treasurer_phone',
         ]);
+});
+
+it('starts new groups as PENDING and lets an officer validate them', function () {
+    $officer = actorWith('officer');
+    $group = (new GroupService)->create(groupPayload(), $officer);
+
+    expect($group->validation_status)->toBe('PENDING');
+
+    actingAs($officer, 'sanctum')
+        ->postJson("/api/v1/groups/{$group->id}/validate", ['note' => 'Verified at community meeting'])
+        ->assertOk()
+        ->assertJsonPath('data.validation_status', 'VALIDATED')
+        ->assertJsonPath('data.validation_note', 'Verified at community meeting');
+
+    expect($group->fresh()->validated_by_id)->toBe($officer->id);
+});
+
+it('forbids users without groups.validate from validating a group', function () {
+    $group = (new GroupService)->create(groupPayload(), actorWith('admin'));
+
+    // dealer role has neither groups.update nor groups.validate
+    actingAs(actorWith('dealer'), 'sanctum')
+        ->postJson("/api/v1/groups/{$group->id}/validate")
+        ->assertForbidden();
+});
+
+it('shows a group with enriched member payload (allocation status + voucher counts)', function () {
+    $admin = actorWith('admin');
+    $group = (new GroupService)->create(groupPayload(), $admin);
+
+    // Two members: one will have a redeemed voucher (PARTIAL), one untouched.
+    $farmerA = Farmer::create([
+        'group_id' => $group->id,
+        'farmer_code' => 'FARM-A',
+        'full_name' => 'Alice One',
+        'national_id' => 'NID-A1',
+        'phone' => '0888000001',
+        'gender' => 'F',
+        'age' => 32,
+        'household_size' => 4,
+        'validation_status' => 'VALIDATED',
+    ]);
+    Farmer::create([
+        'group_id' => $group->id,
+        'farmer_code' => 'FARM-B',
+        'full_name' => 'Bob Two',
+        'national_id' => 'NID-B1',
+        'phone' => '0888000002',
+        'gender' => 'M',
+        'age' => 41,
+        'household_size' => 6,
+        'validation_status' => 'PENDING',
+    ]);
+
+    $season = Season::create(['name' => '2025/26', 'year' => 2025, 'is_active' => true]);
+    $package = Package::create([
+        'season_id' => $season->id, 'name' => 'NPK', 'type' => 'FERTILIZER', 'is_active' => true,
+    ]);
+    PackageItem::create([
+        'package_id' => $package->id, 'input_name' => 'NPK', 'unit' => 'kg', 'quantity' => 50,
+    ]);
+
+    Voucher::create([
+        'voucher_code' => 'V-RED-1',
+        'season_id' => $season->id,
+        'package_id' => $package->id,
+        'package_type' => 'FERTILIZER',
+        'farmer_id' => $farmerA->id,
+        'group_id' => $group->id,
+        'status' => 'REDEEMED',
+        'issued_at' => now()->subDay(),
+        'redeemed_at' => now(),
+    ]);
+
+    $response = actingAs($admin, 'sanctum')->getJson("/api/v1/groups/{$group->id}");
+
+    $response->assertOk()
+        ->assertJsonPath('data.farmers_count', 2)
+        ->assertJsonPath('data.redeemed_vouchers_count', 1);
+
+    $members = collect($response->json('data.farmers'))->keyBy('farmer_code');
+    expect($members['FARM-A']['allocation_status'])->toBe('PARTIAL');
+    expect($members['FARM-B']['allocation_status'])->toBe('NONE');
+    // Demographic/biometric fields are now present on each member.
+    expect($members['FARM-A']['gender'])->toBe('F');
+    expect($members['FARM-A'])->toHaveKeys(['age', 'household_size', 'disability_status', 'biometric_ref']);
 });
 
 it('lets an admin update a group', function () {

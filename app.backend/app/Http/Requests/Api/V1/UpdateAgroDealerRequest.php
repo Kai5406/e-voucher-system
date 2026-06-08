@@ -26,7 +26,7 @@ class UpdateAgroDealerRequest extends FormRequest
         return [
             'shop_name' => ['required', 'string', 'max:255'],
             'owner_name' => ['required', 'string', 'max:255'],
-            'district' => ['required', 'string', 'max:120'],
+            'district_id' => ['required', 'string', 'exists:districts,id'],
             'epa' => ['required', 'string', 'max:120'],
             'section' => ['nullable', 'string', 'max:120'],
             'gps_lat' => ['nullable', 'numeric', 'between:-90,90'],

@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+﻿import type { ComponentType } from "react";
 import type { SvgIconProps } from "@mui/material";
 import PublicIcon from "@mui/icons-material/esm/Public";
 import FilterAltIcon from "@mui/icons-material/esm/FilterAlt";
@@ -30,7 +30,7 @@ export const reports: ReportSpec[] = [
     name: "District Reach",
     question: "Where is the programme landing — and where is it strongest?",
     category: "Reach",
-    accent: "#2e7d32",
+    accent: "#006eb6",
     icon: PublicIcon,
   },
   {

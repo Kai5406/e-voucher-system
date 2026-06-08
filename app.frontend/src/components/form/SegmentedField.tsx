@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+﻿import type { ComponentType, ReactNode } from "react";
 import { Box, FormHelperText, FormLabel, Stack, Typography, type SvgIconProps } from "@mui/material";
 
 export interface SegmentedOption<V extends string = string> {
@@ -27,8 +27,8 @@ interface SegmentedFieldProps<V extends string> {
 }
 
 const TONES = {
-  primary: { bg: "#2e7d32", fg: "#fff", border: "#2e7d32" },
-  success: { bg: "#2e7d32", fg: "#fff", border: "#2e7d32" },
+  primary: { bg: "#006eb6", fg: "#fff", border: "#006eb6" },
+  success: { bg: "#006eb6", fg: "#fff", border: "#006eb6" },
   warning: { bg: "#f9a825", fg: "#1c1c1c", border: "#f9a825" },
   error: { bg: "#c62828", fg: "#fff", border: "#c62828" },
   neutral: { bg: "#37474f", fg: "#fff", border: "#37474f" },
@@ -113,7 +113,7 @@ export default function SegmentedField<V extends string>({
                   outline: "none",
                   "&:hover": active
                     ? undefined
-                    : { bgcolor: "rgba(46,125,32,0.06)", borderColor: "primary.light", color: "text.primary" },
+                    : { bgcolor: "rgba(0,110,182,0.06)", borderColor: "primary.light", color: "text.primary" },
                   "&:focus-visible": {
                     boxShadow: `0 0 0 3px ${tone.bg}33`,
                   },
@@ -156,7 +156,7 @@ export default function SegmentedField<V extends string>({
                   alignItems: "center",
                   gap: 1.5,
                   outline: "none",
-                  "&:hover": active ? undefined : { borderColor: "primary.light", bgcolor: "rgba(46,125,32,0.03)" },
+                  "&:hover": active ? undefined : { borderColor: "primary.light", bgcolor: "rgba(0,110,182,0.03)" },
                   "&:focus-visible": { boxShadow: `0 0 0 3px ${tone.bg}33` },
                 }}
               >

@@ -21,7 +21,7 @@ class PermissionsService
      */
     private const DEFAULT_GRANTS = [
         'officer' => [
-            'groups.view', 'groups.update',
+            'groups.view', 'groups.update', 'groups.create', 'groups.validate',
             'farmers.view', 'farmers.update', 'farmers.create', 'farmers.delete', 'farmers.validate',
             'seasons.view',
             'packages.view',

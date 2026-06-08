@@ -22,7 +22,7 @@ export default function DealerEditPage() {
     await updateDealer(id, {
       shop_name: values.shop_name,
       owner_name: values.owner_name,
-      district: values.district,
+      district_id: values.district_id,
       epa: values.epa,
       section: values.section || null,
       device_type: values.device_type,
@@ -46,7 +46,7 @@ export default function DealerEditPage() {
         defaultValues={{
           shop_name: dealer.shop_name,
           owner_name: dealer.owner_name,
-          district: dealer.district,
+          district_id: dealer.district_id ?? "",
           epa: dealer.epa,
           section: dealer.section ?? "",
           device_type: dealer.device_type,

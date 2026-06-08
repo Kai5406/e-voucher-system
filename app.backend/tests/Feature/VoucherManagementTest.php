@@ -49,15 +49,12 @@ function setupVoucherCtx(string $packageType = 'FERTILIZER'): array
         'items' => [['input_name' => 'NPK', 'unit' => 'kg', 'quantity' => 50]],
     ]);
 
-    $group = (new GroupService)->create([
+    $group = (new GroupService)->create(array_merge([
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-        'district' => 'Lilongwe',
+        'district_id' => testDistrict()->id,
         'epa' => 'Area 18',
-        'leader_name' => 'Mary Banda',
-        'leader_national_id' => 'AB12CD34',
-        'leader_phone' => '0999000111',
-    ]);
+    ], testGroupLeaders()));
 
     $farmer = (new FarmerService)->create([
         'group_id' => $group->id,

@@ -147,7 +147,7 @@ Nav items link to `/<resource>` (the list). Routes are generated from the regist
 - The **theme is the single source of the app's feel** — [src/theme.ts](src/theme.ts). Customize there, not with ad-hoc inline styles or Tailwind.
 - Fonts (loaded in `index.html`): **Albert Sans** for headings/display, **Manrope** for body/UI. Headings (`h1`–`h6`) already map to Albert Sans in the theme.
 - Use typography expressively: large bold Albert Sans page titles and dashboard stat numbers; tiny **uppercase, letter-spaced, muted** labels for nav group headers and section eyebrows; Manrope for tables, forms, and body. Lean into weight and size contrast — this app should feel crafted, not default-MUI.
-- Palette: agriculture green primary (`#2e7d32`), maize accent (`#f9a825`), soft background (`#f4f6f4`). Active nav item = primary-tinted pill.
+- Palette: **UNDP blue** primary (`#006eb6` · dark `#004f88` · light `#4a9fdb`), maize accent (`#f9a825`), soft cool background (`#f1f5f9`). Active nav item = primary-tinted pill. (Note: this swap happened in Phase 1 of the stakeholder redesign — there may still be stale "agriculture green" wording in unrelated docs.)
 
 ---
 

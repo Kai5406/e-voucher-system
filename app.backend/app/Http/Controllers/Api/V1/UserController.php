@@ -9,17 +9,52 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
     public function __construct(private readonly UserService $users) {}
 
-    public function index(): AnonymousResourceCollection
+    /**
+     * Paginated, filterable index. `?all=1` returns every row.
+     */
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return UserResource::collection(
-            User::query()->with('roles')->latest()->get()
-        );
+        $query = User::query()->with('roles');
+
+        if ($search = $request->query('search')) {
+            $like = '%'.$search.'%';
+            $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($like, $op) {
+                $q->where('name', $op, $like)
+                    ->orWhere('email', $op, $like);
+            });
+        }
+
+        if ($role = $request->query('role')) {
+            // Spatie's role() scope filters by role name on the model_has_roles pivot.
+            $query->role($role);
+        }
+
+        $sort = $request->query('sort', '-created_at');
+        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
+        $column = ltrim($sort, '-');
+        $allowedSorts = ['created_at', 'name', 'email'];
+        if (in_array($column, $allowedSorts, true)) {
+            $query->orderBy($column, $direction);
+        } else {
+            $query->latest();
+        }
+
+        if ($request->boolean('all')) {
+            return UserResource::collection($query->get());
+        }
+
+        $perPage = max(1, min(100, (int) $request->query('per_page', 25)));
+
+        return UserResource::collection($query->paginate($perPage));
     }
 
     public function store(StoreUserRequest $request): JsonResponse

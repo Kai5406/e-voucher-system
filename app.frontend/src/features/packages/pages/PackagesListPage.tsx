@@ -8,6 +8,8 @@ import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
+import EmptyState from "../../../components/resource/EmptyState";
+import Inventory2Icon from "@mui/icons-material/esm/Inventory2";
 import { useAuth } from "../../../context/AuthContext";
 import { deletePackage, listPackages } from "../api";
 import type { PackageRecord, PackageType } from "../types";
@@ -153,6 +155,29 @@ export default function PackagesListPage() {
         columns={columns}
         loading={loading}
         getRowId={(row) => row.id}
+        slots={{
+          noRowsOverlay: () =>
+            search ? (
+              <EmptyState
+                icon={Inventory2Icon}
+                size="compact"
+                title="No packages match this search"
+                description={`Nothing for "${search}". Try a different name, season, or type.`}
+                primary={{ label: "Clear search", onClick: () => setSearch(""), variant: "outlined" }}
+              />
+            ) : (
+              <EmptyState
+                icon={Inventory2Icon}
+                title="No packages yet"
+                description="Packages bundle the inputs (fertilizer, seeds, combos) that a single voucher entitles a farmer to receive."
+                primary={
+                  canWrite
+                    ? { label: "Create first package", onClick: () => navigate("/packages/create") }
+                    : undefined
+                }
+              />
+            ),
+        }}
         toolbar={
           <ListToolbar
             search={search}

@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Chip, Stack, Typography } from "@mui/material";
+import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
+import PersonIcon from "@mui/icons-material/esm/Person";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../../components/resource/PageHeader";
 import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
+import EmptyState from "../../../components/resource/EmptyState";
+import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
 import IdentityCell from "../../../components/resource/IdentityCell";
 import { useAuth } from "../../../context/AuthContext";
-import { deleteUser, listUsers } from "../api";
+import { useToast } from "../../../lib/toast";
+import { deleteUser, listRoles, pageUsers } from "../api";
 import type { UserRecord } from "../types";
 
 function initials(name: string): string {
@@ -26,44 +30,72 @@ function initials(name: string): string {
 export default function UsersListPage() {
   const navigate = useNavigate();
   const { can } = useAuth();
+  const toast = useToast();
   const canWrite = can("users.update");
+
   const [rows, setRows] = useState<UserRecord[]>([]);
+  const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+
+  const [availableRoles, setAvailableRoles] = useState<string[]>([]);
+
   const [toDelete, setToDelete] = useState<UserRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    listRoles().then(setAvailableRoles).catch(() => setAvailableRoles([]));
+  }, []);
+
+  const filterDefs: FilterDef[] = useMemo(() => {
+    if (availableRoles.length === 0) return [];
+    return [
+      {
+        key: "role",
+        label: "Role",
+        options: availableRoles.map((r) => ({
+          value: r,
+          label: r.charAt(0).toUpperCase() + r.slice(1),
+        })),
+      },
+    ];
+  }, [availableRoles]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await listUsers());
+      const res = await pageUsers({
+        page: paginationModel.page + 1,
+        per_page: paginationModel.pageSize,
+        search: search.trim() || undefined,
+        ...filters,
+      });
+      setRows(res.data);
+      setRowCount(res.meta.total);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [paginationModel.page, paginationModel.pageSize, search, filters]);
+
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return rows;
-    return rows.filter(
-      (user) =>
-        user.name.toLowerCase().includes(query) ||
-        user.email.toLowerCase().includes(query) ||
-        (user.roles ?? []).some((role) => role.toLowerCase().includes(query)),
-    );
-  }, [rows, search]);
+    setPaginationModel((p) => ({ ...p, page: 0 }));
+  }, [search, filters]);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleting(true);
     try {
       await deleteUser(toDelete.id);
+      toast.success("User deleted.", { description: toDelete.name });
       setToDelete(null);
       await load();
+    } catch {
+      toast.error("Delete failed.");
     } finally {
       setDeleting(false);
     }
@@ -140,19 +172,70 @@ export default function UsersListPage() {
     },
   ];
 
+  const caption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "user" : "users"}`;
+
   return (
     <>
       <PageHeader title="Users" subtitle="Manage system users and their roles." />
+
+      <Box
+        sx={{
+          mb: 1.5,
+          px: 2,
+          py: 1,
+          borderRadius: 2,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
+        <FilterChips filters={filterDefs} value={filters} onChange={setFilters} caption={caption} />
+      </Box>
+
       <ResourceTable
-        rows={filtered}
+        rows={rows}
         columns={columns}
         loading={loading}
         getRowId={(row) => row.id}
+        paginationMode="server"
+        rowCount={rowCount}
+        paginationModel={paginationModel}
+        onPaginationModelChange={setPaginationModel}
+        pageSizeOptions={[10, 25, 50, 100]}
+        slots={{
+          noRowsOverlay: () => {
+            const hasActive = search || Object.keys(filters).length > 0;
+            return hasActive ? (
+              <EmptyState
+                icon={PersonIcon}
+                size="compact"
+                title="No users match the current filters"
+                description="Try clearing a filter or adjusting your search."
+                primary={{
+                  label: "Clear all",
+                  onClick: () => { setSearch(""); setFilters({}); },
+                  variant: "outlined",
+                }}
+              />
+            ) : (
+              <EmptyState
+                icon={PersonIcon}
+                title="No users yet"
+                description="Create users and assign them one or more roles. Their effective permissions are the union of every role they hold."
+                primary={
+                  canWrite
+                    ? { label: "Create first user", onClick: () => navigate("/users/create") }
+                    : undefined
+                }
+              />
+            );
+          },
+        }}
         toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Search users…"
+            searchPlaceholder="Search by name or email…"
             actions={
               canWrite ? (
                 <Button

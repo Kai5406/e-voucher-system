@@ -1,4 +1,4 @@
-import { type FormEvent, useRef } from "react";
+﻿import { type FormEvent, useRef } from "react";
 import {
   Box,
   Button,
@@ -60,7 +60,7 @@ export default function ScanScreen({
           background: "linear-gradient(135deg, #ffffff 0%, #f4f8f4 100%)",
           border: 1,
           borderColor: "divider",
-          boxShadow: "0 10px 28px rgba(46, 125, 32, 0.06)",
+          boxShadow: "0 10px 28px rgba(0, 110, 182, 0.06)",
         }}
       >
         {/* Decorative voucher silhouette */}
@@ -73,7 +73,7 @@ export default function ScanScreen({
             width: 220,
             height: 220,
             borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(46,125,32,0.10) 0%, transparent 70%)",
+            background: "radial-gradient(circle, rgba(0,110,182,0.10) 0%, transparent 70%)",
             pointerEvents: "none",
           }}
         />
@@ -87,7 +87,7 @@ export default function ScanScreen({
                 borderRadius: 2,
                 display: "grid",
                 placeItems: "center",
-                bgcolor: "rgba(46,125,32,0.10)",
+                bgcolor: "rgba(0,110,182,0.10)",
                 color: "primary.main",
               }}
             >

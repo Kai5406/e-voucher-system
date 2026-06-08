@@ -1,4 +1,4 @@
-import { Box, Stack, Typography } from "@mui/material";
+﻿import { Box, Stack, Typography } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
 import CancelIcon from "@mui/icons-material/esm/Cancel";
 import type { LookupGates } from "../types";
@@ -57,8 +57,8 @@ export default function GateChecklist({ gates }: GateChecklistProps) {
             py: 0.625,
             borderRadius: 999,
             border: 1,
-            borderColor: e.passed ? "rgba(46,125,32,0.25)" : "rgba(198,40,40,0.25)",
-            bgcolor: e.passed ? "rgba(46,125,32,0.06)" : "rgba(198,40,40,0.06)",
+            borderColor: e.passed ? "rgba(0,110,182,0.25)" : "rgba(198,40,40,0.25)",
+            bgcolor: e.passed ? "rgba(0,110,182,0.06)" : "rgba(198,40,40,0.06)",
           }}
         >
           {e.passed ? (

@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+﻿import type { ComponentType, ReactNode } from "react";
 import { Box, Button, Stack, Typography, type SvgIconProps } from "@mui/material";
 import InboxIcon from "@mui/icons-material/esm/Inbox";
 
@@ -54,7 +54,7 @@ export default function EmptyState({
           width: discSize,
           height: discSize,
           borderRadius: "50%",
-          bgcolor: "rgba(46,125,32,0.08)",
+          bgcolor: "rgba(0,110,182,0.08)",
           color: "primary.main",
           display: "grid",
           placeItems: "center",

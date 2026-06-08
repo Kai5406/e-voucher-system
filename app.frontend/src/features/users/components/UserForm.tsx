@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -216,7 +216,7 @@ function UserFormSidebar({ roles, mode }: { roles: string[]; mode: "create" | "e
           overflow: "hidden",
         }}
       >
-        <Box sx={{ px: 2.5, py: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "rgba(46,125,32,0.04)" }}>
+        <Box sx={{ px: 2.5, py: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "rgba(0,110,182,0.04)" }}>
           <Typography
             sx={{
               fontSize: 11,

@@ -6,32 +6,115 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreRedemptionRequest;
 use App\Http\Resources\RedemptionResource;
 use App\Models\Redemption;
+use App\Services\CsvExporter;
 use App\Services\RedemptionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RedemptionController extends Controller
 {
-    public function __construct(private readonly RedemptionService $redemptions) {}
+    public function __construct(
+        private readonly RedemptionService $redemptions,
+        private readonly CsvExporter $csv,
+    ) {}
 
-    public function index(): AnonymousResourceCollection
+    /**
+     * Build the shared filtered query for `index()` and `export()`.
+     */
+    private function filteredQuery(Request $request): Builder
     {
-        return RedemptionResource::collection(
-            Redemption::query()->with(['voucher', 'agroDealer'])->latest('redeemed_at')->get()
-        );
+        $query = Redemption::query()->with([
+            'voucher.farmer.group.district',
+            'agroDealer.district',
+            'redeemedBy',
+        ]);
+
+        if ($search = $request->query('search')) {
+            $like = '%'.$search.'%';
+            $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($like, $op) {
+                $q->whereHas('voucher', fn ($v) => $v->where('voucher_code', $op, $like))
+                    ->orWhereHas('agroDealer', fn ($d) => $d
+                        ->where('shop_name', $op, $like)
+                        ->orWhere('shop_code', $op, $like));
+            });
+        }
+
+        if ($channel = $request->query('channel')) {
+            $query->where('channel', $channel);
+        }
+        if ($dealerId = $request->query('agro_dealer_id')) {
+            $query->where('agro_dealer_id', $dealerId);
+        }
+
+        $sort = $request->query('sort', '-redeemed_at');
+        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
+        $column = ltrim($sort, '-');
+        $allowedSorts = ['redeemed_at', 'channel', 'created_at'];
+        if (in_array($column, $allowedSorts, true)) {
+            $query->orderBy($column, $direction);
+        } else {
+            $query->latest('redeemed_at');
+        }
+
+        return $query;
+    }
+
+    /**
+     * Paginated, filterable index. `?all=1` returns every row (exports).
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $query = $this->filteredQuery($request);
+
+        if ($request->boolean('all')) {
+            return RedemptionResource::collection($query->get());
+        }
+
+        $perPage = max(1, min(100, (int) $request->query('per_page', 25)));
+
+        return RedemptionResource::collection($query->paginate($perPage));
     }
 
     public function store(StoreRedemptionRequest $request): JsonResponse
     {
         $redemption = $this->redemptions->redeem($request->validated(), $request->user());
 
-        return RedemptionResource::make($redemption->load(['voucher', 'agroDealer']))
+        return RedemptionResource::make($redemption->load(['voucher', 'agroDealer', 'redeemedBy']))
             ->response()
             ->setStatusCode(201);
     }
 
     public function show(Redemption $redemption): RedemptionResource
     {
-        return RedemptionResource::make($redemption->load(['voucher', 'agroDealer']));
+        return RedemptionResource::make($redemption->load(['voucher', 'agroDealer', 'redeemedBy']));
+    }
+
+    /**
+     * Stream the filtered redemption set as CSV — mirrors what's on screen.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        return $this->csv->stream($this->filteredQuery($request), [
+            'Redeemed at' => fn (Redemption $r) => $r->redeemed_at,
+            'Voucher code' => fn (Redemption $r) => $r->voucher?->voucher_code,
+            'Package type' => fn (Redemption $r) => $r->voucher?->package_type,
+            'Farmer' => fn (Redemption $r) => $r->voucher?->farmer?->full_name,
+            'Farmer code' => fn (Redemption $r) => $r->voucher?->farmer?->farmer_code,
+            'District' => fn (Redemption $r) => $r->voucher?->farmer?->group?->district?->name,
+            'Dealer shop' => fn (Redemption $r) => $r->agroDealer?->shop_name,
+            'Dealer code' => fn (Redemption $r) => $r->agroDealer?->shop_code,
+            'Dealer district' => fn (Redemption $r) => $r->agroDealer?->district?->name,
+            'Confirmed by' => fn (Redemption $r) => $r->redeemedBy?->name,
+            'Confirmed by (email)' => fn (Redemption $r) => $r->redeemedBy?->email,
+            'Channel' => fn (Redemption $r) => $r->channel,
+            'GPS lat' => fn (Redemption $r) => $r->gps_lat,
+            'GPS lng' => fn (Redemption $r) => $r->gps_lng,
+            'Notes' => fn (Redemption $r) => $r->notes,
+        ], 'redemptions-'.now()->format('Y-m-d'));
     }
 }

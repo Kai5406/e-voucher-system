@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'farm_size_ha',
     'disability_status',
     'thumb_ref',
+    'biometric_ref',
+    'office_role',
     'gps_lat',
     'gps_lng',
     'validation_status',

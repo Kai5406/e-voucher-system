@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -205,8 +205,8 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
                     py: 1.5,
                     borderRadius: 1.5,
                     border: 1,
-                    borderColor: field.value ? "rgba(46,125,32,0.30)" : "divider",
-                    bgcolor: field.value ? "rgba(46,125,32,0.05)" : "background.paper",
+                    borderColor: field.value ? "rgba(0,110,182,0.30)" : "divider",
+                    bgcolor: field.value ? "rgba(0,110,182,0.05)" : "background.paper",
                   }}
                 >
                   <Box>
@@ -260,7 +260,7 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
                   borderRadius: 1.5,
                   border: 1,
                   borderColor: "divider",
-                  bgcolor: "rgba(46,125,32,0.025)",
+                  bgcolor: "rgba(0,110,182,0.025)",
                 }}
               >
                 <TextField
@@ -350,7 +350,7 @@ function PackageFormSidebar(props: {
         overflow: "hidden",
       }}
     >
-      <Box sx={{ px: 2.5, py: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "rgba(46,125,32,0.04)" }}>
+      <Box sx={{ px: 2.5, py: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "rgba(0,110,182,0.04)" }}>
         <Typography
           sx={{
             fontSize: 11,

@@ -11,26 +11,30 @@ use App\Http\Requests\Api\V1\UpdateFarmerRequest;
 use App\Http\Resources\FarmerResource;
 use App\Models\Farmer;
 use App\Services\AllocationStatusService;
+use App\Services\CsvExporter;
 use App\Services\FarmerService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FarmerController extends Controller
 {
     public function __construct(
         private readonly FarmerService $farmers,
         private readonly AllocationStatusService $allocationStatus,
+        private readonly CsvExporter $csv,
     ) {}
 
     /**
-     * Paginated, filterable index. `?all=1` falls back to returning every row
-     * — used by selects/exports that genuinely need the full list.
+     * Build the filterable + sortable query that both `index()` and `export()`
+     * draw from, so a CSV always mirrors what the user sees in the table.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    private function filteredQuery(Request $request): Builder
     {
-        $query = Farmer::query()->with('group');
+        $query = Farmer::query()->with(['group.district']);
 
         if ($search = $request->query('search')) {
             $like = '%'.$search.'%';
@@ -65,6 +69,17 @@ class FarmerController extends Controller
             $query->latest();
         }
 
+        return $query;
+    }
+
+    /**
+     * Paginated, filterable index. `?all=1` falls back to returning every row
+     * — used by selects/exports that genuinely need the full list.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $query = $this->filteredQuery($request);
+
         if ($request->boolean('all')) {
             $farmers = $query->get();
             $statuses = $this->allocationStatus->statusesFor($farmers);
@@ -95,7 +110,7 @@ class FarmerController extends Controller
     {
         $farmer = $this->farmers->create($request->validated(), $request->user());
 
-        return FarmerResource::make($farmer->load('group'))
+        return FarmerResource::make($farmer->load('group.district'))
             ->response()
             ->setStatusCode(201);
     }
@@ -105,13 +120,13 @@ class FarmerController extends Controller
         $statuses = $this->allocationStatus->statusesFor(collect([$farmer]));
         $farmer->setAttribute('allocation_status', $statuses[$farmer->id] ?? AllocationStatusService::NONE);
 
-        return FarmerResource::make($farmer->load('group'));
+        return FarmerResource::make($farmer->load('group.district'));
     }
 
     public function update(UpdateFarmerRequest $request, Farmer $farmer): FarmerResource
     {
         return FarmerResource::make(
-            $this->farmers->update($farmer, $request->validated())->load('group')
+            $this->farmers->update($farmer, $request->validated())->load('group.district')
         );
     }
 
@@ -134,7 +149,7 @@ class FarmerController extends Controller
             $request->user(),
         );
 
-        return FarmerResource::make($updated->load('group'));
+        return FarmerResource::make($updated->load('group.district'));
     }
 
     /**
@@ -164,5 +179,35 @@ class FarmerController extends Controller
         return response()->json([
             'data' => ['deleted' => $deleted],
         ]);
+    }
+
+    /**
+     * Stream the filtered farmer set as CSV. Honours the same search / filter
+     * query params as `index()` so the export matches what's on screen.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        return $this->csv->stream($this->filteredQuery($request), [
+            'Code' => fn (Farmer $f) => $f->farmer_code,
+            'Full name' => fn (Farmer $f) => $f->full_name,
+            'National ID' => fn (Farmer $f) => $f->national_id,
+            'Phone' => fn (Farmer $f) => $f->phone,
+            'Gender' => fn (Farmer $f) => $f->gender,
+            'Age' => fn (Farmer $f) => $f->age,
+            'Household size' => fn (Farmer $f) => $f->household_size,
+            'Farm size (ha)' => fn (Farmer $f) => $f->farm_size_ha,
+            'Disability' => fn (Farmer $f) => $f->disability_status,
+            'Group' => fn (Farmer $f) => $f->group?->name,
+            'Group code' => fn (Farmer $f) => $f->group?->group_code,
+            'District' => fn (Farmer $f) => $f->group?->district?->name,
+            'District code' => fn (Farmer $f) => $f->group?->district?->code,
+            'Vote code' => fn (Farmer $f) => $f->group?->district?->vote_code,
+            'EPA' => fn (Farmer $f) => $f->group?->epa,
+            'Biometric ref' => fn (Farmer $f) => $f->biometric_ref,
+            'Validation' => fn (Farmer $f) => $f->validation_status,
+            'Validation note' => fn (Farmer $f) => $f->validation_note,
+            'Office role' => fn (Farmer $f) => $f->office_role,
+            'Registered at' => fn (Farmer $f) => $f->created_at,
+        ], 'farmers-'.now()->format('Y-m-d'));
     }
 }

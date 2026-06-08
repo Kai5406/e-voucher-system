@@ -1,3 +1,5 @@
+import type { DistrictRecord } from "../districts/types";
+
 export type DeviceType = "SMARTPHONE" | "USSD";
 export type AccreditationStatus = "PENDING" | "ACCREDITED" | "REVOKED";
 
@@ -6,7 +8,8 @@ export interface AgroDealerRecord {
   shop_code: string;
   shop_name: string;
   owner_name: string;
-  district: string;
+  district_id: string | null;
+  district: DistrictRecord | null;
   epa: string;
   section: string | null;
   gps_lat: number | null;

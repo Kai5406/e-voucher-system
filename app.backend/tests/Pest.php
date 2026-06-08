@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\District;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +45,36 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Idempotently create + return the Lilongwe district row used by most
+ * test fixtures. Tests that need other districts can call testDistrict('BT', 'Blantyre', '902').
+ */
+function testDistrict(string $code = 'LL', string $name = 'Lilongwe', string $voteCode = '911'): District
 {
-    // ..
+    return District::firstOrCreate(
+        ['code' => $code],
+        ['vote_code' => $voteCode, 'name' => $name, 'sort_order' => 1],
+    );
+}
+
+/**
+ * Standard payload for the three group office-bearers. Keeps test files terse —
+ * stakeholder requires all three to be filled, so every group-create test
+ * carries this trio. Override individual fields via `array_merge`.
+ *
+ * @return array<string, string>
+ */
+function testGroupLeaders(): array
+{
+    return [
+        'chairperson_name' => 'Mary Banda',
+        'chairperson_national_id' => 'AB12CD34',
+        'chairperson_phone' => '0999000111',
+        'secretary_name' => 'Grace Phiri',
+        'secretary_national_id' => 'EF56GH78',
+        'secretary_phone' => '0999000222',
+        'treasurer_name' => 'James Mhone',
+        'treasurer_national_id' => 'IJ90KL12',
+        'treasurer_phone' => '0999000333',
+    ];
 }

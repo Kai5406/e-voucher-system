@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Farmer;
 use App\Models\Season;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Reports are deliberately narrow: one endpoint per question. Each returns a
@@ -21,22 +23,26 @@ class ReportsController extends Controller
 {
     /**
      * Programme reach by district: groups, farmers, vouchers issued + redeemed.
+     * Districts come from the reference table now, joined via `groups.district_id`.
      */
     public function districtReach(): JsonResponse
     {
         $rows = DB::table('groups')
+            ->join('districts', 'districts.id', '=', 'groups.district_id')
             ->leftJoin('farmers', 'farmers.group_id', '=', 'groups.id')
             ->leftJoin('vouchers', 'vouchers.farmer_id', '=', 'farmers.id')
-            ->select('groups.district')
+            ->select('districts.name as district', 'districts.code as district_code', 'districts.vote_code')
             ->selectRaw('COUNT(DISTINCT groups.id) as groups_count')
             ->selectRaw('COUNT(DISTINCT farmers.id) as farmers_count')
             ->selectRaw("COUNT(DISTINCT CASE WHEN vouchers.status IN ('ISSUED', 'REDEEMED') THEN vouchers.id END) as issued")
             ->selectRaw("COUNT(DISTINCT CASE WHEN vouchers.status = 'REDEEMED' THEN vouchers.id END) as redeemed")
-            ->groupBy('groups.district')
-            ->orderBy('groups.district')
+            ->groupBy('districts.name', 'districts.code', 'districts.vote_code')
+            ->orderBy('districts.name')
             ->get()
             ->map(fn ($row) => [
                 'district' => (string) $row->district,
+                'district_code' => (string) $row->district_code,
+                'vote_code' => (string) $row->vote_code,
                 'groups' => (int) $row->groups_count,
                 'farmers' => (int) $row->farmers_count,
                 'issued' => (int) $row->issued,
@@ -158,12 +164,13 @@ class ReportsController extends Controller
     public function dealerScorecard(): JsonResponse
     {
         $rows = DB::table('agro_dealers')
+            ->leftJoin('districts', 'districts.id', '=', 'agro_dealers.district_id')
             ->leftJoin('redemptions', 'redemptions.agro_dealer_id', '=', 'agro_dealers.id')
             ->select(
                 'agro_dealers.id',
                 'agro_dealers.shop_name',
                 'agro_dealers.shop_code',
-                'agro_dealers.district',
+                'districts.name as district',
                 'agro_dealers.accreditation_status',
             )
             ->selectRaw('COUNT(redemptions.id) as redemptions_count')
@@ -173,7 +180,7 @@ class ReportsController extends Controller
                 'agro_dealers.id',
                 'agro_dealers.shop_name',
                 'agro_dealers.shop_code',
-                'agro_dealers.district',
+                'districts.name',
                 'agro_dealers.accreditation_status',
             )
             ->orderByDesc('redemptions_count')
@@ -183,7 +190,7 @@ class ReportsController extends Controller
                 'id' => (string) $row->id,
                 'shop_name' => (string) $row->shop_name,
                 'shop_code' => (string) $row->shop_code,
-                'district' => (string) $row->district,
+                'district' => (string) ($row->district ?? ''),
                 'accreditation_status' => (string) $row->accreditation_status,
                 'redemptions' => (int) $row->redemptions_count,
                 'first_redemption' => $row->first_redemption,
@@ -207,19 +214,217 @@ class ReportsController extends Controller
     }
 
     /**
+     * Build the standard PDF metadata block (generated timestamp + user).
+     *
+     * @return array{generated_at: string, generated_by: string}
+     */
+    private function pdfMeta(Request $request): array
+    {
+        return [
+            'generated_at' => now()->format('d M Y H:i'),
+            'generated_by' => $request->user()?->name ?? 'system',
+        ];
+    }
+
+    private function pdfFilename(string $slug): string
+    {
+        return sprintf('%s-%s.pdf', $slug, now()->format('Y-m-d'));
+    }
+
+    /**
+     * Headline-only PDF for the District Reach report — KPIs + top districts.
+     */
+    public function exportDistrictReachPdf(Request $request): Response
+    {
+        $payload = $this->districtReach()->getData(true)['data'];
+        $rows = collect($payload['rows']);
+        $totals = $payload['totals'];
+        $leading = $payload['leading'];
+
+        $headline = $leading && $leading['farmers'] > 0
+            ? sprintf(
+                '%s farmers reached across %d districts — %s leads with %s registered.',
+                number_format($totals['farmers']),
+                $totals['districts'],
+                $leading['district'],
+                number_format($leading['farmers']),
+            )
+            : 'No farmers registered yet across any district.';
+
+        $subhead = sprintf(
+            '%s vouchers issued · %s redeemed · %d%% overall redemption rate.',
+            number_format($totals['issued']),
+            number_format($totals['redeemed']),
+            $totals['redemption_rate'],
+        );
+
+        $leadingRows = $rows->sortByDesc('farmers')->take(8)->values()->all();
+        $trailingRows = $rows
+            ->filter(fn ($r) => $r['issued'] > 0 && $r['redemption_rate'] < 50)
+            ->sortBy('redemption_rate')
+            ->take(5)
+            ->values()
+            ->all();
+
+        $pdf = Pdf::loadView('reports.district-reach', [
+            'meta' => $this->pdfMeta($request),
+            'totals' => $totals,
+            'headline' => $headline,
+            'subhead' => $subhead,
+            'leadingRows' => $leadingRows,
+            'trailingRows' => $trailingRows,
+        ]);
+
+        return $pdf->stream($this->pdfFilename('district-reach'));
+    }
+
+    /**
+     * Headline-only PDF for the Voucher Funnel report.
+     */
+    public function exportVoucherFunnelPdf(Request $request): Response
+    {
+        $payload = $this->voucherFunnel($request)->getData(true)['data'];
+        $stages = $payload['stages'];
+        $byType = $payload['by_package_type'];
+        $selected = $payload['filters']['selected'];
+
+        $seasonName = null;
+        if ($selected['season_id']) {
+            $season = Season::find($selected['season_id']);
+            $seasonName = $season?->name;
+        }
+
+        $registered = collect($stages)->firstWhere('key', 'registered')['count'] ?? 0;
+        $redeemed = collect($stages)->firstWhere('key', 'redeemed')['count'] ?? 0;
+        $issued = collect($stages)->firstWhere('key', 'issued')['count'] ?? 0;
+
+        $headline = $registered > 0
+            ? sprintf(
+                '%s farmers registered · %s vouchers issued · %s redeemed (%d%% conversion).',
+                number_format($registered),
+                number_format($issued),
+                number_format($redeemed),
+                $issued > 0 ? round(($redeemed / $issued) * 100) : 0,
+            )
+            : 'No farmers registered yet.';
+
+        $subhead = $seasonName
+            ? sprintf('Filtered to season %s.', $seasonName)
+            : 'Showing all seasons combined.';
+
+        $pdf = Pdf::loadView('reports.voucher-funnel', [
+            'meta' => $this->pdfMeta($request),
+            'stages' => $stages,
+            'byType' => $byType,
+            'headline' => $headline,
+            'subhead' => $subhead,
+            'filters' => [
+                'season_name' => $seasonName,
+                'package_type' => $selected['package_type'],
+            ],
+        ]);
+
+        return $pdf->stream($this->pdfFilename('voucher-funnel'));
+    }
+
+    /**
+     * Headline-only PDF for the Dealer Scorecard.
+     */
+    public function exportDealerScorecardPdf(Request $request): Response
+    {
+        $payload = $this->dealerScorecard()->getData(true)['data'];
+        $rows = collect($payload['rows']);
+        $totals = $payload['totals'];
+        $top = $payload['top'];
+
+        $activeDealers = $rows->filter(fn ($r) => $r['redemptions'] > 0)->count();
+        $headline = $top && $top['redemptions'] > 0
+            ? sprintf(
+                '%s redemptions across %d active dealers — %s leads with %s.',
+                number_format($totals['redemptions']),
+                $activeDealers,
+                $top['shop_name'],
+                number_format($top['redemptions']),
+            )
+            : 'No redemptions logged yet.';
+
+        $subhead = sprintf(
+            '%d accredited dealers in total · %d active (have redeemed at least once).',
+            $totals['dealers'],
+            $activeDealers,
+        );
+
+        $topRows = $rows->filter(fn ($r) => $r['redemptions'] > 0)->take(8)->values()->all();
+        $inactiveDealers = $rows
+            ->filter(fn ($r) => $r['redemptions'] === 0 && $r['accreditation_status'] === 'ACCREDITED')
+            ->take(8)
+            ->values()
+            ->all();
+
+        $pdf = Pdf::loadView('reports.dealer-scorecard', [
+            'meta' => $this->pdfMeta($request),
+            'totals' => $totals,
+            'activeDealers' => $activeDealers,
+            'headline' => $headline,
+            'subhead' => $subhead,
+            'topRows' => $topRows,
+            'inactiveDealers' => $inactiveDealers,
+        ]);
+
+        return $pdf->stream($this->pdfFilename('dealer-scorecard'));
+    }
+
+    /**
+     * Headline-only PDF for the Validation Pipeline report.
+     */
+    public function exportValidationPipelinePdf(Request $request): Response
+    {
+        $payload = $this->validationPipeline()->getData(true)['data'];
+        $rows = collect($payload['rows']);
+        $totals = $payload['totals'];
+
+        $headline = $totals['total'] > 0
+            ? sprintf(
+                '%s farmers validated of %s registered (%d%%) · %s still pending.',
+                number_format($totals['validated']),
+                number_format($totals['total']),
+                round(($totals['validated'] / $totals['total']) * 100),
+                number_format($totals['pending']),
+            )
+            : 'No farmers in the validation pipeline yet.';
+
+        $subhead = $totals['rejected'] > 0
+            ? sprintf('%s rejected and %s deregistered to date.', number_format($totals['rejected']), number_format($totals['deregistered']))
+            : 'No rejections recorded.';
+
+        $backlogRows = $rows->sortByDesc('pending')->take(8)->values()->all();
+
+        $pdf = Pdf::loadView('reports.validation-pipeline', [
+            'meta' => $this->pdfMeta($request),
+            'totals' => $totals,
+            'headline' => $headline,
+            'subhead' => $subhead,
+            'backlogRows' => $backlogRows,
+        ]);
+
+        return $pdf->stream($this->pdfFilename('validation-pipeline'));
+    }
+
+    /**
      * Validation pipeline per district: pending / validated / rejected / deregistered.
      */
     public function validationPipeline(): JsonResponse
     {
         $rows = DB::table('farmers')
             ->join('groups', 'groups.id', '=', 'farmers.group_id')
-            ->select('groups.district')
+            ->join('districts', 'districts.id', '=', 'groups.district_id')
+            ->select('districts.name as district')
             ->selectRaw("COUNT(CASE WHEN farmers.validation_status = 'PENDING' THEN 1 END) as pending")
             ->selectRaw("COUNT(CASE WHEN farmers.validation_status = 'VALIDATED' THEN 1 END) as validated")
             ->selectRaw("COUNT(CASE WHEN farmers.validation_status = 'REJECTED' THEN 1 END) as rejected")
             ->selectRaw("COUNT(CASE WHEN farmers.validation_status = 'DEREGISTERED' THEN 1 END) as deregistered")
-            ->groupBy('groups.district')
-            ->orderBy('groups.district')
+            ->groupBy('districts.name')
+            ->orderBy('districts.name')
             ->get()
             ->map(fn ($row) => [
                 'district' => (string) $row->district,

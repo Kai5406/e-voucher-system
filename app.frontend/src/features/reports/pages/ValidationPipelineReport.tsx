@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import BarChart from "../../../components/charts/BarChart";
 import ReportShell from "../components/ReportShell";
 import ReportDataTable, { type DataColumn } from "../components/ReportDataTable";
-import { getValidationPipeline } from "../api";
+import { exportValidationPipelinePdf, getValidationPipeline } from "../api";
 import type {
   ValidationPipelineReport as ValidationData,
   ValidationPipelineRow,
@@ -18,7 +18,7 @@ function fmt(n: number): string {
 
 const STATUS_COLORS = {
   pending: "#f9a825",
-  validated: "#2e7d32",
+  validated: "#006eb6",
   rejected: "#c62828",
   deregistered: "#9e9e9e",
 };
@@ -91,6 +91,7 @@ export default function ValidationPipelineReport() {
       accent={SPEC.accent}
       headline={headline}
       subhead={subhead}
+      onExportPdf={exportValidationPipelinePdf}
       visualization={
         sorted.length === 0 ? (
           <Box sx={{ p: 4, color: "text.disabled", textAlign: "center", fontSize: 13 }}>

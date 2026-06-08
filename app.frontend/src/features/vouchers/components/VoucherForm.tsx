@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -274,7 +274,7 @@ function VoucherAllocationPreview({
             py: 1.5,
             borderBottom: 1,
             borderColor: "divider",
-            bgcolor: "rgba(46,125,32,0.04)",
+            bgcolor: "rgba(0,110,182,0.04)",
           }}
         >
           <Stack direction="row" alignItems="center" gap={1}>
@@ -305,7 +305,7 @@ function VoucherAllocationPreview({
                     width: 36,
                     height: 36,
                     borderRadius: "50%",
-                    bgcolor: "rgba(46,125,32,0.12)",
+                    bgcolor: "rgba(0,110,182,0.12)",
                     color: "primary.dark",
                     display: "grid",
                     placeItems: "center",
@@ -374,9 +374,9 @@ function VoucherAllocationPreview({
                 px: 1.5,
                 py: 1,
                 borderRadius: 1.5,
-                bgcolor: "rgba(46,125,32,0.06)",
+                bgcolor: "rgba(0,110,182,0.06)",
                 border: 1,
-                borderColor: "rgba(46,125,32,0.15)",
+                borderColor: "rgba(0,110,182,0.15)",
                 display: "flex",
                 alignItems: "center",
                 gap: 0.75,

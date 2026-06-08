@@ -37,25 +37,29 @@ function seedReportFixture(): array
 {
     $season = Season::create(['name' => '2025/26', 'year' => 2025, 'is_active' => true]);
 
-    $groupA = (new GroupService)->create([
+    $lilongwe = testDistrict();
+    // M'mbelwa is the official Ministry name for what was historically Mzimba.
+    $mzimba = testDistrict('MZ', "M'mbelwa", '915');
+
+    $groupA = (new GroupService)->create(array_merge([
         'name' => 'Lilongwe Club',
         'type' => 'CLUB',
-        'district' => 'Lilongwe',
+        'district_id' => $lilongwe->id,
         'epa' => 'Area 18',
-        'leader_name' => 'A',
-        'leader_national_id' => 'A1',
-        'leader_phone' => '0999',
-    ]);
+    ], testGroupLeaders()));
 
-    $groupB = (new GroupService)->create([
+    $groupB = (new GroupService)->create(array_merge([
         'name' => 'Mzimba Coop',
         'type' => 'COOP',
-        'district' => 'Mzimba',
+        'district_id' => $mzimba->id,
         'epa' => 'Choma',
-        'leader_name' => 'B',
-        'leader_national_id' => 'B1',
-        'leader_phone' => '0888',
-    ]);
+    ], testGroupLeaders(), [
+        // Unique IDs so the leaders don't collide with groupA (national_id is unique-ish
+        // in real life, but our seeder helper uses fixed strings — bump them here).
+        'chairperson_national_id' => 'BB12CD34',
+        'secretary_national_id' => 'BB56GH78',
+        'treasurer_national_id' => 'BB90KL12',
+    ]));
 
     $farmer1 = Farmer::create([
         'farmer_code' => 'F-001', 'group_id' => $groupA->id, 'full_name' => 'F1',
@@ -95,7 +99,7 @@ function seedReportFixture(): array
 
     $dealer = AgroDealer::create([
         'shop_code' => 'AD-1', 'shop_name' => 'Shop A', 'owner_name' => 'O',
-        'district' => 'Lilongwe', 'epa' => 'Area 18', 'device_type' => 'SMARTPHONE',
+        'district_id' => $lilongwe->id, 'epa' => 'Area 18', 'device_type' => 'SMARTPHONE',
         'accreditation_status' => 'ACCREDITED',
     ]);
 
@@ -124,7 +128,7 @@ it('returns district reach with totals and rows', function () {
 
     $rows = collect($response->json('data.rows'))->keyBy('district');
     expect($rows['Lilongwe']['farmers'])->toBe(2);
-    expect($rows['Mzimba']['farmers'])->toBe(1);
+    expect($rows["M'mbelwa"]['farmers'])->toBe(1);
 });
 
 it('returns voucher funnel stages with package breakdown', function () {
@@ -179,7 +183,7 @@ it('returns validation pipeline per district', function () {
     $rows = collect($response->json('data.rows'))->keyBy('district');
     expect($rows['Lilongwe']['validated'])->toBe(1);
     expect($rows['Lilongwe']['pending'])->toBe(1);
-    expect($rows['Mzimba']['rejected'])->toBe(1);
+    expect($rows["M'mbelwa"]['rejected'])->toBe(1);
 
     expect($response->json('data.totals.validated'))->toBe(1);
     expect($response->json('data.totals.pending'))->toBe(1);

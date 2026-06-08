@@ -14,6 +14,12 @@ export interface RedemptionDealerRef {
   shop_name: string;
 }
 
+export interface RedemptionUserRef {
+  id: string;
+  name: string;
+  email: string;
+}
+
 export interface RedemptionRecord {
   id: string;
   voucher_id: string;
@@ -26,6 +32,8 @@ export interface RedemptionRecord {
   redeemed_at: string;
   voucher?: RedemptionVoucherRef;
   agro_dealer?: RedemptionDealerRef;
+  /** Authed user who recorded the redemption — the signatory on the receipt. */
+  redeemed_by?: RedemptionUserRef | null;
   created_at: string;
   updated_at: string;
 }

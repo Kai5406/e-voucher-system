@@ -1,4 +1,5 @@
 import { api } from "../../lib/api";
+import { downloadFile, todayStamp } from "../../lib/download";
 import type { FarmerRecord } from "./types";
 
 export interface FarmerPayload {
@@ -9,7 +10,10 @@ export interface FarmerPayload {
   gender: "M" | "F";
   age: number;
   household_size: number;
-  disability_status?: "NONE" | "MILD" | "MODERATE" | "SEVERE";
+  farm_size_ha?: number | null;
+  disability_status?: "NONE" | "PHYSICAL" | "VISUAL" | "HEARING";
+  biometric_ref?: string | null;
+  office_role?: "CHAIRPERSON" | "SECRETARY" | "TREASURER" | null;
   validation_status?: "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED";
 }
 
@@ -86,6 +90,11 @@ export async function bulkValidateFarmers(payload: {
     payload,
   );
   return data.data;
+}
+
+/** Stream a filter-aware farmer CSV from the backend and trigger a browser download. */
+export async function exportFarmersCsv(params: Omit<FarmerPageParams, "page" | "per_page"> = {}): Promise<void> {
+  await downloadFile("/v1/farmers/export", `farmers-${todayStamp()}.csv`, params);
 }
 
 export async function bulkDeleteFarmers(farmerIds: string[]): Promise<{ deleted: number }> {

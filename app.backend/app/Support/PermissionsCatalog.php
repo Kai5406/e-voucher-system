@@ -39,6 +39,7 @@ class PermissionsCatalog
                 'actions' => [
                     ['key' => 'groups.create', 'label' => 'Create groups'],
                     ['key' => 'groups.delete', 'label' => 'Delete groups'],
+                    ['key' => 'groups.validate', 'label' => 'Validate groups'],
                 ],
             ],
             [

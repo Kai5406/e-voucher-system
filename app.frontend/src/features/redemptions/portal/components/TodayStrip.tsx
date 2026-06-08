@@ -1,4 +1,4 @@
-import { Box, Stack, Typography } from "@mui/material";
+﻿import { Box, Stack, Typography } from "@mui/material";
 import GrainIcon from "@mui/icons-material/esm/Grain";
 import SpaIcon from "@mui/icons-material/esm/Spa";
 import LocalFloristIcon from "@mui/icons-material/esm/LocalFlorist";
@@ -12,7 +12,7 @@ interface TodayStripProps {
 }
 
 const TYPE_META: Record<LookupPackageType, { label: string; icon: typeof GrainIcon; color: string }> = {
-  FERTILIZER: { label: "Fertilizer", icon: GrainIcon, color: "#2e7d32" },
+  FERTILIZER: { label: "Fertilizer", icon: GrainIcon, color: "#006eb6" },
   SEEDS: { label: "Seeds", icon: LocalFloristIcon, color: "#f9a825" },
   COMBO: { label: "Combo", icon: SpaIcon, color: "#1565c0" },
 };
@@ -41,7 +41,7 @@ export default function TodayStrip({ count, byType, district }: TodayStripProps)
           px: 2.5,
           py: 1.75,
           borderRadius: 2,
-          background: "linear-gradient(140deg, #1b5e20 0%, #2e7d32 100%)",
+          background: "linear-gradient(140deg, #004f88 0%, #006eb6 100%)",
           color: "#fff",
           minWidth: { md: 220 },
         }}

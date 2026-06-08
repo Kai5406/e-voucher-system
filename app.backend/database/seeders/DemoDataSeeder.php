@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\AgroDealer;
+use App\Models\District;
 use App\Models\Farmer;
 use App\Models\Group;
 use App\Models\Role;
@@ -35,6 +36,7 @@ class DemoDataSeeder extends Seeder
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
         $this->call(PermissionsSeeder::class);
+        $this->call(DistrictsSeeder::class);
 
         $admin = $this->ensureUser('System Admin', 'admin@e-voucher.gov.mw', 'admin');
         $officer = $this->ensureUser('Linda Mhone', 'officer@e-voucher.gov.mw', 'officer');
@@ -84,20 +86,51 @@ class DemoDataSeeder extends Seeder
                 ],
             ]);
 
+        // Districts come from the seeded reference table (DistrictsSeeder above).
+        // Names mirror the official Ministry of Finance list ("M'mbelwa" was
+        // historically called "Mzimba").
+        $districtByName = District::query()->pluck('id', 'name');
+
         $groupService = new GroupService;
+        // Each row: [name, type, district name, EPA, section,
+        //            chair (n/id/phone), secretary (n/id/phone), treasurer (n/id/phone)]
         $groupSpecs = [
-            ['Chimwemwe Club', 'CLUB', 'Lilongwe', 'Area 18', 'Kawale', 'Mary Banda', 'AB12CD34', '0999000111'],
-            ['Tiyeni Cooperative', 'COOP', 'Lilongwe', 'Mitundu', 'Mtsiriza', 'Peter Phiri', 'MN56OP78', '0888123456'],
-            ['Mphunzitsi Club', 'CLUB', 'Dowa', 'Mvera', 'Mponela', 'James Chirwa', 'PL98YT76', '0998765432'],
-            ['Pamodzi Cooperative', 'COOP', 'Balaka', 'Phalula', 'Bilira', 'Esther Nkhoma', 'XR45TT11', '0992223344'],
-            ['Kufunda Club', 'CLUB', 'Mzimba', 'Choma', 'Embangweni', 'Chimwemwe Nyirenda', 'LQ77NN22', '0993334455'],
+            ['Chimwemwe Club', 'CLUB', 'Lilongwe', 'Area 18', 'Kawale',
+                'Mary Banda', 'AB12CD34', '0999000111',
+                'Grace Phiri', 'AB12CD35', '0999000112',
+                'James Mhone', 'AB12CD36', '0999000113'],
+            ['Tiyeni Cooperative', 'COOP', 'Lilongwe', 'Mitundu', 'Mtsiriza',
+                'Peter Phiri', 'MN56OP78', '0888123456',
+                'Sarah Nkhoma', 'MN56OP79', '0888123457',
+                'Daniel Banda', 'MN56OP80', '0888123458'],
+            ['Mphunzitsi Club', 'CLUB', 'Dowa', 'Mvera', 'Mponela',
+                'James Chirwa', 'PL98YT76', '0998765432',
+                'Ruth Tembo', 'PL98YT77', '0998765433',
+                'Samuel Phiri', 'PL98YT78', '0998765434'],
+            ['Pamodzi Cooperative', 'COOP', 'Balaka', 'Phalula', 'Bilira',
+                'Esther Nkhoma', 'XR45TT11', '0992223344',
+                'Margaret Banda', 'XR45TT12', '0992223345',
+                'Joseph Phiri', 'XR45TT13', '0992223346'],
+            ['Kufunda Club', 'CLUB', "M'mbelwa", 'Choma', 'Embangweni',
+                'Chimwemwe Nyirenda', 'LQ77NN22', '0993334455',
+                'Janet Mwale', 'LQ77NN23', '0993334456',
+                'Stephen Chirwa', 'LQ77NN24', '0993334457'],
         ];
         $groups = [];
-        foreach ($groupSpecs as [$name, $type, $district, $epa, $section, $lname, $lnid, $lphone]) {
+        foreach ($groupSpecs as [
+            $name, $type, $district, $epa, $section,
+            $chairName, $chairNid, $chairPhone,
+            $secName, $secNid, $secPhone,
+            $treasName, $treasNid, $treasPhone,
+        ]) {
             $existing = Group::where('name', $name)->first();
             $groups[] = $existing ?? $groupService->create([
-                'name' => $name, 'type' => $type, 'district' => $district, 'epa' => $epa, 'section' => $section,
-                'leader_name' => $lname, 'leader_national_id' => $lnid, 'leader_phone' => $lphone,
+                'name' => $name, 'type' => $type,
+                'district_id' => $districtByName->get($district),
+                'epa' => $epa, 'section' => $section,
+                'chairperson_name' => $chairName, 'chairperson_national_id' => $chairNid, 'chairperson_phone' => $chairPhone,
+                'secretary_name' => $secName, 'secretary_national_id' => $secNid, 'secretary_phone' => $secPhone,
+                'treasurer_name' => $treasName, 'treasurer_national_id' => $treasNid, 'treasurer_phone' => $treasPhone,
             ], $admin);
         }
 
@@ -140,7 +173,9 @@ class DemoDataSeeder extends Seeder
             }
             $dealers[] = AgroDealer::create([
                 'shop_code' => 'AD-DEMO'.str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT),
-                'shop_name' => $shop, 'owner_name' => $owner, 'district' => $district, 'epa' => $epa, 'section' => $section,
+                'shop_name' => $shop, 'owner_name' => $owner,
+                'district_id' => $districtByName->get($district),
+                'epa' => $epa, 'section' => $section,
                 'device_type' => $device, 'accreditation_status' => $acc, 'user_id' => $userId,
                 'registered_by_id' => $admin->id,
             ]);

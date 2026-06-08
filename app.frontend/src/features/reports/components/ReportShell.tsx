@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+﻿import type { ReactNode } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/esm/ArrowBack";
 import PageHeader from "../../../components/resource/PageHeader";
+import ExportButton from "../../../components/resource/ExportButton";
 
 interface ReportShellProps {
   /** Short report name for the breadcrumb (e.g. "District Reach"). */
@@ -23,6 +24,13 @@ interface ReportShellProps {
   table: ReactNode;
   /** Optional accent color used as the left ribbon on the headline. */
   accent?: string;
+  /**
+   * Optional: trigger a brand-styled PDF export of this report. Adds an
+   * "Export PDF" button to the page header. The PDF is a summary-only
+   * artefact (headline + KPIs + leading items) — for full data use the
+   * per-table CSV export.
+   */
+  onExportPdf?: () => Promise<void>;
 }
 
 export default function ReportShell({
@@ -32,7 +40,8 @@ export default function ReportShell({
   filters,
   visualization,
   table,
-  accent = "#2e7d32",
+  accent = "#006eb6",
+  onExportPdf,
 }: ReportShellProps) {
   const navigate = useNavigate();
 
@@ -56,13 +65,20 @@ export default function ReportShell({
                 px: 1,
                 py: 0.5,
                 borderRadius: 1,
-                "&:hover": { color: "primary.main", bgcolor: "rgba(46,125,32,0.06)" },
+                "&:hover": { color: "primary.main", bgcolor: "rgba(0,110,182,0.06)" },
               }}
             >
               <ArrowBackIcon sx={{ fontSize: 14 }} />
               All reports
             </Box>
             {filters}
+            {onExportPdf && (
+              <ExportButton
+                onExport={onExportPdf}
+                label="Export PDF"
+                successMessage="PDF ready. Check your downloads."
+              />
+            )}
           </Stack>
         }
       />

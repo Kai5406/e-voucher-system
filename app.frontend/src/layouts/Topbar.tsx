@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import type { MouseEvent } from "react";
 import {
   AppBar,
@@ -60,7 +60,7 @@ export default function Topbar() {
             display: "grid",
             placeItems: "center",
             color: "#fff",
-            background: "linear-gradient(160deg,#1b5e20,#2e7d32)",
+            background: "linear-gradient(160deg,#004f88,#006eb6)",
           }}
         >
           <AgricultureRoundedIcon fontSize="small" />

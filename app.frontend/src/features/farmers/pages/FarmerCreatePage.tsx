@@ -8,7 +8,11 @@ export default function FarmerCreatePage() {
   const navigate = useNavigate();
 
   const submit = async (values: FarmerFormValues) => {
-    await createFarmer(values);
+    await createFarmer({
+      ...values,
+      office_role: values.office_role || null,
+      biometric_ref: values.biometric_ref || null,
+    });
     navigate("/farmers");
   };
 

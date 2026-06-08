@@ -1,10 +1,20 @@
-import type { ReactNode } from "react";
+﻿import type { ReactNode } from "react";
 import { Box, Paper } from "@mui/material";
 import { DataGrid, type DataGridProps, type GridValidRowModel } from "@mui/x-data-grid";
 
 interface ResourceTableProps<R extends GridValidRowModel> extends DataGridProps<R> {
   /** Toolbar rendered inside the card, above the grid (e.g. search + actions). */
   toolbar?: ReactNode;
+  /**
+   * When true (default), the table card fills a fixed slice of the viewport
+   * so every list page reads at the same height regardless of row count or
+   * whether a filter / bulk-actions bar is shown above. Empty states then
+   * occupy a substantial, consistent area instead of collapsing.
+   *
+   * Set false for inline tables embedded inside other cards (e.g. a "Members"
+   * grid on a Group view page).
+   */
+  fillHeight?: boolean;
 }
 
 /**
@@ -24,22 +34,47 @@ interface ResourceTableProps<R extends GridValidRowModel> extends DataGridProps<
  */
 export default function ResourceTable<R extends GridValidRowModel>({
   toolbar,
+  fillHeight = true,
+  autoHeight: autoHeightProp,
+  sx: sxProp,
   ...gridProps
 }: ResourceTableProps<R>) {
+  // When the card fills the viewport, the DataGrid must not autoHeight —
+  // otherwise it sizes to its rows and the empty state collapses to the
+  // header height. autoHeight stays available when consumers opt out.
+  const useAutoHeight = autoHeightProp ?? !fillHeight;
+
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden", borderColor: "divider" }}>
+    <Paper
+      variant="outlined"
+      sx={{
+        borderRadius: 2,
+        overflow: "hidden",
+        borderColor: "divider",
+        ...(fillHeight && {
+          display: "flex",
+          flexDirection: "column",
+          // 220px ≈ topbar (64) + main padding (32) + PageHeader (~70) +
+          // chrome buffer. Anything above the table (filter chip bar, bulk
+          // bar) eats into this; minHeight guarantees a comfortable
+          // empty-state stage even on very small viewports.
+          height: "calc(100vh - 220px)",
+          minHeight: 480,
+        }),
+      }}
+    >
       {toolbar && (
-        <Box sx={{ borderBottom: 1, borderColor: "divider" }}>{toolbar}</Box>
+        <Box sx={{ borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>{toolbar}</Box>
       )}
       <DataGrid<R>
-        autoHeight
+        autoHeight={useAutoHeight}
         disableColumnMenu
         disableRowSelectionOnClick
         columnHeaderHeight={42}
         rowHeight={56}
         pageSizeOptions={[10, 25, 50]}
         initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-        sx={{
+        sx={[{
           border: 0,
           fontSize: 13,
           fontFeatureSettings: '"tnum"',
@@ -47,7 +82,7 @@ export default function ResourceTable<R extends GridValidRowModel>({
 
           // ── Header band ─────────────────────────────────────────────
           "& .MuiDataGrid-columnHeaders": {
-            backgroundColor: "#f7faf7",
+            backgroundColor: "#f5f9fc",
             borderBottom: 1,
             borderColor: "divider",
           },
@@ -93,12 +128,12 @@ export default function ResourceTable<R extends GridValidRowModel>({
             transition: "background-color .12s ease",
           },
           "& .MuiDataGrid-row:hover": {
-            backgroundColor: "rgba(46, 125, 32, 0.035)",
+            backgroundColor: "rgba(0, 110, 182, 0.035)",
           },
           "& .MuiDataGrid-row.Mui-selected": {
-            backgroundColor: "rgba(46, 125, 32, 0.07)",
+            backgroundColor: "rgba(0, 110, 182, 0.07)",
             position: "relative",
-            "&:hover": { backgroundColor: "rgba(46, 125, 32, 0.10)" },
+            "&:hover": { backgroundColor: "rgba(0, 110, 182, 0.10)" },
             // Maize accent rail on the selected row, full-bleed.
             "&::before": {
               content: '""',
@@ -131,7 +166,7 @@ export default function ResourceTable<R extends GridValidRowModel>({
 
           // ── Overlays ───────────────────────────────────────────────
           "& .MuiDataGrid-overlay": { bgcolor: "transparent" },
-        }}
+        }, ...(Array.isArray(sxProp) ? sxProp : sxProp ? [sxProp] : [])]}
         {...gridProps}
       />
     </Paper>

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AgroDealerController;
 use App\Http\Controllers\Api\V1\AuditController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\FarmerController;
 use App\Http\Controllers\Api\V1\GroupController;
 use App\Http\Controllers\Api\V1\PackageController;
@@ -34,7 +35,16 @@ Route::prefix('v1')->group(function () {
         Route::patch('auth/profile', [AuthController::class, 'updateProfile']);
         Route::post('auth/change-password', [AuthController::class, 'changePassword']);
 
+        // ── Districts (read-only reference) ─────────────────────────────
+        // Lives outside the permission-gated module groups: any authenticated
+        // user filling a form needs to pick a district.
+        Route::get('districts', [DistrictController::class, 'index']);
+
         // ── Groups ──────────────────────────────────────────────────────
+        // Export route MUST be registered before `groups/{group}` so the
+        // literal `export` segment isn't swallowed as a model-binding.
+        Route::get('groups/export', [GroupController::class, 'export'])
+            ->middleware('permission:groups.view');
         Route::middleware('permission:groups.view')->group(function () {
             Route::get('groups', [GroupController::class, 'index']);
             Route::get('groups/{group}', [GroupController::class, 'show']);
@@ -45,8 +55,12 @@ Route::prefix('v1')->group(function () {
             Route::patch('groups/{group}', [GroupController::class, 'update']);
             Route::delete('groups/{group}', [GroupController::class, 'destroy']);
         });
+        Route::post('groups/{group}/validate', [GroupController::class, 'validateGroup'])
+            ->middleware('permission:groups.validate');
 
         // ── Farmers ─────────────────────────────────────────────────────
+        Route::get('farmers/export', [FarmerController::class, 'export'])
+            ->middleware('permission:farmers.view');
         Route::middleware('permission:farmers.view')->group(function () {
             Route::get('farmers', [FarmerController::class, 'index']);
             Route::get('farmers/{farmer}', [FarmerController::class, 'show']);
@@ -93,6 +107,8 @@ Route::prefix('v1')->group(function () {
         // ── Vouchers ────────────────────────────────────────────────────
         Route::get('vouchers/lookup', [VoucherController::class, 'lookup'])
             ->middleware('permission:vouchers.view');
+        Route::get('vouchers/export', [VoucherController::class, 'export'])
+            ->middleware('permission:vouchers.view');
         Route::get('dealer/dashboard', [VoucherController::class, 'dealerDashboard'])
             ->middleware('permission:redemptions.create');
         Route::middleware('permission:vouchers.view')->group(function () {
@@ -107,6 +123,8 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:vouchers.delete');
 
         // ── Agro-dealers ────────────────────────────────────────────────
+        Route::get('agro-dealers/export', [AgroDealerController::class, 'export'])
+            ->middleware('permission:dealers.view');
         Route::middleware('permission:dealers.view')->group(function () {
             Route::get('agro-dealers', [AgroDealerController::class, 'index']);
             Route::get('agro-dealers/{agroDealer}', [AgroDealerController::class, 'show']);
@@ -121,6 +139,8 @@ Route::prefix('v1')->group(function () {
         // ── Redemptions ────────────────────────────────────────────────
         Route::post('redemptions', [RedemptionController::class, 'store'])
             ->middleware('permission:redemptions.create');
+        Route::get('redemptions/export', [RedemptionController::class, 'export'])
+            ->middleware('permission:redemptions.view');
         Route::middleware('permission:redemptions.view')->group(function () {
             Route::get('redemptions', [RedemptionController::class, 'index']);
             Route::get('redemptions/{redemption}', [RedemptionController::class, 'show']);
@@ -164,6 +184,11 @@ Route::prefix('v1')->group(function () {
             Route::get('reports/voucher-funnel', [ReportsController::class, 'voucherFunnel']);
             Route::get('reports/dealer-scorecard', [ReportsController::class, 'dealerScorecard']);
             Route::get('reports/validation-pipeline', [ReportsController::class, 'validationPipeline']);
+
+            Route::get('reports/district-reach/pdf', [ReportsController::class, 'exportDistrictReachPdf']);
+            Route::get('reports/voucher-funnel/pdf', [ReportsController::class, 'exportVoucherFunnelPdf']);
+            Route::get('reports/dealer-scorecard/pdf', [ReportsController::class, 'exportDealerScorecardPdf']);
+            Route::get('reports/validation-pipeline/pdf', [ReportsController::class, 'exportValidationPipelinePdf']);
         });
 
         // ── Audit log ──────────────────────────────────────────────────

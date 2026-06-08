@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Box, Button, Chip, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
@@ -9,9 +9,13 @@ import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
+import EmptyState from "../../../components/resource/EmptyState";
+import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
 import IdentityCell from "../../../components/resource/IdentityCell";
+import ExportButton from "../../../components/resource/ExportButton";
 import { useAuth } from "../../../context/AuthContext";
-import { deleteDealer, listDealers } from "../api";
+import { useToast } from "../../../lib/toast";
+import { deleteDealer, exportDealersCsv, pageDealers } from "../api";
 import type { AccreditationStatus, AgroDealerRecord } from "../types";
 
 const ACC_LABEL: Record<AccreditationStatus, string> = {
@@ -26,39 +30,78 @@ const ACC_COLOR: Record<AccreditationStatus, "default" | "warning" | "success" |
   REVOKED: "error",
 };
 
+const FILTERS: FilterDef[] = [
+  {
+    key: "accreditation_status",
+    label: "Status",
+    options: [
+      { value: "PENDING", label: "Pending" },
+      { value: "ACCREDITED", label: "Accredited" },
+      { value: "REVOKED", label: "Revoked" },
+    ],
+  },
+  {
+    key: "device_type",
+    label: "Device",
+    options: [
+      { value: "SMARTPHONE", label: "Smartphone" },
+      { value: "USSD", label: "USSD" },
+    ],
+  },
+];
+
 export default function DealersListPage() {
   const navigate = useNavigate();
   const { can } = useAuth();
+  const toast = useToast();
   const canWrite = can("dealers.update");
+
   const [rows, setRows] = useState<AgroDealerRecord[]>([]);
+  const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+
   const [toDelete, setToDelete] = useState<AgroDealerRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setRows(await listDealers()); } finally { setLoading(false); }
-  }, []);
+    try {
+      const res = await pageDealers({
+        page: paginationModel.page + 1,
+        per_page: paginationModel.pageSize,
+        search: search.trim() || undefined,
+        ...filters,
+      });
+      setRows(res.data);
+      setRowCount(res.meta.total);
+    } finally {
+      setLoading(false);
+    }
+  }, [paginationModel.page, paginationModel.pageSize, search, filters]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (d) =>
-        d.shop_name.toLowerCase().includes(q) ||
-        d.shop_code.toLowerCase().includes(q) ||
-        d.owner_name.toLowerCase().includes(q) ||
-        d.district.toLowerCase().includes(q),
-    );
-  }, [rows, search]);
+  useEffect(() => {
+    setPaginationModel((p) => ({ ...p, page: 0 }));
+  }, [search, filters]);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleting(true);
-    try { await deleteDealer(toDelete.id); setToDelete(null); await load(); } finally { setDeleting(false); }
+    try {
+      await deleteDealer(toDelete.id);
+      toast.success("Dealer deleted.", { description: toDelete.shop_name });
+      setToDelete(null);
+      await load();
+    } catch {
+      toast.error("Delete failed.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const columns: GridColDef<AgroDealerRecord>[] = [
@@ -81,15 +124,22 @@ export default function DealersListPage() {
       field: "district",
       headerName: "Location",
       flex: 1,
-      minWidth: 160,
+      minWidth: 180,
       sortable: false,
       renderCell: (params) => (
         <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
           <Typography sx={{ fontSize: 13, color: "text.primary", lineHeight: 1.3 }}>
-            {params.row.district}
+            {params.row.district?.name ?? "—"}
           </Typography>
-          <Typography sx={{ fontSize: 11.5, color: "text.secondary", lineHeight: 1.3 }}>
-            {params.row.epa}
+          <Typography
+            sx={{
+              fontSize: 11, color: "text.secondary",
+              lineHeight: 1.3, fontFamily: "monospace",
+            }}
+          >
+            {params.row.district
+              ? `${params.row.district.code} · ${params.row.epa}`
+              : params.row.epa}
           </Typography>
         </Box>
       ),
@@ -151,31 +201,88 @@ export default function DealersListPage() {
     },
   ];
 
+  const caption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "dealer" : "dealers"}`;
+
   return (
     <>
       <PageHeader title="Agro-dealers" subtitle="Accredited shops authorized to redeem vouchers for farmers." />
+
+      <Box
+        sx={{
+          mb: 1.5,
+          px: 2,
+          py: 1,
+          borderRadius: 2,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
+        <FilterChips filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />
+      </Box>
+
       <ResourceTable
-        rows={filtered}
+        rows={rows}
         columns={columns}
         loading={loading}
         getRowId={(row) => row.id}
+        paginationMode="server"
+        rowCount={rowCount}
+        paginationModel={paginationModel}
+        onPaginationModelChange={setPaginationModel}
+        pageSizeOptions={[10, 25, 50, 100]}
+        slots={{
+          noRowsOverlay: () => {
+            const hasActive = search || Object.keys(filters).length > 0;
+            return hasActive ? (
+              <EmptyState
+                icon={StoreIcon}
+                size="compact"
+                title="No dealers match the current filters"
+                description="Try clearing a filter or adjusting your search."
+                primary={{
+                  label: "Clear all",
+                  onClick: () => { setSearch(""); setFilters({}); },
+                  variant: "outlined",
+                }}
+              />
+            ) : (
+              <EmptyState
+                icon={StoreIcon}
+                title="No agro-dealers registered yet"
+                description="Accredit shops to let them redeem vouchers in the field. Each dealer needs a shop name, owner, and district."
+                primary={
+                  canWrite
+                    ? { label: "Register first dealer", onClick: () => navigate("/agro-dealers/create") }
+                    : undefined
+                }
+              />
+            );
+          },
+        }}
         toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search by name, code, owner, district…"
             actions={
-              canWrite ? (
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={<AddIcon sx={{ fontSize: 16 }} />}
-                  onClick={() => navigate("/agro-dealers/create")}
-                  sx={{ fontSize: 12.5 }}
-                >
-                  New dealer
-                </Button>
-              ) : null
+              <>
+                <ExportButton
+                  onExport={() => exportDealersCsv({ search: search.trim() || undefined, ...filters })}
+                  successMessage="Dealers exported. Check your downloads."
+                />
+                {canWrite && (
+                  <Button
+                    variant="contained"
+                    size="small"
+                    startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                    onClick={() => navigate("/agro-dealers/create")}
+                    sx={{ fontSize: 12.5 }}
+                  >
+                    New dealer
+                  </Button>
+                )}
+              </>
             }
           />
         }

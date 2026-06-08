@@ -37,12 +37,9 @@ function seedGroup(array $overrides = []): Group
     return (new GroupService)->create(array_merge([
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-        'district' => 'Lilongwe',
+        'district_id' => testDistrict()->id,
         'epa' => 'Area 18',
-        'leader_name' => 'Mary Banda',
-        'leader_national_id' => 'AB12CD34',
-        'leader_phone' => '0999000111',
-    ], $overrides));
+    ], testGroupLeaders(), $overrides));
 }
 
 /**
@@ -117,6 +114,49 @@ it('lets an admin update a farmer', function () {
         ->putJson("/api/v1/farmers/{$created['id']}", farmerPayload($group->id, ['full_name' => 'Renamed']))
         ->assertOk()
         ->assertJsonPath('data.full_name', 'Renamed');
+});
+
+it('rejects assigning the same office role to two members of the same group', function () {
+    $group = seedGroup();
+    $admin = farmerActor('admin');
+
+    actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/farmers', farmerPayload($group->id, [
+            'national_id' => 'CH-01',
+            'full_name' => 'Mary Chair',
+            'office_role' => 'CHAIRPERSON',
+        ]))
+        ->assertCreated()
+        ->assertJsonPath('data.office_role', 'CHAIRPERSON');
+
+    actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/farmers', farmerPayload($group->id, [
+            'national_id' => 'CH-02',
+            'full_name' => 'James Wannabe',
+            'office_role' => 'CHAIRPERSON',
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['office_role']);
+});
+
+it('lets the same role exist in different groups', function () {
+    $a = seedGroup();
+    $b = seedGroup(['name' => 'Other Club']);
+    $admin = farmerActor('admin');
+
+    actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/farmers', farmerPayload($a->id, [
+            'national_id' => 'CH-A',
+            'office_role' => 'CHAIRPERSON',
+        ]))
+        ->assertCreated();
+
+    actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/farmers', farmerPayload($b->id, [
+            'national_id' => 'CH-B',
+            'office_role' => 'CHAIRPERSON',
+        ]))
+        ->assertCreated();
 });
 
 it('lets an admin delete a farmer', function () {

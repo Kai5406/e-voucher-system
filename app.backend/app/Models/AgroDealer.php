@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'shop_code',
     'shop_name',
     'owner_name',
-    'district',
+    'district_id',
     'epa',
     'section',
     'gps_lat',
@@ -36,6 +36,11 @@ class AgroDealer extends Model
             'gps_lat' => 'float',
             'gps_lng' => 'float',
         ];
+    }
+
+    public function district(): BelongsTo
+    {
+        return $this->belongsTo(District::class);
     }
 
     public function user(): BelongsTo

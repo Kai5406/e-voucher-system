@@ -1,4 +1,5 @@
 import { api } from "../../lib/api";
+import { downloadFile, todayStamp } from "../../lib/download";
 import type {
   DealerScorecardReport,
   DistrictReachReport,
@@ -34,4 +35,31 @@ export async function getValidationPipeline(): Promise<ValidationPipelineReport>
     "/v1/reports/validation-pipeline",
   );
   return data.data;
+}
+
+// ── PDF exports (brand-styled, summary-only) ─────────────────────────────
+
+export async function exportDistrictReachPdf(): Promise<void> {
+  await downloadFile("/v1/reports/district-reach/pdf", `district-reach-${todayStamp()}.pdf`);
+}
+
+export async function exportVoucherFunnelPdf(params?: {
+  season_id?: string | null;
+  package_type?: string | null;
+}): Promise<void> {
+  await downloadFile("/v1/reports/voucher-funnel/pdf", `voucher-funnel-${todayStamp()}.pdf`, {
+    season_id: params?.season_id ?? undefined,
+    package_type: params?.package_type ?? undefined,
+  });
+}
+
+export async function exportDealerScorecardPdf(): Promise<void> {
+  await downloadFile("/v1/reports/dealer-scorecard/pdf", `dealer-scorecard-${todayStamp()}.pdf`);
+}
+
+export async function exportValidationPipelinePdf(): Promise<void> {
+  await downloadFile(
+    "/v1/reports/validation-pipeline/pdf",
+    `validation-pipeline-${todayStamp()}.pdf`,
+  );
 }

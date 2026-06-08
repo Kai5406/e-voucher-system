@@ -1,4 +1,4 @@
-import { Box, Button, Chip, Divider, Stack, Typography } from "@mui/material";
+﻿import { Box, Button, Chip, Divider, Stack, Typography } from "@mui/material";
 import CheckIcon from "@mui/icons-material/esm/Check";
 import RefreshIcon from "@mui/icons-material/esm/Refresh";
 import PrintIcon from "@mui/icons-material/esm/Print";
@@ -14,6 +14,8 @@ interface DoneScreenProps {
   result: LookupResult;
   redeemedAt: string;
   dealerName?: string;
+  /** Human who confirmed the redemption (signatory on the receipt). */
+  confirmedBy?: { name: string; email?: string } | null;
   onNext: () => void;
 }
 
@@ -28,7 +30,13 @@ function formatLong(iso: string): string {
   });
 }
 
-export default function DoneScreen({ result, redeemedAt, dealerName, onNext }: DoneScreenProps) {
+export default function DoneScreen({
+  result,
+  redeemedAt,
+  dealerName,
+  confirmedBy,
+  onNext,
+}: DoneScreenProps) {
   const { voucher, farmer, package: pkg, season } = result;
 
   return (
@@ -41,7 +49,7 @@ export default function DoneScreen({ result, redeemedAt, dealerName, onNext }: D
           borderRadius: 3,
           overflow: "hidden",
           border: 1,
-          borderColor: "rgba(46,125,32,0.25)",
+          borderColor: "rgba(0,110,182,0.25)",
           background: "linear-gradient(160deg, #f1f7f1 0%, #ffffff 60%)",
           textAlign: "center",
           px: { xs: 3, md: 4 },
@@ -55,7 +63,7 @@ export default function DoneScreen({ result, redeemedAt, dealerName, onNext }: D
             position: "absolute",
             inset: 0,
             background:
-              "radial-gradient(circle at 50% 20%, rgba(46,125,32,0.10) 0%, transparent 60%)",
+              "radial-gradient(circle at 50% 20%, rgba(0,110,182,0.10) 0%, transparent 60%)",
             pointerEvents: "none",
           }}
         />
@@ -65,11 +73,11 @@ export default function DoneScreen({ result, redeemedAt, dealerName, onNext }: D
               width: 72,
               height: 72,
               borderRadius: "50%",
-              background: "linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%)",
+              background: "linear-gradient(135deg, #006eb6 0%, #004f88 100%)",
               display: "grid",
               placeItems: "center",
               color: "#fff",
-              boxShadow: "0 14px 32px rgba(46,125,32,0.35)",
+              boxShadow: "0 14px 32px rgba(0,110,182,0.35)",
             }}
           >
             <CheckIcon sx={{ fontSize: 40 }} />
@@ -186,6 +194,28 @@ export default function DoneScreen({ result, redeemedAt, dealerName, onNext }: D
           {season && <ReceiptRow label="Season" value={season.name} />}
           {dealerName && <ReceiptRow label="Dealer" value={dealerName} />}
           <ReceiptRow label="Redeemed at" value={formatLong(redeemedAt)} />
+          {confirmedBy?.name && (
+            <ReceiptRow
+              label="Confirmed by"
+              value={
+                <Box sx={{ textAlign: "right" }}>
+                  <Box>{confirmedBy.name}</Box>
+                  {confirmedBy.email && (
+                    <Box
+                      component="span"
+                      sx={{ fontSize: 11, fontWeight: 400, color: "text.disabled" }}
+                    >
+                      {confirmedBy.email}
+                    </Box>
+                  )}
+                </Box>
+              }
+            />
+          )}
+
+          <Divider sx={{ my: 1 }} />
+          <SignatureBlock label="Confirmed by" name={confirmedBy?.name} />
+          <SignatureBlock label="Farmer" name={farmer?.full_name} />
         </Stack>
       </Box>
 
@@ -211,6 +241,49 @@ export default function DoneScreen({ result, redeemedAt, dealerName, onNext }: D
           Redeem next voucher
         </Button>
       </Stack>
+    </Stack>
+  );
+}
+
+/**
+ * Printed signature line — under the divider on the receipt. Shows a name
+ * (when known) and a hairline rule beneath, so the farmer and the dealer
+ * can sign in ink after the receipt prints.
+ */
+function SignatureBlock({ label, name }: { label: string; name?: string | null }) {
+  return (
+    <Stack direction="row" alignItems="flex-end" gap={2} sx={{ mt: 0.5 }}>
+      <Typography
+        sx={{
+          fontSize: 10.5,
+          fontWeight: 700,
+          letterSpacing: 0.5,
+          textTransform: "uppercase",
+          color: "text.secondary",
+          minWidth: 96,
+        }}
+      >
+        {label}
+      </Typography>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        {name && (
+          <Typography sx={{ fontSize: 11.5, color: "text.disabled", mb: 0.25 }}>
+            {name}
+          </Typography>
+        )}
+        <Box sx={{ borderBottom: "1px solid", borderColor: "divider", height: 18 }} />
+        <Typography
+          sx={{
+            fontSize: 9.5,
+            letterSpacing: 0.6,
+            textTransform: "uppercase",
+            color: "text.disabled",
+            mt: 0.25,
+          }}
+        >
+          Signature · date
+        </Typography>
+      </Box>
     </Stack>
   );
 }

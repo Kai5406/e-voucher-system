@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -8,6 +8,7 @@ import {
   Autocomplete,
   Box,
   Chip,
+  CircularProgress,
   Stack,
   TextField,
   Typography,
@@ -25,6 +26,7 @@ import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../comp
 import { dealerSchema, type DealerFormValues } from "../schema";
 import { listUsers } from "../../users/api";
 import type { UserRecord } from "../../users/types";
+import { useDistricts } from "../../districts/useDistricts";
 
 interface DealerFormProps {
   defaultValues: Partial<DealerFormValues>;
@@ -38,6 +40,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
   const navigate = useNavigate();
   const [dealerUsers, setDealerUsers] = useState<UserRecord[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const { districts, loading: loadingDistricts } = useDistricts();
 
   const {
     register,
@@ -51,7 +54,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
     defaultValues: {
       shop_name: "",
       owner_name: "",
-      district: "",
+      district_id: "",
       epa: "",
       section: "",
       device_type: "SMARTPHONE",
@@ -71,7 +74,8 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
 
   const shopName = watch("shop_name");
   const ownerName = watch("owner_name");
-  const district = watch("district");
+  const districtId = watch("district_id");
+  const selectedDistrict = districts.find((d) => d.id === districtId) ?? null;
   const epa = watch("epa");
   const deviceType = watch("device_type");
   const accreditation = watch("accreditation_status");
@@ -110,7 +114,8 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
           <DealerFormSidebar
             shopName={shopName}
             ownerName={ownerName}
-            district={district}
+            district={selectedDistrict ? `${selectedDistrict.name} · ${selectedDistrict.code}` : ""}
+            voteCode={selectedDistrict?.vote_code ?? null}
             epa={epa}
             deviceType={deviceType}
             accreditation={accreditation}
@@ -156,15 +161,53 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
           description="Where the shop is — used for district-match fraud signals at redemption time."
         >
           <FieldGrid cols={2}>
-            <FormField label="District" required error={errors.district?.message}>
-              <TextField
-                hiddenLabel
-                fullWidth
-                placeholder="e.g. Lilongwe"
-                {...register("district")}
-                error={Boolean(errors.district)}
-              />
-            </FormField>
+            <Controller
+              name="district_id"
+              control={control}
+              render={({ field }) => (
+                <FormField label="District" required error={errors.district_id?.message}>
+                  <Autocomplete
+                    options={districts}
+                    loading={loadingDistricts}
+                    value={districts.find((d) => d.id === field.value) ?? null}
+                    onChange={(_e, value) => field.onChange(value?.id ?? "")}
+                    getOptionLabel={(d) => d.name}
+                    isOptionEqualToValue={(a, b) => a.id === b.id}
+                    renderOption={(props, option) => (
+                      <li {...props} key={option.id}>
+                        <Box sx={{ display: "flex", flexDirection: "column", py: 0.25 }}>
+                          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                            {option.name}
+                          </Typography>
+                          <Typography
+                            sx={{ fontSize: 11, color: "text.secondary", fontFamily: "monospace" }}
+                          >
+                            {option.code} · vote {option.vote_code}
+                          </Typography>
+                        </Box>
+                      </li>
+                    )}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        hiddenLabel
+                        placeholder={loadingDistricts ? "Loading…" : "Pick a district"}
+                        error={Boolean(errors.district_id)}
+                        InputProps={{
+                          ...params.InputProps,
+                          endAdornment: (
+                            <>
+                              {loadingDistricts && <CircularProgress size={14} />}
+                              {params.InputProps.endAdornment}
+                            </>
+                          ),
+                        }}
+                      />
+                    )}
+                  />
+                </FormField>
+              )}
+            />
             <FormField label="EPA" required error={errors.epa?.message} hint="Extension Planning Area">
               <TextField
                 hiddenLabel
@@ -294,12 +337,13 @@ function DealerFormSidebar(props: {
   shopName: string;
   ownerName: string;
   district: string;
+  voteCode: string | null;
   epa: string;
   deviceType: string;
   accreditation: string;
   linkedUser: UserRecord | null;
 }) {
-  const { shopName, ownerName, district, epa, deviceType, accreditation, linkedUser } = props;
+  const { shopName, ownerName, district, voteCode, epa, deviceType, accreditation, linkedUser } = props;
   const accTone = ACC_TONE[accreditation as keyof typeof ACC_TONE] ?? "default";
   const accColor =
     accTone === "success" ? "success" : accTone === "warning" ? "warning" : accTone === "error" ? "error" : "default";
@@ -314,7 +358,7 @@ function DealerFormSidebar(props: {
         overflow: "hidden",
       }}
     >
-      <Box sx={{ px: 2.5, py: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "rgba(46,125,32,0.04)" }}>
+      <Box sx={{ px: 2.5, py: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "rgba(0,110,182,0.04)" }}>
         <Typography
           sx={{
             fontSize: 11,
@@ -336,7 +380,7 @@ function DealerFormSidebar(props: {
               borderRadius: 1.5,
               display: "grid",
               placeItems: "center",
-              bgcolor: "rgba(46,125,32,0.12)",
+              bgcolor: "rgba(0,110,182,0.12)",
               color: "primary.dark",
               flexShrink: 0,
             }}
@@ -382,6 +426,16 @@ function DealerFormSidebar(props: {
             label={accreditation.toLowerCase()}
             sx={{ fontSize: 11, height: 22, fontWeight: 600, textTransform: "capitalize" }}
           />
+          {voteCode && (
+            <Chip
+              size="small"
+              label={`Vote ${voteCode}`}
+              sx={{
+                height: 22, fontSize: 11, fontWeight: 700, fontFamily: "monospace",
+                bgcolor: "rgba(0,110,182,0.10)", color: "primary.dark",
+              }}
+            />
+          )}
         </Stack>
         <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
           <Typography

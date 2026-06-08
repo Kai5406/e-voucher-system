@@ -8,6 +8,8 @@ import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
+import EmptyState from "../../../components/resource/EmptyState";
+import CalendarMonthIcon from "@mui/icons-material/esm/CalendarMonth";
 import { useAuth } from "../../../context/AuthContext";
 import { deleteSeason, listSeasons } from "../api";
 import type { SeasonRecord } from "../types";
@@ -131,6 +133,29 @@ export default function SeasonsListPage() {
         columns={columns}
         loading={loading}
         getRowId={(row) => row.id}
+        slots={{
+          noRowsOverlay: () =>
+            search ? (
+              <EmptyState
+                icon={CalendarMonthIcon}
+                size="compact"
+                title="No seasons match this search"
+                description={`Nothing for "${search}". Try a different name or year.`}
+                primary={{ label: "Clear search", onClick: () => setSearch(""), variant: "outlined" }}
+              />
+            ) : (
+              <EmptyState
+                icon={CalendarMonthIcon}
+                title="No seasons yet"
+                description="A season is a programme cycle (e.g. 2025/26). Create one and mark it active before allocating vouchers."
+                primary={
+                  canWrite
+                    ? { label: "Create first season", onClick: () => navigate("/seasons/create") }
+                    : undefined
+                }
+              />
+            ),
+        }}
         toolbar={
           <ListToolbar
             search={search}

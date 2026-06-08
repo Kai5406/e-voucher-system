@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Box, Button, Chip, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
@@ -9,53 +9,83 @@ import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
+import EmptyState from "../../../components/resource/EmptyState";
+import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
 import IdentityCell from "../../../components/resource/IdentityCell";
+import ExportButton from "../../../components/resource/ExportButton";
 import { useAuth } from "../../../context/AuthContext";
-import { deleteGroup, listGroups } from "../api";
+import { useToast } from "../../../lib/toast";
+import { deleteGroup, exportGroupsCsv, pageGroups } from "../api";
 import type { GroupRecord } from "../types";
+
+const FILTERS: FilterDef[] = [
+  {
+    key: "type",
+    label: "Type",
+    options: [
+      { value: "CLUB", label: "Club" },
+      { value: "COOP", label: "Cooperative" },
+    ],
+  },
+  {
+    key: "status",
+    label: "Status",
+    options: [
+      { value: "ACTIVE", label: "Active" },
+      { value: "SUSPENDED", label: "Suspended" },
+    ],
+  },
+];
 
 export default function GroupsListPage() {
   const navigate = useNavigate();
   const { can } = useAuth();
+  const toast = useToast();
   const canWrite = can("groups.update");
+
   const [rows, setRows] = useState<GroupRecord[]>([]);
+  const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+
   const [toDelete, setToDelete] = useState<GroupRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await listGroups());
+      const res = await pageGroups({
+        page: paginationModel.page + 1,
+        per_page: paginationModel.pageSize,
+        search: search.trim() || undefined,
+        ...filters,
+      });
+      setRows(res.data);
+      setRowCount(res.meta.total);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [paginationModel.page, paginationModel.pageSize, search, filters]);
+
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return rows;
-    return rows.filter(
-      (group) =>
-        group.name.toLowerCase().includes(query) ||
-        group.group_code.toLowerCase().includes(query) ||
-        group.district.toLowerCase().includes(query) ||
-        group.epa.toLowerCase().includes(query),
-    );
-  }, [rows, search]);
+    setPaginationModel((p) => ({ ...p, page: 0 }));
+  }, [search, filters]);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleting(true);
     try {
       await deleteGroup(toDelete.id);
+      toast.success("Group deleted.", { description: toDelete.name });
       setToDelete(null);
       await load();
+    } catch {
+      toast.error("Delete failed.");
     } finally {
       setDeleting(false);
     }
@@ -89,14 +119,51 @@ export default function GroupsListPage() {
         />
       ),
     },
-    { field: "district", headerName: "District", width: 130 },
-    { field: "epa", headerName: "EPA", width: 130 },
+    {
+      field: "district",
+      headerName: "District",
+      width: 150,
+      sortable: false,
+      renderCell: (params) => (
+        <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+          <Typography sx={{ fontSize: 13, color: "text.primary", lineHeight: 1.3 }}>
+            {params.row.district?.name ?? "—"}
+          </Typography>
+          {params.row.district && (
+            <Typography
+              sx={{
+                fontSize: 11, color: "text.secondary",
+                fontFamily: "monospace", lineHeight: 1.3, mt: 0.125,
+              }}
+            >
+              {params.row.district.code} · vote {params.row.district.vote_code}
+            </Typography>
+          )}
+        </Box>
+      ),
+    },
+    { field: "epa", headerName: "EPA", width: 120 },
+    {
+      field: "validation_status",
+      headerName: "Validation",
+      width: 110,
+      renderCell: (params) => (
+        <Chip
+          size="small"
+          label={params.value === "VALIDATED" ? "Validated" : "Pending"}
+          color={params.value === "VALIDATED" ? "primary" : "warning"}
+          variant={params.value === "VALIDATED" ? "filled" : "outlined"}
+          sx={{ fontSize: 11, height: 22 }}
+        />
+      ),
+    },
     {
       field: "farmers_count",
       headerName: "Members",
       width: 120,
       align: "right",
       headerAlign: "right",
+      sortable: false,
       renderCell: (params) => (
         <Typography sx={{ fontSize: 13, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
           <Box component="span" sx={{ fontWeight: 600 }}>{params.row.farmers_count ?? 0}</Box>
@@ -148,31 +215,88 @@ export default function GroupsListPage() {
     },
   ];
 
+  const caption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "group" : "groups"}`;
+
   return (
     <>
       <PageHeader title="Groups" subtitle="Farmer clubs and cooperatives registered in the programme." />
+
+      <Box
+        sx={{
+          mb: 1.5,
+          px: 2,
+          py: 1,
+          borderRadius: 2,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
+        <FilterChips filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />
+      </Box>
+
       <ResourceTable
-        rows={filtered}
+        rows={rows}
         columns={columns}
         loading={loading}
         getRowId={(row) => row.id}
+        paginationMode="server"
+        rowCount={rowCount}
+        paginationModel={paginationModel}
+        onPaginationModelChange={setPaginationModel}
+        pageSizeOptions={[10, 25, 50, 100]}
+        slots={{
+          noRowsOverlay: () => {
+            const hasActive = search || Object.keys(filters).length > 0;
+            return hasActive ? (
+              <EmptyState
+                icon={GroupsIcon}
+                size="compact"
+                title="No groups match the current filters"
+                description="Try clearing a filter or adjusting your search."
+                primary={{
+                  label: "Clear all",
+                  onClick: () => { setSearch(""); setFilters({}); },
+                  variant: "outlined",
+                }}
+              />
+            ) : (
+              <EmptyState
+                icon={GroupsIcon}
+                title="No farmer groups yet"
+                description="Farmer groups are the backbone of the programme — register clubs and cooperatives before adding their members."
+                primary={
+                  canWrite
+                    ? { label: "Register first group", onClick: () => navigate("/groups/create") }
+                    : undefined
+                }
+              />
+            );
+          },
+        }}
         toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Search by name, code, district…"
+            searchPlaceholder="Search by name, code, district, leader…"
             actions={
-              canWrite ? (
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={<AddIcon sx={{ fontSize: 16 }} />}
-                  onClick={() => navigate("/groups/create")}
-                  sx={{ fontSize: 12.5 }}
-                >
-                  New group
-                </Button>
-              ) : null
+              <>
+                <ExportButton
+                  onExport={() => exportGroupsCsv({ search: search.trim() || undefined, ...filters })}
+                  successMessage="Groups exported. Check your downloads."
+                />
+                {canWrite && (
+                  <Button
+                    variant="contained"
+                    size="small"
+                    startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                    onClick={() => navigate("/groups/create")}
+                    sx={{ fontSize: 12.5 }}
+                  >
+                    New group
+                  </Button>
+                )}
+              </>
             }
           />
         }

@@ -31,15 +31,12 @@ function auditActor(string $role): User
 
 function makeGroup(): Group
 {
-    return (new GroupService)->create([
+    return (new GroupService)->create(array_merge([
         'name' => 'Test Club',
         'type' => 'CLUB',
-        'district' => 'Lilongwe',
+        'district_id' => testDistrict()->id,
         'epa' => 'Area 18',
-        'leader_name' => 'L',
-        'leader_national_id' => 'LN1',
-        'leader_phone' => '0999',
-    ]);
+    ], testGroupLeaders()));
 }
 
 it('records an audit event when a farmer is validated', function () {

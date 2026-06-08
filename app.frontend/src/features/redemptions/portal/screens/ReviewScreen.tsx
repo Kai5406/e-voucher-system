@@ -1,4 +1,4 @@
-import {
+﻿import {
   Alert,
   Box,
   Button,
@@ -53,9 +53,9 @@ const STATUS_TONE: Record<
 > = {
   ISSUED: {
     label: "Ready to redeem",
-    bg: "rgba(46,125,32,0.08)",
-    fg: "#1b5e20",
-    border: "rgba(46,125,32,0.25)",
+    bg: "rgba(0,110,182,0.08)",
+    fg: "#004f88",
+    border: "rgba(0,110,182,0.25)",
   },
   REDEEMED: {
     label: "Already redeemed",
@@ -203,7 +203,7 @@ export default function ReviewScreen({
                     borderRadius: "50%",
                     display: "grid",
                     placeItems: "center",
-                    bgcolor: "rgba(46,125,32,0.12)",
+                    bgcolor: "rgba(0,110,182,0.12)",
                     color: "primary.dark",
                     fontSize: 16,
                     fontWeight: 700,
@@ -319,9 +319,9 @@ export default function ReviewScreen({
                         px: 1.5,
                         py: 1,
                         borderRadius: 1.5,
-                        bgcolor: "rgba(46,125,32,0.04)",
+                        bgcolor: "rgba(0,110,182,0.04)",
                         border: 1,
-                        borderColor: "rgba(46,125,32,0.10)",
+                        borderColor: "rgba(0,110,182,0.10)",
                       }}
                     >
                       <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>

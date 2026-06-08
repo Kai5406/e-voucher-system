@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+﻿import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -481,7 +481,7 @@ export default function PermissionMatrixPage() {
                   position: "sticky",
                   top: 0,
                   zIndex: 2,
-                  bgcolor: role.is_super ? "rgba(46,125,32,0.04)" : "background.paper",
+                  bgcolor: role.is_super ? "rgba(0,110,182,0.04)" : "background.paper",
                   borderBottom: 1,
                   borderRight: 1,
                   borderColor: "divider",
@@ -589,9 +589,9 @@ export default function PermissionMatrixPage() {
                           alignItems: "center",
                           justifyContent: "center",
                           cursor: locked ? "default" : "pointer",
-                          bgcolor: locked ? "rgba(46,125,32,0.04)" : undefined,
+                          bgcolor: locked ? "rgba(0,110,182,0.04)" : undefined,
                           transition: "background .1s ease",
-                          "&:hover": locked ? undefined : { bgcolor: "rgba(46,125,32,0.06)" },
+                          "&:hover": locked ? undefined : { bgcolor: "rgba(0,110,182,0.06)" },
                         }}
                       >
                         <LevelChip level={level} locked={locked} />
@@ -652,7 +652,7 @@ export default function PermissionMatrixPage() {
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            bgcolor: locked ? "rgba(46,125,32,0.04)" : undefined,
+                            bgcolor: locked ? "rgba(0,110,182,0.04)" : undefined,
                           }}
                         >
                           <Switch

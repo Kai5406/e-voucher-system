@@ -51,15 +51,13 @@ function setupRedemptionCtx(): array
         'items' => [['input_name' => 'NPK', 'unit' => 'kg', 'quantity' => 50]],
     ]);
 
-    $group = (new GroupService)->create([
+    $district = testDistrict();
+    $group = (new GroupService)->create(array_merge([
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-        'district' => 'Lilongwe',
+        'district_id' => $district->id,
         'epa' => 'Area 18',
-        'leader_name' => 'Mary Banda',
-        'leader_national_id' => 'AB12CD34',
-        'leader_phone' => '0999000111',
-    ]);
+    ], testGroupLeaders()));
 
     $farmer = (new FarmerService)->create([
         'group_id' => $group->id,
@@ -84,7 +82,7 @@ function setupRedemptionCtx(): array
         'shop_code' => 'AD-TEST'.substr(uniqid(), -3),
         'shop_name' => 'Test Shop',
         'owner_name' => 'Owner',
-        'district' => 'Lilongwe',
+        'district_id' => $district->id,
         'epa' => 'Area 18',
         'device_type' => 'SMARTPHONE',
         'accreditation_status' => 'ACCREDITED',
@@ -119,7 +117,10 @@ it('lets a dealer redeem an ISSUED voucher (auto-resolves their dealer)', functi
         ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id]);
 
     $response->assertCreated()
-        ->assertJsonPath('data.voucher.status', 'REDEEMED');
+        ->assertJsonPath('data.voucher.status', 'REDEEMED')
+        // Stakeholder requirement: receipt names the human who confirmed.
+        ->assertJsonPath('data.redeemed_by.id', $user->id)
+        ->assertJsonPath('data.redeemed_by.name', $user->name);
 
     $voucher->refresh();
     expect($voucher->status)->toBe('REDEEMED');
