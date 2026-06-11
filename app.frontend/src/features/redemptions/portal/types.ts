@@ -13,7 +13,10 @@ export interface LookupGroup {
   name: string;
   group_code: string;
   district: string;
-  epa: string;
+  /** Optional EPA name (derived from section.extensionPlanningArea on the wire). */
+  epa: string | null;
+  village: string | null;
+  section: string | null;
 }
 
 export interface LookupFarmer {

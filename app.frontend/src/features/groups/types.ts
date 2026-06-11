@@ -1,5 +1,11 @@
 import type { DistrictRecord } from "../districts/types";
 
+export interface GroupLocationRef {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export type GroupType = "CLUB" | "COOP";
 export type GroupStatus = "ACTIVE" | "SUSPENDED";
 export type GroupValidationStatus = "PENDING" | "VALIDATED";
@@ -41,8 +47,10 @@ export interface GroupRecord {
   type: GroupType;
   district_id: string | null;
   district: DistrictRecord | null;
-  epa: string;
-  section: string | null;
+  village_id: string | null;
+  village: GroupLocationRef | null;
+  section_id: string | null;
+  section: GroupLocationRef | null;
   chairperson: GroupOfficeBearer;
   secretary: GroupOfficeBearer;
   treasurer: GroupOfficeBearer;

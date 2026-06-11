@@ -17,9 +17,14 @@ class GroupValidationRules
         return [
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'string', 'in:CLUB,COOP'],
+            // Location: anchored by a village (required) + optional section.
+            // section_id is nullable because ~85% of source villages have no
+            // recorded section in the village↔section pivot. Both FKs are
+            // nullOnDelete on the DB side, so the group survives reference-
+            // data churn upstream.
             'district_id' => ['required', 'string', 'exists:districts,id'],
-            'epa' => ['required', 'string', 'max:120'],
-            'section' => ['nullable', 'string', 'max:120'],
+            'village_id' => ['required', 'string', 'exists:villages,id'],
+            'section_id' => ['nullable', 'string', 'exists:sections,id'],
 
             // Office-bearers (chairperson + secretary + treasurer) — all
             // three are required for the group to be properly constituted.

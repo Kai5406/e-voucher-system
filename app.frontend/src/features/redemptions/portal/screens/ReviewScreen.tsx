@@ -245,7 +245,8 @@ export default function ReviewScreen({
                     <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
                       {farmer.group.name}
                     </Box>{" "}
-                    · {farmer.group.district}, {farmer.group.epa}
+                    · {farmer.group.district}
+                    {farmer.group.village ? `, ${farmer.group.village}` : ""}
                   </Typography>
                 </Box>
               )}

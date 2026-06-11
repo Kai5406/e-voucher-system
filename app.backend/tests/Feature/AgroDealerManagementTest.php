@@ -37,7 +37,8 @@ function dealerPayload(array $overrides = []): array
         'shop_name' => 'Lilongwe Agri Supplies',
         'owner_name' => 'Patricia Phiri',
         'district_id' => testDistrict()->id,
-        'epa' => 'Area 18',
+        'village_id' => testVillage()->id,
+        'section_id' => testSection()->id,
         'device_type' => 'SMARTPHONE',
     ], $overrides);
 }
@@ -64,7 +65,7 @@ it('validates required dealer fields', function () {
     actingAs(dealerCtxActor('admin'), 'sanctum')
         ->postJson('/api/v1/agro-dealers', ['device_type' => 'INVALID'])
         ->assertStatus(422)
-        ->assertJsonValidationErrors(['shop_name', 'owner_name', 'district_id', 'epa', 'device_type']);
+        ->assertJsonValidationErrors(['shop_name', 'owner_name', 'district_id', 'village_id', 'device_type']);
 });
 
 it('lets an admin update a dealer accreditation status', function () {

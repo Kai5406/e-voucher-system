@@ -8,7 +8,9 @@ use App\Models\Farmer;
 use App\Models\Group;
 use App\Models\Role;
 use App\Models\Season;
+use App\Models\Section;
 use App\Models\User;
+use App\Models\Village;
 use App\Models\Voucher;
 use App\Services\FarmerService;
 use App\Services\GroupService;
@@ -17,6 +19,7 @@ use App\Services\RedemptionService;
 use App\Services\SeasonService;
 use App\Services\VoucherService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 
 /**
  * Demo data for the SAPP II e-voucher system. Idempotent — safe to re-run.
@@ -87,46 +90,53 @@ class DemoDataSeeder extends Seeder
             ]);
 
         // Districts come from AdminUnitsSeeder above — 7 agricultural
-        // districts (BLK, LLE, LLW, DAE, DAW, MZN, MZS).
-        $districtByName = District::query()->pluck('id', 'name');
+        // districts (BLK, LLE, LLW, DAE, DAW, MZN, MZS). Each demo group
+        // and dealer is anchored to a real village + section picked
+        // deterministically from the seeded admin units (first village by
+        // code in the district, then a section the pivot serves it with
+        // — or the first section of the district's first EPA as fallback).
+        $districtByCode = District::query()->pluck('id', 'code');
+        $pickedLocations = $this->pickDemoLocations($districtByCode);
 
         $groupService = new GroupService;
-        // Each row: [name, type, district name, EPA, section,
+        // Each row: [name, type, district code,
         //            chair (n/id/phone), secretary (n/id/phone), treasurer (n/id/phone)]
         $groupSpecs = [
-            ['Chimwemwe Club', 'CLUB', 'Lilongwe West', 'Area 18', 'Kawale',
+            ['Chimwemwe Club', 'CLUB', 'LLW',
                 'Mary Banda', 'AB12CD34', '0999000111',
                 'Grace Phiri', 'AB12CD35', '0999000112',
                 'James Mhone', 'AB12CD36', '0999000113'],
-            ['Tiyeni Cooperative', 'COOP', 'Lilongwe East', 'Mitundu', 'Mtsiriza',
+            ['Tiyeni Cooperative', 'COOP', 'LLE',
                 'Peter Phiri', 'MN56OP78', '0888123456',
                 'Sarah Nkhoma', 'MN56OP79', '0888123457',
                 'Daniel Banda', 'MN56OP80', '0888123458'],
-            ['Mphunzitsi Club', 'CLUB', 'Dowa West', 'Mvera', 'Mponela',
+            ['Mphunzitsi Club', 'CLUB', 'DAW',
                 'James Chirwa', 'PL98YT76', '0998765432',
                 'Ruth Tembo', 'PL98YT77', '0998765433',
                 'Samuel Phiri', 'PL98YT78', '0998765434'],
-            ['Pamodzi Cooperative', 'COOP', 'Balaka', 'Phalula', 'Bilira',
+            ['Pamodzi Cooperative', 'COOP', 'BLK',
                 'Esther Nkhoma', 'XR45TT11', '0992223344',
                 'Margaret Banda', 'XR45TT12', '0992223345',
                 'Joseph Phiri', 'XR45TT13', '0992223346'],
-            ['Kufunda Club', 'CLUB', 'Mzimba North', 'Choma', 'Embangweni',
+            ['Kufunda Club', 'CLUB', 'MZN',
                 'Chimwemwe Nyirenda', 'LQ77NN22', '0993334455',
                 'Janet Mwale', 'LQ77NN23', '0993334456',
                 'Stephen Chirwa', 'LQ77NN24', '0993334457'],
         ];
         $groups = [];
         foreach ($groupSpecs as [
-            $name, $type, $district, $epa, $section,
+            $name, $type, $districtCode,
             $chairName, $chairNid, $chairPhone,
             $secName, $secNid, $secPhone,
             $treasName, $treasNid, $treasPhone,
         ]) {
             $existing = Group::where('name', $name)->first();
+            $loc = $pickedLocations[$districtCode] ?? ['village_id' => null, 'section_id' => null];
             $groups[] = $existing ?? $groupService->create([
                 'name' => $name, 'type' => $type,
-                'district_id' => $districtByName->get($district),
-                'epa' => $epa, 'section' => $section,
+                'district_id' => $districtByCode->get($districtCode),
+                'village_id' => $loc['village_id'],
+                'section_id' => $loc['section_id'],
                 'chairperson_name' => $chairName, 'chairperson_national_id' => $chairNid, 'chairperson_phone' => $chairPhone,
                 'secretary_name' => $secName, 'secretary_national_id' => $secNid, 'secretary_phone' => $secPhone,
                 'treasurer_name' => $treasName, 'treasurer_national_id' => $treasNid, 'treasurer_phone' => $treasPhone,
@@ -159,22 +169,24 @@ class DemoDataSeeder extends Seeder
         }
 
         $dealerSpecs = [
-            ['Lilongwe Agri Supplies', 'Patrick Banda', 'Lilongwe West', 'Area 18', 'Kawale', 'SMARTPHONE', 'ACCREDITED', $dealerUser->id],
-            ['Dowa Farm Shop', 'Peter Mphande', 'Dowa West', 'Mvera', 'Mponela', 'SMARTPHONE', 'ACCREDITED', null],
+            ['Lilongwe Agri Supplies', 'Patrick Banda', 'LLW', 'SMARTPHONE', 'ACCREDITED', $dealerUser->id],
+            ['Dowa Farm Shop', 'Peter Mphande', 'DAW', 'SMARTPHONE', 'ACCREDITED', null],
         ];
         $dealers = [];
-        foreach ($dealerSpecs as $i => [$shop, $owner, $district, $epa, $section, $device, $acc, $userId]) {
+        foreach ($dealerSpecs as $i => [$shop, $owner, $districtCode, $device, $acc, $userId]) {
             $existing = AgroDealer::where('shop_name', $shop)->first();
             if ($existing) {
                 $dealers[] = $existing;
 
                 continue;
             }
+            $loc = $pickedLocations[$districtCode] ?? ['village_id' => null, 'section_id' => null];
             $dealers[] = AgroDealer::create([
                 'shop_code' => 'AD-DEMO'.str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT),
                 'shop_name' => $shop, 'owner_name' => $owner,
-                'district_id' => $districtByName->get($district),
-                'epa' => $epa, 'section' => $section,
+                'district_id' => $districtByCode->get($districtCode),
+                'village_id' => $loc['village_id'],
+                'section_id' => $loc['section_id'],
                 'device_type' => $device, 'accreditation_status' => $acc, 'user_id' => $userId,
                 'registered_by_id' => $admin->id,
             ]);
@@ -218,5 +230,51 @@ class DemoDataSeeder extends Seeder
         $user->syncRoles([$role]);
 
         return $user;
+    }
+
+    /**
+     * Pick a deterministic (village_id, section_id) tuple per district for
+     * demo data. Walks the FK chain: first village in the district by
+     * code → first section that serves that village via the pivot, falling
+     * back to the first section of the district's first EPA if the village
+     * has no pivot row (~85% of villages don't).
+     *
+     * @param  Collection<string,string>  $districtByCode
+     * @return array<string, array{village_id: ?string, section_id: ?string}>
+     */
+    private function pickDemoLocations($districtByCode): array
+    {
+        $out = [];
+
+        foreach ($districtByCode as $code => $districtId) {
+            // Smallest-code village in the chain — deterministic, traceable.
+            $village = Village::query()
+                ->whereHas('groupVillageHead.traditionalAuthority', function ($q) use ($districtId) {
+                    $q->where('district_id', $districtId);
+                })
+                ->orderBy('code')
+                ->first();
+
+            $sectionId = null;
+            if ($village !== null) {
+                $sectionId = $village->sections()->orderBy('sections.code')->value('sections.id');
+                if ($sectionId === null) {
+                    // Fall back to district's first EPA's first section.
+                    $sectionId = Section::query()
+                        ->whereHas('extensionPlanningArea', function ($q) use ($districtId) {
+                            $q->where('district_id', $districtId);
+                        })
+                        ->orderBy('code')
+                        ->value('id');
+                }
+            }
+
+            $out[$code] = [
+                'village_id' => $village?->id,
+                'section_id' => $sectionId,
+            ];
+        }
+
+        return $out;
     }
 }

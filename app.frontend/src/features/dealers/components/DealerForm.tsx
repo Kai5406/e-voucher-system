@@ -8,7 +8,6 @@ import {
   Autocomplete,
   Box,
   Chip,
-  CircularProgress,
   Stack,
   TextField,
   Typography,
@@ -27,6 +26,7 @@ import { dealerSchema, type DealerFormValues } from "../schema";
 import { listUsers } from "../../users/api";
 import type { UserRecord } from "../../users/types";
 import { useDistricts } from "../../districts/useDistricts";
+import LocationCascade from "../../locations/components/LocationCascade";
 
 interface DealerFormProps {
   defaultValues: Partial<DealerFormValues>;
@@ -40,13 +40,14 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
   const navigate = useNavigate();
   const [dealerUsers, setDealerUsers] = useState<UserRecord[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
-  const { districts, loading: loadingDistricts } = useDistricts();
+  const { districts } = useDistricts();
 
   const {
     register,
     control,
     handleSubmit,
     watch,
+    setValue,
     setError,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<DealerFormValues>({
@@ -55,8 +56,8 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
       shop_name: "",
       owner_name: "",
       district_id: "",
-      epa: "",
-      section: "",
+      village_id: "",
+      section_id: "",
       device_type: "SMARTPHONE",
       accreditation_status: "PENDING",
       user_id: "",
@@ -75,8 +76,9 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
   const shopName = watch("shop_name");
   const ownerName = watch("owner_name");
   const districtId = watch("district_id");
+  const villageId = watch("village_id");
+  const sectionId = watch("section_id");
   const selectedDistrict = districts.find((d) => d.id === districtId) ?? null;
-  const epa = watch("epa");
   const deviceType = watch("device_type");
   const accreditation = watch("accreditation_status");
   const userId = watch("user_id");
@@ -116,7 +118,6 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
             ownerName={ownerName}
             district={selectedDistrict ? `${selectedDistrict.name} · ${selectedDistrict.code}` : ""}
             voteCode={selectedDistrict?.vote_code ?? null}
-            epa={epa}
             deviceType={deviceType}
             accreditation={accreditation}
             linkedUser={linkedUser}
@@ -158,77 +159,25 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
         <FormSection
           icon={LocationOnIcon}
           title="Location"
-          description="Where the shop is — used for district-match fraud signals at redemption time."
+          description="Cascading pick — District → TA → GVH → Village. The chosen village + section drive district-match fraud signals at redemption time."
         >
-          <FieldGrid cols={2}>
-            <Controller
-              name="district_id"
-              control={control}
-              render={({ field }) => (
-                <FormField label="District" required error={errors.district_id?.message}>
-                  <Autocomplete
-                    options={districts}
-                    loading={loadingDistricts}
-                    value={districts.find((d) => d.id === field.value) ?? null}
-                    onChange={(_e, value) => field.onChange(value?.id ?? "")}
-                    getOptionLabel={(d) => d.name}
-                    isOptionEqualToValue={(a, b) => a.id === b.id}
-                    renderOption={(props, option) => (
-                      <li {...props} key={option.id}>
-                        <Box sx={{ display: "flex", flexDirection: "column", py: 0.25 }}>
-                          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
-                            {option.name}
-                          </Typography>
-                          <Typography
-                            sx={{ fontSize: 11, color: "text.secondary", fontFamily: "monospace" }}
-                          >
-                            {option.code} · vote {option.vote_code}
-                          </Typography>
-                        </Box>
-                      </li>
-                    )}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        hiddenLabel
-                        placeholder={loadingDistricts ? "Loading…" : "Pick a district"}
-                        error={Boolean(errors.district_id)}
-                        InputProps={{
-                          ...params.InputProps,
-                          endAdornment: (
-                            <>
-                              {loadingDistricts && <CircularProgress size={14} />}
-                              {params.InputProps.endAdornment}
-                            </>
-                          ),
-                        }}
-                      />
-                    )}
-                  />
-                </FormField>
-              )}
-            />
-            <FormField label="EPA" required error={errors.epa?.message} hint="Extension Planning Area">
-              <TextField
-                hiddenLabel
-                fullWidth
-                placeholder="e.g. Area 18"
-                {...register("epa")}
-                error={Boolean(errors.epa)}
-              />
-            </FormField>
-            <Box sx={{ gridColumn: { md: "1 / -1" } }}>
-              <FormField label="Section" error={errors.section?.message}>
-                <TextField
-                  hiddenLabel
-                  fullWidth
-                  placeholder="Optional"
-                  {...register("section")}
-                  error={Boolean(errors.section)}
-                />
-              </FormField>
-            </Box>
-          </FieldGrid>
+          <LocationCascade
+            value={{
+              district_id: districtId || null,
+              village_id: villageId || null,
+              section_id: sectionId || null,
+            }}
+            onChange={(next) => {
+              setValue("district_id", next.district_id ?? "", { shouldDirty: true });
+              setValue("village_id", next.village_id ?? "", { shouldDirty: true });
+              setValue("section_id", next.section_id ?? "", { shouldDirty: true });
+            }}
+            errors={{
+              district_id: errors.district_id?.message,
+              village_id: errors.village_id?.message,
+              section_id: errors.section_id?.message,
+            }}
+          />
         </FormSection>
 
         <FormSection
@@ -338,12 +287,11 @@ function DealerFormSidebar(props: {
   ownerName: string;
   district: string;
   voteCode: string | null;
-  epa: string;
   deviceType: string;
   accreditation: string;
   linkedUser: UserRecord | null;
 }) {
-  const { shopName, ownerName, district, voteCode, epa, deviceType, accreditation, linkedUser } = props;
+  const { shopName, ownerName, district, voteCode, deviceType, accreditation, linkedUser } = props;
   const accTone = ACC_TONE[accreditation as keyof typeof ACC_TONE] ?? "default";
   const accColor =
     accTone === "success" ? "success" : accTone === "warning" ? "warning" : accTone === "error" ? "error" : "default";
@@ -402,12 +350,11 @@ function DealerFormSidebar(props: {
                 Owner: {ownerName}
               </Typography>
             )}
-            {(district || epa) && (
+            {district && (
               <Stack direction="row" alignItems="center" gap={0.5} sx={{ mt: 0.5 }}>
                 <LocationOnIcon sx={{ fontSize: 12, color: "text.disabled" }} />
                 <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                   {district}
-                  {district && epa ? `, ${epa}` : epa}
                 </Typography>
               </Stack>
             )}

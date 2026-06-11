@@ -26,8 +26,19 @@ class GroupResource extends JsonResource
                 'name' => $this->district->name,
             ] : null),
 
-            'epa' => $this->epa,
-            'section' => $this->section,
+            'village_id' => $this->village_id,
+            'village' => $this->whenLoaded('village', fn () => $this->village ? [
+                'id' => $this->village->id,
+                'code' => $this->village->code,
+                'name' => $this->village->name,
+            ] : null),
+
+            'section_id' => $this->section_id,
+            'section' => $this->whenLoaded('section', fn () => $this->section ? [
+                'id' => $this->section->id,
+                'code' => $this->section->code,
+                'name' => $this->section->name,
+            ] : null),
 
             'chairperson' => [
                 'name' => $this->chairperson_name,

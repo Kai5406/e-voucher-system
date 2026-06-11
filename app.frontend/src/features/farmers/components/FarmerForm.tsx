@@ -213,7 +213,8 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                           <Box component="span" sx={{ fontFamily: "monospace" }}>
                             {option.group_code}
                           </Box>{" "}
-                          · {option.district?.name ?? "—"}, {option.epa}
+                          · {option.district?.name ?? "—"}
+                          {option.village ? `, ${option.village.name}` : ""}
                         </Typography>
                       </Box>
                     );
@@ -425,7 +426,8 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
               <Stack direction="row" alignItems="center" gap={0.75}>
                 <LocationOnIcon sx={{ fontSize: 14, color: "text.disabled" }} />
                 <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
-                  {group.district?.name ?? "—"} · {group.epa}
+                  {group.district?.name ?? "—"}
+                  {group.village ? ` · ${group.village.name}` : ""}
                 </Typography>
               </Stack>
               <Box

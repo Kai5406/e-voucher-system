@@ -6,8 +6,8 @@ export interface GroupPayload {
   name: string;
   type: "CLUB" | "COOP";
   district_id: string;
-  epa: string;
-  section?: string | null;
+  village_id: string;
+  section_id?: string | null;
 
   chairperson_name: string;
   chairperson_national_id: string;
@@ -40,6 +40,8 @@ export interface GroupPageParams {
   search?: string;
   type?: string;
   district_id?: string;
+  village_id?: string;
+  section_id?: string;
   status?: string;
   validation_status?: string;
   sort?: string;

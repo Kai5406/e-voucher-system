@@ -116,6 +116,8 @@ class VoucherController extends Controller
         $voucher = Voucher::query()
             ->with([
                 'farmer.group.district',
+                'farmer.group.village',
+                'farmer.group.section.extensionPlanningArea',
                 'package.items',
                 'season',
                 'redemption.agroDealer.district',
@@ -191,7 +193,9 @@ class VoucherController extends Controller
                         'district' => $group->district?->name,
                         'district_code' => $group->district?->code,
                         'vote_code' => $group->district?->vote_code,
-                        'epa' => $group->epa,
+                        'epa' => $group->section?->extensionPlanningArea?->name,
+                        'village' => $group->village?->name,
+                        'section' => $group->section?->name,
                     ] : null,
                 ] : null,
                 'package' => $package ? [

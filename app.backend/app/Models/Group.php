@@ -14,8 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'name',
     'type',
     'district_id',
-    'epa',
-    'section',
+    'village_id',
+    'section_id',
     'chairperson_name', 'chairperson_national_id', 'chairperson_phone', 'chairperson_biometric_ref',
     'secretary_name', 'secretary_national_id', 'secretary_phone', 'secretary_biometric_ref',
     'treasurer_name', 'treasurer_national_id', 'treasurer_phone', 'treasurer_biometric_ref',
@@ -49,6 +49,16 @@ class Group extends Model
     public function district(): BelongsTo
     {
         return $this->belongsTo(District::class);
+    }
+
+    public function village(): BelongsTo
+    {
+        return $this->belongsTo(Village::class);
+    }
+
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(Section::class);
     }
 
     public function registeredBy(): BelongsTo

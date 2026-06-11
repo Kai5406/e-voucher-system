@@ -37,7 +37,7 @@ interface FarmerCreateDrawerProps {
     name: string;
     group_code: string;
     district?: { name: string; code: string } | null;
-    epa?: string;
+    village?: string | null;
     farmers_count: number;
     max_members: number;
   };
@@ -195,7 +195,7 @@ export default function FarmerCreateDrawer({
               {group.district && (
                 <Typography sx={{ fontSize: 12, opacity: 0.85 }}>
                   · {group.district.name}
-                  {group.epa ? `, ${group.epa}` : ""}
+                  {group.village ? `, ${group.village}` : ""}
                 </Typography>
               )}
             </Stack>

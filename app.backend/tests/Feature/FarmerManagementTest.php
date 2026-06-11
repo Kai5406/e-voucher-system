@@ -34,11 +34,9 @@ function farmerActor(string $role): User
  */
 function seedGroup(array $overrides = []): Group
 {
-    return (new GroupService)->create(array_merge([
+    return (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-        'district_id' => testDistrict()->id,
-        'epa' => 'Area 18',
     ], testGroupLeaders(), $overrides));
 }
 

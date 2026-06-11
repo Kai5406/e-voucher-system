@@ -15,7 +15,8 @@ export interface FarmerGroupRef {
     vote_code: string;
     name: string;
   } | null;
-  epa?: string;
+  village?: { id: string; code: string; name: string } | null;
+  section?: { id: string; code: string; name: string } | null;
 }
 
 export interface FarmerRecord {

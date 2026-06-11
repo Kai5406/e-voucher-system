@@ -34,7 +34,7 @@ class FarmerController extends Controller
      */
     private function filteredQuery(Request $request): Builder
     {
-        $query = Farmer::query()->with(['group.district']);
+        $query = Farmer::query()->with(['group.district', 'group.village', 'group.section.extensionPlanningArea']);
 
         if ($search = $request->query('search')) {
             $like = '%'.$search.'%';
@@ -110,7 +110,7 @@ class FarmerController extends Controller
     {
         $farmer = $this->farmers->create($request->validated(), $request->user());
 
-        return FarmerResource::make($farmer->load('group.district'))
+        return FarmerResource::make($farmer->load(['group.district', 'group.village', 'group.section.extensionPlanningArea']))
             ->response()
             ->setStatusCode(201);
     }
@@ -120,13 +120,13 @@ class FarmerController extends Controller
         $statuses = $this->allocationStatus->statusesFor(collect([$farmer]));
         $farmer->setAttribute('allocation_status', $statuses[$farmer->id] ?? AllocationStatusService::NONE);
 
-        return FarmerResource::make($farmer->load('group.district'));
+        return FarmerResource::make($farmer->load(['group.district', 'group.village', 'group.section.extensionPlanningArea']));
     }
 
     public function update(UpdateFarmerRequest $request, Farmer $farmer): FarmerResource
     {
         return FarmerResource::make(
-            $this->farmers->update($farmer, $request->validated())->load('group.district')
+            $this->farmers->update($farmer, $request->validated())->load(['group.district', 'group.village', 'group.section.extensionPlanningArea'])
         );
     }
 
@@ -149,7 +149,7 @@ class FarmerController extends Controller
             $request->user(),
         );
 
-        return FarmerResource::make($updated->load('group.district'));
+        return FarmerResource::make($updated->load(['group.district', 'group.village', 'group.section.extensionPlanningArea']));
     }
 
     /**
@@ -202,7 +202,9 @@ class FarmerController extends Controller
             'District' => fn (Farmer $f) => $f->group?->district?->name,
             'District code' => fn (Farmer $f) => $f->group?->district?->code,
             'Vote code' => fn (Farmer $f) => $f->group?->district?->vote_code,
-            'EPA' => fn (Farmer $f) => $f->group?->epa,
+            'EPA' => fn (Farmer $f) => $f->group?->section?->extensionPlanningArea?->name,
+            'Village' => fn (Farmer $f) => $f->group?->village?->name,
+            'Section' => fn (Farmer $f) => $f->group?->section?->name,
             'Biometric ref' => fn (Farmer $f) => $f->biometric_ref,
             'Validation' => fn (Farmer $f) => $f->validation_status,
             'Validation note' => fn (Farmer $f) => $f->validation_note,

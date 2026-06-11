@@ -39,12 +39,9 @@ function actorWith(string $role): User
  */
 function groupPayload(array $overrides = []): array
 {
-    return array_merge([
+    return array_merge(testLocation(), [
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-        'district_id' => testDistrict()->id,
-        'epa' => 'Area 18',
-        'section' => 'Kawale',
     ], testGroupLeaders(), $overrides);
 }
 
@@ -73,7 +70,7 @@ it('validates required group fields', function () {
         ->postJson('/api/v1/groups', ['type' => 'INVALID'])
         ->assertStatus(422)
         ->assertJsonValidationErrors([
-            'name', 'type', 'district_id', 'epa',
+            'name', 'type', 'district_id', 'village_id',
             'chairperson_name', 'chairperson_national_id', 'chairperson_phone',
             'secretary_name', 'secretary_national_id', 'secretary_phone',
             'treasurer_name', 'treasurer_national_id', 'treasurer_phone',

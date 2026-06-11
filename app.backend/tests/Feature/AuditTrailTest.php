@@ -31,11 +31,9 @@ function auditActor(string $role): User
 
 function makeGroup(): Group
 {
-    return (new GroupService)->create(array_merge([
+    return (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Test Club',
         'type' => 'CLUB',
-        'district_id' => testDistrict()->id,
-        'epa' => 'Area 18',
     ], testGroupLeaders()));
 }
 

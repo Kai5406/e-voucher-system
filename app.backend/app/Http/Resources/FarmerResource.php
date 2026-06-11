@@ -26,7 +26,16 @@ class FarmerResource extends JsonResource
                     'vote_code' => $this->group->district->vote_code,
                     'name' => $this->group->district->name,
                 ] : null,
-                'epa' => $this->group->epa,
+                'village' => $this->group->relationLoaded('village') && $this->group->village ? [
+                    'id' => $this->group->village->id,
+                    'code' => $this->group->village->code,
+                    'name' => $this->group->village->name,
+                ] : null,
+                'section' => $this->group->relationLoaded('section') && $this->group->section ? [
+                    'id' => $this->group->section->id,
+                    'code' => $this->group->section->code,
+                    'name' => $this->group->section->name,
+                ] : null,
             ]),
             'full_name' => $this->full_name,
             'national_id' => $this->national_id,

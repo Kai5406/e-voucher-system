@@ -51,7 +51,6 @@ it('breakdowns endpoint resolves district names through the reference FK', funct
         'name' => 'LLW Club',
         'type' => 'CLUB',
         'district_id' => $lilongwe->id,
-        'epa' => 'A',
         'status' => 'ACTIVE',
         'max_members' => 25,
     ], testGroupLeaders()));
@@ -61,7 +60,6 @@ it('breakdowns endpoint resolves district names through the reference FK', funct
         'name' => 'BLK Coop',
         'type' => 'COOP',
         'district_id' => $balaka->id,
-        'epa' => 'B',
         'status' => 'ACTIVE',
         'max_members' => 25,
     ], testGroupLeaders(), [
@@ -77,7 +75,6 @@ it('breakdowns endpoint resolves district names through the reference FK', funct
         'name' => 'Orphan',
         'type' => 'CLUB',
         'district_id' => null,
-        'epa' => 'C',
         'status' => 'ACTIVE',
         'max_members' => 25,
     ], testGroupLeaders(), [

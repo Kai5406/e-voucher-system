@@ -28,7 +28,8 @@ class AgroDealerController extends Controller
      */
     private function filteredQuery(Request $request): Builder
     {
-        $query = AgroDealer::query()->with(['user', 'district']);
+        $query = AgroDealer::query()
+            ->with(['user', 'district', 'village', 'section.extensionPlanningArea']);
 
         if ($search = $request->query('search')) {
             $like = '%'.$search.'%';
@@ -37,8 +38,9 @@ class AgroDealerController extends Controller
                 $q->where('shop_name', $op, $like)
                     ->orWhere('shop_code', $op, $like)
                     ->orWhere('owner_name', $op, $like)
-                    ->orWhere('epa', $op, $like)
-                    ->orWhereHas('district', fn ($d) => $d->where('name', $op, $like));
+                    ->orWhereHas('district', fn ($d) => $d->where('name', $op, $like))
+                    ->orWhereHas('village', fn ($v) => $v->where('name', $op, $like))
+                    ->orWhereHas('section', fn ($s) => $s->where('name', $op, $like));
             });
         }
 
@@ -50,6 +52,12 @@ class AgroDealerController extends Controller
         }
         if ($districtId = $request->query('district_id')) {
             $query->where('district_id', $districtId);
+        }
+        if ($villageId = $request->query('village_id')) {
+            $query->where('village_id', $villageId);
+        }
+        if ($sectionId = $request->query('section_id')) {
+            $query->where('section_id', $sectionId);
         }
 
         $sort = $request->query('sort', '-created_at');
@@ -85,20 +93,20 @@ class AgroDealerController extends Controller
     {
         $dealer = $this->dealers->create($request->validated(), $request->user());
 
-        return AgroDealerResource::make($dealer->load(['user', 'district']))
+        return AgroDealerResource::make($dealer->load(['user', 'district', 'village', 'section']))
             ->response()
             ->setStatusCode(201);
     }
 
     public function show(AgroDealer $agroDealer): AgroDealerResource
     {
-        return AgroDealerResource::make($agroDealer->load(['user', 'district']));
+        return AgroDealerResource::make($agroDealer->load(['user', 'district', 'village', 'section']));
     }
 
     public function update(UpdateAgroDealerRequest $request, AgroDealer $agroDealer): AgroDealerResource
     {
         return AgroDealerResource::make(
-            $this->dealers->update($agroDealer, $request->validated())->load(['user', 'district'])
+            $this->dealers->update($agroDealer, $request->validated())->load(['user', 'district', 'village', 'section'])
         );
     }
 
@@ -121,8 +129,9 @@ class AgroDealerController extends Controller
             'District' => fn (AgroDealer $d) => $d->district?->name,
             'District code' => fn (AgroDealer $d) => $d->district?->code,
             'Vote code' => fn (AgroDealer $d) => $d->district?->vote_code,
-            'EPA' => fn (AgroDealer $d) => $d->epa,
-            'Section' => fn (AgroDealer $d) => $d->section,
+            'EPA' => fn (AgroDealer $d) => $d->section?->extensionPlanningArea?->name,
+            'Village' => fn (AgroDealer $d) => $d->village?->name,
+            'Section' => fn (AgroDealer $d) => $d->section?->name,
             'Device' => fn (AgroDealer $d) => $d->device_type,
             'Accreditation' => fn (AgroDealer $d) => $d->accreditation_status,
             'Linked user' => fn (AgroDealer $d) => $d->user?->email,

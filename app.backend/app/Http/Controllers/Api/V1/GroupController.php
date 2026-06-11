@@ -31,7 +31,9 @@ class GroupController extends Controller
      */
     private function filteredQuery(Request $request): Builder
     {
-        $query = Group::query()->with('district')->withCount('farmers');
+        $query = Group::query()
+            ->with(['district', 'village', 'section.extensionPlanningArea'])
+            ->withCount('farmers');
 
         if ($search = $request->query('search')) {
             $like = '%'.$search.'%';
@@ -39,9 +41,10 @@ class GroupController extends Controller
             $query->where(function ($q) use ($like, $op) {
                 $q->where('name', $op, $like)
                     ->orWhere('group_code', $op, $like)
-                    ->orWhere('epa', $op, $like)
                     ->orWhere('chairperson_name', $op, $like)
-                    ->orWhereHas('district', fn ($d) => $d->where('name', $op, $like));
+                    ->orWhereHas('district', fn ($d) => $d->where('name', $op, $like))
+                    ->orWhereHas('village', fn ($v) => $v->where('name', $op, $like))
+                    ->orWhereHas('section', fn ($s) => $s->where('name', $op, $like));
             });
         }
 
@@ -50,6 +53,12 @@ class GroupController extends Controller
         }
         if ($districtId = $request->query('district_id')) {
             $query->where('district_id', $districtId);
+        }
+        if ($villageId = $request->query('village_id')) {
+            $query->where('village_id', $villageId);
+        }
+        if ($sectionId = $request->query('section_id')) {
+            $query->where('section_id', $sectionId);
         }
         if ($status = $request->query('status')) {
             $query->where('status', $status);
@@ -61,7 +70,7 @@ class GroupController extends Controller
         $sort = $request->query('sort', '-created_at');
         $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
         $column = ltrim($sort, '-');
-        $allowedSorts = ['created_at', 'name', 'epa', 'status', 'type', 'validation_status'];
+        $allowedSorts = ['created_at', 'name', 'status', 'type', 'validation_status'];
         if (in_array($column, $allowedSorts, true)) {
             $query->orderBy($column, $direction);
         } else {
@@ -98,7 +107,7 @@ class GroupController extends Controller
 
     public function show(Group $group): GroupResource
     {
-        $group->load('district')
+        $group->load(['district', 'village', 'section'])
             ->loadCount('farmers')
             ->load(['farmers' => fn ($q) => $q->orderBy('full_name')]);
 
@@ -126,7 +135,8 @@ class GroupController extends Controller
     public function update(UpdateGroupRequest $request, Group $group): GroupResource
     {
         return GroupResource::make(
-            $this->groups->update($group, $request->validated())->load('district')
+            $this->groups->update($group, $request->validated())
+                ->load(['district', 'village', 'section'])
         );
     }
 
@@ -153,7 +163,7 @@ class GroupController extends Controller
             $data['note'] ?? null,
         );
 
-        return GroupResource::make($updated->load('district'));
+        return GroupResource::make($updated->load(['district', 'village', 'section']));
     }
 
     /**
@@ -168,8 +178,9 @@ class GroupController extends Controller
             'District' => fn (Group $g) => $g->district?->name,
             'District code' => fn (Group $g) => $g->district?->code,
             'Vote code' => fn (Group $g) => $g->district?->vote_code,
-            'EPA' => fn (Group $g) => $g->epa,
-            'Section' => fn (Group $g) => $g->section,
+            'EPA' => fn (Group $g) => $g->section?->extensionPlanningArea?->name,
+            'Village' => fn (Group $g) => $g->village?->name,
+            'Section' => fn (Group $g) => $g->section?->name,
             'Chairperson' => fn (Group $g) => $g->chairperson_name,
             'Chairperson phone' => fn (Group $g) => $g->chairperson_phone,
             'Secretary' => fn (Group $g) => $g->secretary_name,

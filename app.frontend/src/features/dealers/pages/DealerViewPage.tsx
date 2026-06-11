@@ -92,8 +92,8 @@ export default function DealerViewPage() {
                     <Typography sx={{ color: "text.disabled" }}>—</Typography>
                   )}
                 </Field>
-                <Field label="EPA"><Typography>{dealer.epa}</Typography></Field>
-                <Field label="Section"><Typography>{dealer.section ?? "—"}</Typography></Field>
+                <Field label="Village"><Typography>{dealer.village?.name ?? "—"}</Typography></Field>
+                <Field label="Section"><Typography>{dealer.section?.name ?? "—"}</Typography></Field>
               </Stack>
             </Box>
             <Divider />

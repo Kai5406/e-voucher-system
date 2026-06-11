@@ -411,7 +411,7 @@ export default function GroupViewPage() {
           district: group.district
             ? { name: group.district.name, code: group.district.code }
             : null,
-          epa: group.epa,
+          village: group.village?.name ?? null,
           farmers_count: stats.total,
           max_members: group.max_members,
         }}
@@ -587,11 +587,11 @@ function IdentityCard({ group }: { group: GroupRecord }) {
         </Box>
         <Box>
           <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
-            EPA{group.section ? " · Section" : ""}
+            Village{group.section ? " · Section" : ""}
           </Typography>
           <Typography sx={{ fontSize: 13.5 }}>
-            {group.epa}
-            {group.section ? ` · ${group.section}` : ""}
+            {group.village?.name ?? "—"}
+            {group.section ? ` · ${group.section.name}` : ""}
           </Typography>
         </Box>
         {group.validated_at && (

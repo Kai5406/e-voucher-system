@@ -40,18 +40,23 @@ function seedReportFixture(): array
     $lilongwe = testDistrict(); // LLW Lilongwe West
     $mzimba = testDistrict('MZN', 'Mzimba North', '915');
 
+    $village = testVillage();
+    $section = testSection();
+
     $groupA = (new GroupService)->create(array_merge([
         'name' => 'Lilongwe Club',
         'type' => 'CLUB',
         'district_id' => $lilongwe->id,
-        'epa' => 'Area 18',
+        'village_id' => $village->id,
+        'section_id' => $section->id,
     ], testGroupLeaders()));
 
     $groupB = (new GroupService)->create(array_merge([
         'name' => 'Mzimba Coop',
         'type' => 'COOP',
         'district_id' => $mzimba->id,
-        'epa' => 'Choma',
+        'village_id' => $village->id,
+        'section_id' => $section->id,
     ], testGroupLeaders(), [
         // Unique IDs so the leaders don't collide with groupA (national_id is unique-ish
         // in real life, but our seeder helper uses fixed strings — bump them here).
@@ -98,7 +103,10 @@ function seedReportFixture(): array
 
     $dealer = AgroDealer::create([
         'shop_code' => 'AD-1', 'shop_name' => 'Shop A', 'owner_name' => 'O',
-        'district_id' => $lilongwe->id, 'epa' => 'Area 18', 'device_type' => 'SMARTPHONE',
+        'district_id' => $lilongwe->id,
+        'village_id' => $village->id,
+        'section_id' => $section->id,
+        'device_type' => 'SMARTPHONE',
         'accreditation_status' => 'ACCREDITED',
     ]);
 

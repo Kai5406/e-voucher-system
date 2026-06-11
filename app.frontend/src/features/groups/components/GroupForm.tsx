@@ -5,10 +5,8 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import {
   Alert,
-  Autocomplete,
   Box,
   Chip,
-  CircularProgress,
   Stack,
   TextField,
   Typography,
@@ -27,6 +25,7 @@ import AccountBalanceWalletIcon from "@mui/icons-material/esm/AccountBalanceWall
 import FormField from "../../../components/resource/FormField";
 import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
 import { useDistricts } from "../../districts/useDistricts";
+import LocationCascade from "../../locations/components/LocationCascade";
 import { groupSchema, type GroupFormValues } from "../schema";
 
 interface GroupFormProps {
@@ -67,7 +66,7 @@ const OFFICE_BEARERS: Array<{
 export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }: GroupFormProps) {
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
-  const { districts, loading: loadingDistricts } = useDistricts();
+  const { districts } = useDistricts();
 
   const {
     register,
@@ -75,6 +74,7 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
     handleSubmit,
     watch,
     setError,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<GroupFormValues>({
     resolver: zodResolver(groupSchema()) as Resolver<GroupFormValues>,
@@ -82,8 +82,8 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
       name: "",
       type: "CLUB",
       district_id: "",
-      epa: "",
-      section: "",
+      village_id: "",
+      section_id: "",
       chairperson_name: "", chairperson_national_id: "", chairperson_phone: "", chairperson_biometric_ref: "",
       secretary_name: "", secretary_national_id: "", secretary_phone: "", secretary_biometric_ref: "",
       treasurer_name: "", treasurer_national_id: "", treasurer_phone: "", treasurer_biometric_ref: "",
@@ -95,7 +95,8 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
   const name = watch("name");
   const type = watch("type");
   const districtId = watch("district_id");
-  const epa = watch("epa");
+  const villageId = watch("village_id");
+  const sectionId = watch("section_id");
   const chairName = watch("chairperson_name");
   const secretaryName = watch("secretary_name");
   const treasurerName = watch("treasurer_name");
@@ -133,7 +134,6 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
             type={type}
             district={selectedDistrict ? `${selectedDistrict.name} · ${selectedDistrict.code}` : ""}
             voteCode={selectedDistrict?.vote_code ?? null}
-            epa={epa}
             chairperson={chairName}
             secretary={secretaryName}
             treasurer={treasurerName}
@@ -201,77 +201,25 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
         <FormSection
           icon={LocationOnIcon}
           title="Location"
-          description="District comes from the Ministry of Finance reference list — vote code is carried automatically. EPA + section sit inside the district."
+          description="Cascading pick — District → TA → GVH → Village. Section is auto-filtered by the village's pivot when available; otherwise pick an EPA to widen the section list."
         >
-          <FieldGrid cols={2}>
-            <Controller
-              name="district_id"
-              control={control}
-              render={({ field }) => (
-                <FormField label="District" required error={errors.district_id?.message}>
-                  <Autocomplete
-                    options={districts}
-                    loading={loadingDistricts}
-                    value={districts.find((d) => d.id === field.value) ?? null}
-                    onChange={(_e, value) => field.onChange(value?.id ?? "")}
-                    getOptionLabel={(d) => d.name}
-                    isOptionEqualToValue={(a, b) => a.id === b.id}
-                    renderOption={(props, option) => (
-                      <li {...props} key={option.id}>
-                        <Box sx={{ display: "flex", flexDirection: "column", py: 0.25 }}>
-                          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
-                            {option.name}
-                          </Typography>
-                          <Typography
-                            sx={{ fontSize: 11, color: "text.secondary", fontFamily: "monospace" }}
-                          >
-                            {option.code} · vote {option.vote_code}
-                          </Typography>
-                        </Box>
-                      </li>
-                    )}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        hiddenLabel
-                        placeholder={loadingDistricts ? "Loading districts…" : "Pick a district"}
-                        error={Boolean(errors.district_id)}
-                        InputProps={{
-                          ...params.InputProps,
-                          endAdornment: (
-                            <>
-                              {loadingDistricts && <CircularProgress size={14} />}
-                              {params.InputProps.endAdornment}
-                            </>
-                          ),
-                        }}
-                      />
-                    )}
-                  />
-                </FormField>
-              )}
-            />
-            <FormField label="EPA" required error={errors.epa?.message} hint="Extension Planning Area">
-              <TextField
-                hiddenLabel
-                fullWidth
-                placeholder="e.g. Area 18"
-                {...register("epa")}
-                error={Boolean(errors.epa)}
-              />
-            </FormField>
-            <Box sx={{ gridColumn: { md: "1 / -1" } }}>
-              <FormField label="Section" error={errors.section?.message}>
-                <TextField
-                  hiddenLabel
-                  fullWidth
-                  placeholder="Optional — e.g. Kawale"
-                  {...register("section")}
-                  error={Boolean(errors.section)}
-                />
-              </FormField>
-            </Box>
-          </FieldGrid>
+          <LocationCascade
+            value={{
+              district_id: districtId || null,
+              village_id: villageId || null,
+              section_id: sectionId || null,
+            }}
+            onChange={(next) => {
+              setValue("district_id", next.district_id ?? "", { shouldDirty: true });
+              setValue("village_id", next.village_id ?? "", { shouldDirty: true });
+              setValue("section_id", next.section_id ?? "", { shouldDirty: true });
+            }}
+            errors={{
+              district_id: errors.district_id?.message,
+              village_id: errors.village_id?.message,
+              section_id: errors.section_id?.message,
+            }}
+          />
         </FormSection>
 
         {OFFICE_BEARERS.map(({ role, title, description, icon }) => (
@@ -349,12 +297,11 @@ function GroupFormSidebar(props: {
   type: string;
   district: string;
   voteCode: string | null;
-  epa: string;
   chairperson: string;
   secretary: string;
   treasurer: string;
 }) {
-  const { name, type, district, voteCode, epa, chairperson, secretary, treasurer } = props;
+  const { name, type, district, voteCode, chairperson, secretary, treasurer } = props;
   const typeLabel = type === "COOP" ? "Cooperative" : "Club";
 
   return (
@@ -408,12 +355,10 @@ function GroupFormSidebar(props: {
               </Typography>
               <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.25 }}>
                 {typeLabel}
-                {(district || epa) && (
+                {district && (
                   <>
                     {" · "}
-                    {district && <Box component="span">{district}</Box>}
-                    {district && epa && <Box component="span">, </Box>}
-                    {epa && <Box component="span">{epa}</Box>}
+                    <Box component="span">{district}</Box>
                   </>
                 )}
               </Typography>

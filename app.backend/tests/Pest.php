@@ -1,6 +1,11 @@
 <?php
 
 use App\Models\District;
+use App\Models\ExtensionPlanningArea;
+use App\Models\GroupVillageHead;
+use App\Models\Section;
+use App\Models\TraditionalAuthority;
+use App\Models\Village;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -57,6 +62,63 @@ function testDistrict(string $code = 'LLW', string $name = 'Lilongwe West', stri
         ['code' => $code],
         ['vote_code' => $voteCode, 'name' => $name, 'sort_order' => 1],
     );
+}
+
+/**
+ * Idempotently create + return a minimal village under the test district,
+ * with its own TA and GVH so the FK chain is valid. Tests that don't care
+ * about specific topology just call `testVillage()` and pass `id` to a
+ * group/dealer payload.
+ */
+function testVillage(): Village
+{
+    $district = testDistrict();
+    $ta = TraditionalAuthority::firstOrCreate(
+        ['code' => 'TA-TEST'],
+        ['district_id' => $district->id, 'name' => 'Test TA'],
+    );
+    $gvh = GroupVillageHead::firstOrCreate(
+        ['code' => 'GVH-TEST'],
+        ['ta_id' => $ta->id, 'name' => 'Test GVH'],
+    );
+
+    return Village::firstOrCreate(
+        ['code' => 'VIL-TEST'],
+        ['gvh_id' => $gvh->id, 'name' => 'Test Village'],
+    );
+}
+
+/**
+ * Idempotently create + return a minimal section under the test district's
+ * test EPA. Pair with `testVillage()` when a group/dealer payload needs both.
+ */
+function testSection(): Section
+{
+    $district = testDistrict();
+    $epa = ExtensionPlanningArea::firstOrCreate(
+        ['code' => 'EPA-TEST'],
+        ['district_id' => $district->id, 'name' => 'Test EPA'],
+    );
+
+    return Section::firstOrCreate(
+        ['code' => 'SEC-TEST'],
+        ['epa_id' => $epa->id, 'name' => 'Test Section'],
+    );
+}
+
+/**
+ * Standard location FK trio for a group/dealer fixture. Use as
+ * `array_merge(testLocation(), ['name' => 'X', ...])`.
+ *
+ * @return array<string, string>
+ */
+function testLocation(): array
+{
+    return [
+        'district_id' => testDistrict()->id,
+        'village_id' => testVillage()->id,
+        'section_id' => testSection()->id,
+    ];
 }
 
 /**

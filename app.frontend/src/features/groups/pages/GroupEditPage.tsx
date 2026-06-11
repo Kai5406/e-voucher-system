@@ -25,7 +25,7 @@ export default function GroupEditPage() {
   }
 
   const submit = async (values: GroupFormValues) => {
-    await updateGroup(id, { ...values, section: values.section || null });
+    await updateGroup(id, { ...values, section_id: values.section_id || null });
     navigate(`/groups/${id}`);
   };
 
@@ -45,8 +45,8 @@ export default function GroupEditPage() {
           name: group.name,
           type: group.type,
           district_id: group.district_id ?? "",
-          epa: group.epa,
-          section: group.section ?? "",
+          village_id: group.village_id ?? "",
+          section_id: group.section_id ?? "",
           chairperson_name: group.chairperson.name ?? "",
           chairperson_national_id: group.chairperson.national_id ?? "",
           chairperson_phone: group.chairperson.phone ?? "",

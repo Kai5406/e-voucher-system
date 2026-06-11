@@ -142,7 +142,12 @@ export default function GroupsListPage() {
         </Box>
       ),
     },
-    { field: "epa", headerName: "EPA", width: 120 },
+    {
+      field: "village",
+      headerName: "Village",
+      width: 140,
+      valueGetter: (_value, row) => row.village?.name ?? "—",
+    },
     {
       field: "validation_status",
       headerName: "Validation",

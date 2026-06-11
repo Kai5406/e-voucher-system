@@ -36,12 +36,15 @@ function csvActor(string $role): User
 function seedExportFixture(): array
 {
     $district = testDistrict();
+    $village = testVillage();
+    $section = testSection();
     $group = Group::create(array_merge([
         'name' => 'Chimwemwe Club',
         'group_code' => 'GRP-001',
         'type' => 'CLUB',
         'district_id' => $district->id,
-        'epa' => 'Area 18',
+        'village_id' => $village->id,
+        'section_id' => $section->id,
         'status' => 'ACTIVE',
         'max_members' => 30,
     ], testGroupLeaders()));
@@ -96,7 +99,8 @@ function seedExportFixture(): array
         'shop_name' => 'Phiri Agro Supplies',
         'owner_name' => 'Peter Phiri',
         'district_id' => $district->id,
-        'epa' => 'Area 18',
+        'village_id' => $village->id,
+        'section_id' => $section->id,
         'device_type' => 'SMARTPHONE',
         'accreditation_status' => 'ACCREDITED',
     ]);

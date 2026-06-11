@@ -37,11 +37,14 @@ function seedPdfReportFixture(): void
     $season = Season::create(['name' => '2025/26', 'year' => 2025, 'is_active' => true]);
 
     $district = testDistrict();
+    $village = testVillage();
+    $section = testSection();
     $group = (new GroupService)->create(array_merge([
         'name' => 'Chimwemwe',
         'type' => 'CLUB',
         'district_id' => $district->id,
-        'epa' => 'Area 18',
+        'village_id' => $village->id,
+        'section_id' => $section->id,
     ], testGroupLeaders()));
 
     $farmer = Farmer::create([
@@ -84,7 +87,8 @@ function seedPdfReportFixture(): void
         'shop_name' => 'Phiri Agro',
         'owner_name' => 'Peter Phiri',
         'district_id' => $district->id,
-        'epa' => 'Area 18',
+        'village_id' => $village->id,
+        'section_id' => $section->id,
         'device_type' => 'SMARTPHONE',
         'accreditation_status' => 'ACCREDITED',
     ]);
