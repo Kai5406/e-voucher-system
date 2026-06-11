@@ -143,10 +143,10 @@ export default function GroupsListPage() {
       ),
     },
     {
-      field: "village",
-      headerName: "Village",
+      field: "epa",
+      headerName: "EPA",
       width: 140,
-      valueGetter: (_value, row) => row.village?.name ?? "—",
+      valueGetter: (_value, row) => row.epa?.name ?? "—",
     },
     {
       field: "validation_status",

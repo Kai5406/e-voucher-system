@@ -47,10 +47,8 @@ export interface GroupRecord {
   type: GroupType;
   district_id: string | null;
   district: DistrictRecord | null;
-  village_id: string | null;
-  village: GroupLocationRef | null;
-  section_id: string | null;
-  section: GroupLocationRef | null;
+  epa_id: string | null;
+  epa: GroupLocationRef | null;
   chairperson: GroupOfficeBearer;
   secretary: GroupOfficeBearer;
   treasurer: GroupOfficeBearer;

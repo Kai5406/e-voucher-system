@@ -6,8 +6,7 @@ export interface DealerPayload {
   shop_name: string;
   owner_name: string;
   district_id: string;
-  village_id: string;
-  section_id?: string | null;
+  epa_id: string;
   device_type: "SMARTPHONE" | "USSD";
   accreditation_status?: "PENDING" | "ACCREDITED" | "REVOKED";
   user_id?: string | null;

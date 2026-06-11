@@ -29,6 +29,10 @@ export default function FarmerEditPage() {
       ...values,
       office_role: values.office_role || null,
       biometric_ref: values.biometric_ref || null,
+      ta_id: values.ta_id || null,
+      gvh_id: values.gvh_id || null,
+      village_id: values.village_id || null,
+      section_id: values.section_id || null,
     });
     navigate(`/farmers/${id}`);
   };
@@ -47,6 +51,10 @@ export default function FarmerEditPage() {
         mode="edit"
         defaultValues={{
           group_id: farmer.group_id,
+          ta_id: farmer.ta_id ?? "",
+          gvh_id: farmer.gvh_id ?? "",
+          village_id: farmer.village_id ?? "",
+          section_id: farmer.section_id ?? "",
           full_name: farmer.full_name,
           national_id: farmer.national_id,
           phone: farmer.phone,

@@ -70,7 +70,7 @@ it('validates required group fields', function () {
         ->postJson('/api/v1/groups', ['type' => 'INVALID'])
         ->assertStatus(422)
         ->assertJsonValidationErrors([
-            'name', 'type', 'district_id', 'village_id',
+            'name', 'type', 'district_id', 'epa_id',
             'chairperson_name', 'chairperson_national_id', 'chairperson_phone',
             'secretary_name', 'secretary_national_id', 'secretary_phone',
             'treasurer_name', 'treasurer_national_id', 'treasurer_phone',

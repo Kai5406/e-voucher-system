@@ -25,7 +25,7 @@ import AccountBalanceWalletIcon from "@mui/icons-material/esm/AccountBalanceWall
 import FormField from "../../../components/resource/FormField";
 import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
 import { useDistricts } from "../../districts/useDistricts";
-import LocationCascade from "../../locations/components/LocationCascade";
+import DistrictEpaPicker from "../../locations/components/DistrictEpaPicker";
 import { groupSchema, type GroupFormValues } from "../schema";
 
 interface GroupFormProps {
@@ -82,8 +82,7 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
       name: "",
       type: "CLUB",
       district_id: "",
-      village_id: "",
-      section_id: "",
+      epa_id: "",
       chairperson_name: "", chairperson_national_id: "", chairperson_phone: "", chairperson_biometric_ref: "",
       secretary_name: "", secretary_national_id: "", secretary_phone: "", secretary_biometric_ref: "",
       treasurer_name: "", treasurer_national_id: "", treasurer_phone: "", treasurer_biometric_ref: "",
@@ -95,8 +94,7 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
   const name = watch("name");
   const type = watch("type");
   const districtId = watch("district_id");
-  const villageId = watch("village_id");
-  const sectionId = watch("section_id");
+  const epaId = watch("epa_id");
   const chairName = watch("chairperson_name");
   const secretaryName = watch("secretary_name");
   const treasurerName = watch("treasurer_name");
@@ -201,23 +199,20 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
         <FormSection
           icon={LocationOnIcon}
           title="Location"
-          description="Cascading pick — District → TA → GVH → Village. Section is auto-filtered by the village's pivot when available; otherwise pick an EPA to widen the section list."
+          description="Groups sit at the District + EPA level. The granular customary chain (TA → GVH → Village) is captured per farmer at registration."
         >
-          <LocationCascade
+          <DistrictEpaPicker
             value={{
               district_id: districtId || null,
-              village_id: villageId || null,
-              section_id: sectionId || null,
+              epa_id: epaId || null,
             }}
             onChange={(next) => {
               setValue("district_id", next.district_id ?? "", { shouldDirty: true });
-              setValue("village_id", next.village_id ?? "", { shouldDirty: true });
-              setValue("section_id", next.section_id ?? "", { shouldDirty: true });
+              setValue("epa_id", next.epa_id ?? "", { shouldDirty: true });
             }}
             errors={{
               district_id: errors.district_id?.message,
-              village_id: errors.village_id?.message,
-              section_id: errors.section_id?.message,
+              epa_id: errors.epa_id?.message,
             }}
           />
         </FormSection>

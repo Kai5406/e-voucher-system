@@ -282,6 +282,30 @@ export default function FarmerViewPage() {
             </Box>
             <Divider />
             <Box>
+              <SectionTitle>Location</SectionTitle>
+              <Stack spacing={2}>
+                <Field label="District">
+                  <Typography>{farmer.group?.district?.name ?? "—"}</Typography>
+                </Field>
+                <Field label="EPA">
+                  <Typography>{farmer.group?.epa?.name ?? "—"}</Typography>
+                </Field>
+                <Field label="TA">
+                  <Typography>{farmer.traditional_authority?.name ?? "—"}</Typography>
+                </Field>
+                <Field label="GVH">
+                  <Typography>{farmer.group_village_head?.name ?? "—"}</Typography>
+                </Field>
+                <Field label="Village">
+                  <Typography>{farmer.village?.name ?? "—"}</Typography>
+                </Field>
+                <Field label="Section">
+                  <Typography>{farmer.section?.name ?? "—"}</Typography>
+                </Field>
+              </Stack>
+            </Box>
+            <Divider />
+            <Box>
               <SectionTitle>Demographics</SectionTitle>
               <Stack spacing={2}>
                 <Field label="Gender">

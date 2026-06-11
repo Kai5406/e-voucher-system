@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\AgroDealer;
 use App\Models\District;
+use App\Models\ExtensionPlanningArea;
 use App\Models\Farmer;
 use App\Models\Group;
 use App\Models\Role;
@@ -91,10 +92,8 @@ class DemoDataSeeder extends Seeder
 
         // Districts come from AdminUnitsSeeder above — 7 agricultural
         // districts (BLK, LLE, LLW, DAE, DAW, MZN, MZS). Each demo group
-        // and dealer is anchored to a real village + section picked
-        // deterministically from the seeded admin units (first village by
-        // code in the district, then a section the pivot serves it with
-        // — or the first section of the district's first EPA as fallback).
+        // is anchored to its first EPA; each demo farmer gets the full
+        // chain (TA → GVH → Village + a section the pivot serves).
         $districtByCode = District::query()->pluck('id', 'code');
         $pickedLocations = $this->pickDemoLocations($districtByCode);
 
@@ -131,12 +130,11 @@ class DemoDataSeeder extends Seeder
             $treasName, $treasNid, $treasPhone,
         ]) {
             $existing = Group::where('name', $name)->first();
-            $loc = $pickedLocations[$districtCode] ?? ['village_id' => null, 'section_id' => null];
+            $loc = $pickedLocations[$districtCode] ?? [];
             $groups[] = $existing ?? $groupService->create([
                 'name' => $name, 'type' => $type,
                 'district_id' => $districtByCode->get($districtCode),
-                'village_id' => $loc['village_id'],
-                'section_id' => $loc['section_id'],
+                'epa_id' => $loc['epa_id'] ?? null,
                 'chairperson_name' => $chairName, 'chairperson_national_id' => $chairNid, 'chairperson_phone' => $chairPhone,
                 'secretary_name' => $secName, 'secretary_national_id' => $secNid, 'secretary_phone' => $secPhone,
                 'treasurer_name' => $treasName, 'treasurer_national_id' => $treasNid, 'treasurer_phone' => $treasPhone,
@@ -161,8 +159,17 @@ class DemoDataSeeder extends Seeder
         $farmers = [];
         foreach ($farmerSpecs as [$n, $nid, $ph, $g, $age, $hh, $vs, $gi]) {
             $existing = Farmer::where('national_id', $nid)->first();
+            // Pull the group's district code back so we can hand the
+            // farmer the same admin chain we picked above.
+            $group = $groups[$gi];
+            $districtCode = $districtByCode->search($group->district_id);
+            $loc = $districtCode !== false ? ($pickedLocations[$districtCode] ?? []) : [];
             $farmers[] = $existing ?? $farmerService->create([
-                'group_id' => $groups[$gi]->id, 'full_name' => $n, 'national_id' => $nid,
+                'group_id' => $group->id, 'full_name' => $n, 'national_id' => $nid,
+                'ta_id' => $loc['ta_id'] ?? null,
+                'gvh_id' => $loc['gvh_id'] ?? null,
+                'village_id' => $loc['village_id'] ?? null,
+                'section_id' => $loc['section_id'] ?? null,
                 'phone' => $ph, 'gender' => $g, 'age' => $age, 'household_size' => $hh,
                 'validation_status' => $vs,
             ], $officer);
@@ -180,13 +187,12 @@ class DemoDataSeeder extends Seeder
 
                 continue;
             }
-            $loc = $pickedLocations[$districtCode] ?? ['village_id' => null, 'section_id' => null];
+            $loc = $pickedLocations[$districtCode] ?? [];
             $dealers[] = AgroDealer::create([
                 'shop_code' => 'AD-DEMO'.str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT),
                 'shop_name' => $shop, 'owner_name' => $owner,
                 'district_id' => $districtByCode->get($districtCode),
-                'village_id' => $loc['village_id'],
-                'section_id' => $loc['section_id'],
+                'epa_id' => $loc['epa_id'] ?? null,
                 'device_type' => $device, 'accreditation_status' => $acc, 'user_id' => $userId,
                 'registered_by_id' => $admin->id,
             ]);
@@ -233,22 +239,34 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
-     * Pick a deterministic (village_id, section_id) tuple per district for
-     * demo data. Walks the FK chain: first village in the district by
-     * code → first section that serves that village via the pivot, falling
-     * back to the first section of the district's first EPA if the village
-     * has no pivot row (~85% of villages don't).
+     * Pick a deterministic admin-unit tuple per district for demo data.
+     *  - `epa_id`     : first EPA of the district (anchor for the group)
+     *  - `village_id` : first village under the district's first TA/GVH
+     *  - `ta_id`      : that village's GVH's TA
+     *  - `gvh_id`     : that village's GVH
+     *  - `section_id` : first section serving the village via pivot, falling
+     *                   back to the first section of the district's first EPA
+     *                   (~85% of villages have no pivot row).
      *
      * @param  Collection<string,string>  $districtByCode
-     * @return array<string, array{village_id: ?string, section_id: ?string}>
+     * @return array<string, array{
+     *     epa_id: ?string, ta_id: ?string, gvh_id: ?string,
+     *     village_id: ?string, section_id: ?string
+     * }>
      */
     private function pickDemoLocations($districtByCode): array
     {
         $out = [];
 
         foreach ($districtByCode as $code => $districtId) {
+            $epaId = ExtensionPlanningArea::query()
+                ->where('district_id', $districtId)
+                ->orderBy('code')
+                ->value('id');
+
             // Smallest-code village in the chain — deterministic, traceable.
             $village = Village::query()
+                ->with('groupVillageHead.traditionalAuthority')
                 ->whereHas('groupVillageHead.traditionalAuthority', function ($q) use ($districtId) {
                     $q->where('district_id', $districtId);
                 })
@@ -258,18 +276,19 @@ class DemoDataSeeder extends Seeder
             $sectionId = null;
             if ($village !== null) {
                 $sectionId = $village->sections()->orderBy('sections.code')->value('sections.id');
-                if ($sectionId === null) {
+                if ($sectionId === null && $epaId !== null) {
                     // Fall back to district's first EPA's first section.
                     $sectionId = Section::query()
-                        ->whereHas('extensionPlanningArea', function ($q) use ($districtId) {
-                            $q->where('district_id', $districtId);
-                        })
+                        ->where('epa_id', $epaId)
                         ->orderBy('code')
                         ->value('id');
                 }
             }
 
             $out[$code] = [
+                'epa_id' => $epaId,
+                'ta_id' => $village?->groupVillageHead?->traditionalAuthority?->id,
+                'gvh_id' => $village?->groupVillageHead?->id,
                 'village_id' => $village?->id,
                 'section_id' => $sectionId,
             ];

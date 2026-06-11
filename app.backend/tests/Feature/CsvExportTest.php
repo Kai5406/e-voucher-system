@@ -36,6 +36,7 @@ function csvActor(string $role): User
 function seedExportFixture(): array
 {
     $district = testDistrict();
+    $epa = testEpa();
     $village = testVillage();
     $section = testSection();
     $group = Group::create(array_merge([
@@ -43,8 +44,7 @@ function seedExportFixture(): array
         'group_code' => 'GRP-001',
         'type' => 'CLUB',
         'district_id' => $district->id,
-        'village_id' => $village->id,
-        'section_id' => $section->id,
+        'epa_id' => $epa->id,
         'status' => 'ACTIVE',
         'max_members' => 30,
     ], testGroupLeaders()));
@@ -58,6 +58,8 @@ function seedExportFixture(): array
         'gender' => 'M',
         'age' => 34,
         'household_size' => 5,
+        'village_id' => $village->id,
+        'section_id' => $section->id,
         'validation_status' => 'VALIDATED',
     ]);
 
@@ -99,8 +101,7 @@ function seedExportFixture(): array
         'shop_name' => 'Phiri Agro Supplies',
         'owner_name' => 'Peter Phiri',
         'district_id' => $district->id,
-        'village_id' => $village->id,
-        'section_id' => $section->id,
+        'epa_id' => $epa->id,
         'device_type' => 'SMARTPHONE',
         'accreditation_status' => 'ACCREDITED',
     ]);

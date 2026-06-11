@@ -24,17 +24,11 @@ class AgroDealerResource extends JsonResource
                 'vote_code' => $this->district->vote_code,
                 'name' => $this->district->name,
             ] : null),
-            'village_id' => $this->village_id,
-            'village' => $this->whenLoaded('village', fn () => $this->village ? [
-                'id' => $this->village->id,
-                'code' => $this->village->code,
-                'name' => $this->village->name,
-            ] : null),
-            'section_id' => $this->section_id,
-            'section' => $this->whenLoaded('section', fn () => $this->section ? [
-                'id' => $this->section->id,
-                'code' => $this->section->code,
-                'name' => $this->section->name,
+            'epa_id' => $this->epa_id,
+            'epa' => $this->whenLoaded('epa', fn () => $this->epa ? [
+                'id' => $this->epa->id,
+                'code' => $this->epa->code,
+                'name' => $this->epa->name,
             ] : null),
             'gps_lat' => $this->gps_lat,
             'gps_lng' => $this->gps_lng,

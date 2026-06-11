@@ -116,8 +116,9 @@ class VoucherController extends Controller
         $voucher = Voucher::query()
             ->with([
                 'farmer.group.district',
-                'farmer.group.village',
-                'farmer.group.section.extensionPlanningArea',
+                'farmer.group.epa',
+                'farmer.village',
+                'farmer.section',
                 'package.items',
                 'season',
                 'redemption.agroDealer.district',
@@ -193,10 +194,13 @@ class VoucherController extends Controller
                         'district' => $group->district?->name,
                         'district_code' => $group->district?->code,
                         'vote_code' => $group->district?->vote_code,
-                        'epa' => $group->section?->extensionPlanningArea?->name,
-                        'village' => $group->village?->name,
-                        'section' => $group->section?->name,
+                        'epa' => $group->epa?->name,
                     ] : null,
+                    // Farmer-level location chain — wins over group-level
+                    // for slip display because individual farmers may live
+                    // in different villages within the same group's EPA.
+                    'village' => $farmer->village?->name,
+                    'section' => $farmer->section?->name,
                 ] : null,
                 'package' => $package ? [
                     'id' => $package->id,

@@ -12,6 +12,10 @@ export default function FarmerCreatePage() {
       ...values,
       office_role: values.office_role || null,
       biometric_ref: values.biometric_ref || null,
+      ta_id: values.ta_id || null,
+      gvh_id: values.gvh_id || null,
+      village_id: values.village_id || null,
+      section_id: values.section_id || null,
     });
     navigate("/farmers");
   };

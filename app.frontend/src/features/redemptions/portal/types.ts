@@ -13,10 +13,8 @@ export interface LookupGroup {
   name: string;
   group_code: string;
   district: string;
-  /** Optional EPA name (derived from section.extensionPlanningArea on the wire). */
+  /** EPA name of the group (district-level extension area). */
   epa: string | null;
-  village: string | null;
-  section: string | null;
 }
 
 export interface LookupFarmer {
@@ -29,6 +27,9 @@ export interface LookupFarmer {
   household_size: number;
   validation_status: LookupValidationStatus;
   group: LookupGroup | null;
+  /** Farmer-level location chain (rendered on the slip alongside the group's). */
+  village: string | null;
+  section: string | null;
 }
 
 export interface LookupPackageItem {

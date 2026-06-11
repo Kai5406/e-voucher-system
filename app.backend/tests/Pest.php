@@ -65,10 +65,22 @@ function testDistrict(string $code = 'LLW', string $name = 'Lilongwe West', stri
 }
 
 /**
+ * Idempotently create + return a minimal EPA under the test district.
+ * Group + dealer fixtures use this to satisfy `epa_id` validation.
+ */
+function testEpa(): ExtensionPlanningArea
+{
+    $district = testDistrict();
+
+    return ExtensionPlanningArea::firstOrCreate(
+        ['code' => 'EPA-TEST'],
+        ['district_id' => $district->id, 'name' => 'Test EPA'],
+    );
+}
+
+/**
  * Idempotently create + return a minimal village under the test district,
- * with its own TA and GVH so the FK chain is valid. Tests that don't care
- * about specific topology just call `testVillage()` and pass `id` to a
- * group/dealer payload.
+ * with its own TA and GVH so the FK chain is valid.
  */
 function testVillage(): Village
 {
@@ -89,16 +101,11 @@ function testVillage(): Village
 }
 
 /**
- * Idempotently create + return a minimal section under the test district's
- * test EPA. Pair with `testVillage()` when a group/dealer payload needs both.
+ * Idempotently create + return a minimal section under the test EPA.
  */
 function testSection(): Section
 {
-    $district = testDistrict();
-    $epa = ExtensionPlanningArea::firstOrCreate(
-        ['code' => 'EPA-TEST'],
-        ['district_id' => $district->id, 'name' => 'Test EPA'],
-    );
+    $epa = testEpa();
 
     return Section::firstOrCreate(
         ['code' => 'SEC-TEST'],
@@ -107,8 +114,8 @@ function testSection(): Section
 }
 
 /**
- * Standard location FK trio for a group/dealer fixture. Use as
- * `array_merge(testLocation(), ['name' => 'X', ...])`.
+ * Standard location FK pair for a group / dealer fixture (District + EPA).
+ * Use as `array_merge(testLocation(), ['name' => 'X', ...])`.
  *
  * @return array<string, string>
  */
@@ -116,7 +123,25 @@ function testLocation(): array
 {
     return [
         'district_id' => testDistrict()->id,
-        'village_id' => testVillage()->id,
+        'epa_id' => testEpa()->id,
+    ];
+}
+
+/**
+ * Full farmer-level chain. Mirrors what a real registration captures
+ * (TA → GVH → Village + Section). Group/dealer fixtures use `testLocation()`;
+ * farmer fixtures merge this in to populate the chain too.
+ *
+ * @return array<string, string>
+ */
+function testFarmerLocation(): array
+{
+    $village = testVillage();
+
+    return [
+        'ta_id' => $village->groupVillageHead->ta_id,
+        'gvh_id' => $village->gvh_id,
+        'village_id' => $village->id,
         'section_id' => testSection()->id,
     ];
 }

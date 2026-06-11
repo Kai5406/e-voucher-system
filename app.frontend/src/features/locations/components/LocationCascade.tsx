@@ -20,13 +20,19 @@ import type {
 import type { DistrictRecord } from "../../districts/types";
 
 /**
- * Value the cascade exposes to its parent form. Section is nullable —
- * ~85% of source villages have no recorded section, so the pivot lookup
- * may return zero options. The form leaves section_id null and shows a
- * banner instead of blocking submit.
+ * Value the cascade exposes to its parent form. Used on the **farmer**
+ * form to capture the full chain — district is inherited from the group
+ * (passed in as `lockedDistrictId`) so the user starts at TA.
+ *
+ * Section is nullable — ~85% of source villages have no recorded section
+ * via the section_village pivot, so the pivot lookup may return zero
+ * options. The form leaves `section_id` null and shows a banner instead
+ * of blocking submit.
  */
 export interface LocationCascadeValue {
   district_id: string | null;
+  ta_id: string | null;
+  gvh_id: string | null;
   village_id: string | null;
   section_id: string | null;
 }
@@ -36,11 +42,20 @@ interface LocationCascadeProps {
   onChange: (next: LocationCascadeValue) => void;
   errors?: {
     district_id?: string;
+    ta_id?: string;
+    gvh_id?: string;
     village_id?: string;
     section_id?: string;
   };
   /** Disables every field — used when the surrounding form is read-only. */
   disabled?: boolean;
+  /**
+   * Locks the District autocomplete (greyed out, value is inherited from
+   * the parent — e.g. on the Farmer form the district comes from the
+   * selected group). Set this when the parent owns the district and won't
+   * persist changes from the cascade.
+   */
+  lockDistrict?: boolean;
 }
 
 /**
@@ -61,6 +76,7 @@ export default function LocationCascade({
   onChange,
   errors,
   disabled,
+  lockDistrict,
 }: LocationCascadeProps) {
   const { districts, loading: districtsLoading } = useDistricts();
   const {
@@ -75,37 +91,51 @@ export default function LocationCascade({
     isReady,
   } = useLocationCascade({
     district_id: value.district_id,
+    ta_id: value.ta_id,
+    gvh_id: value.gvh_id,
     village_id: value.village_id,
     section_id: value.section_id,
   });
 
-  // Bubble cascade selection up to the parent form whenever district,
-  // village, or section changes — those are the three the form persists.
+  // Bubble cascade selection up to the parent form whenever any persisted
+  // level changes (district + TA + GVH + village + section).
   useEffect(() => {
     onChange({
       district_id: selection.district_id,
+      ta_id: selection.ta_id,
+      gvh_id: selection.gvh_id,
       village_id: selection.village_id,
       section_id: selection.section_id,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection.district_id, selection.village_id, selection.section_id]);
+  }, [
+    selection.district_id,
+    selection.ta_id,
+    selection.gvh_id,
+    selection.village_id,
+    selection.section_id,
+  ]);
 
   // When the parent form is reset (e.g. after a successful create), sync
   // the cascade selection back from props so the UI clears.
   useEffect(() => {
     if (
       value.district_id !== selection.district_id ||
+      value.ta_id !== selection.ta_id ||
+      value.gvh_id !== selection.gvh_id ||
       value.village_id !== selection.village_id ||
       value.section_id !== selection.section_id
     ) {
       reset({
         district_id: value.district_id,
+        ta_id: value.ta_id,
+        gvh_id: value.gvh_id,
         village_id: value.village_id,
         section_id: value.section_id,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value.district_id, value.village_id, value.section_id]);
+  }, [value.district_id, value.ta_id, value.gvh_id, value.village_id, value.section_id]);
 
   const villagePivotEmpty = useMemo(
     () => Boolean(selection.village_id) && sections.length === 0,
@@ -115,17 +145,34 @@ export default function LocationCascade({
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <FieldGrid cols={2}>
-        <FormField label="District" required error={errors?.district_id}>
+        <FormField
+          label="District"
+          required
+          error={errors?.district_id}
+          hint={lockDistrict ? "Inherited from the group" : undefined}
+        >
           <Autocomplete<DistrictRecord>
             options={districts}
             getOptionLabel={(d) => `${d.name} (${d.code})`}
             value={districts.find((d) => d.id === selection.district_id) ?? null}
-            onChange={(_, opt) => setLevel("district_id", opt?.id ?? null)}
+            onChange={(_, opt) => {
+              if (lockDistrict) return;
+              setLevel("district_id", opt?.id ?? null);
+            }}
             loading={districtsLoading}
-            disabled={disabled}
+            disabled={disabled || lockDistrict}
+            readOnly={lockDistrict}
             size="small"
             renderInput={(params) => (
-              <TextField {...params} placeholder="Pick a district" hiddenLabel />
+              <TextField
+                {...params}
+                placeholder={
+                  lockDistrict && !selection.district_id
+                    ? "Pick a group first"
+                    : "Pick a district"
+                }
+                hiddenLabel
+              />
             )}
             isOptionEqualToValue={(o, v) => o.id === v.id}
           />

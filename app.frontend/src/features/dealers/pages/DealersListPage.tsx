@@ -138,8 +138,8 @@ export default function DealersListPage() {
             }}
           >
             {params.row.district
-              ? `${params.row.district.code}${params.row.village ? ` · ${params.row.village.name}` : ""}`
-              : params.row.village?.name ?? "—"}
+              ? `${params.row.district.code}${params.row.epa ? ` · ${params.row.epa.name}` : ""}`
+              : params.row.epa?.name ?? "—"}
           </Typography>
         </Box>
       ),

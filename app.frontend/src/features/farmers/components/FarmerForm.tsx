@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -25,6 +25,7 @@ import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../comp
 import { farmerSchema, type FarmerFormValues } from "../schema";
 import { listGroups } from "../../groups/api";
 import type { GroupRecord } from "../../groups/types";
+import LocationCascade from "../../locations/components/LocationCascade";
 
 interface FarmerFormProps {
   mode: "create" | "edit";
@@ -44,11 +45,16 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
     control,
     watch,
     setError,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FarmerFormValues>({
     resolver: zodResolver(farmerSchema()) as Resolver<FarmerFormValues>,
     defaultValues: {
       group_id: "",
+      ta_id: "",
+      gvh_id: "",
+      village_id: "",
+      section_id: "",
       full_name: "",
       national_id: "",
       phone: "",
@@ -75,6 +81,23 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
     () => groups.find((g) => g.id === selectedGroupId) ?? null,
     [groups, selectedGroupId],
   );
+
+  // Clear the location chain whenever the user picks a different group.
+  // Skip the first render so we don't wipe pre-filled values on edit.
+  const lastGroupIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastGroupIdRef.current === null) {
+      // Initial mount — remember the group_id but don't clear anything.
+      lastGroupIdRef.current = selectedGroupId ?? "";
+      return;
+    }
+    if (lastGroupIdRef.current === selectedGroupId) return;
+    lastGroupIdRef.current = selectedGroupId ?? "";
+    setValue("ta_id", "", { shouldDirty: true });
+    setValue("gvh_id", "", { shouldDirty: true });
+    setValue("village_id", "", { shouldDirty: true });
+    setValue("section_id", "", { shouldDirty: true });
+  }, [selectedGroupId, setValue]);
 
   const submit = async (values: FarmerFormValues) => {
     setFormError(null);
@@ -214,7 +237,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                             {option.group_code}
                           </Box>{" "}
                           · {option.district?.name ?? "—"}
-                          {option.village ? `, ${option.village.name}` : ""}
+                          {option.epa ? `, ${option.epa.name}` : ""}
                         </Typography>
                       </Box>
                     );
@@ -230,6 +253,36 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                 />
               </FormField>
             )}
+          />
+        </FormSection>
+
+        {/* ── Location ──────────────────────────────────────── */}
+        <FormSection
+          icon={LocationOnIcon}
+          title="Location"
+          description="Where does this farmer live? District is inherited from the group; pick the customary chain (TA → GVH → Village) and an extension Section. Section is optional — many villages have no pivot row."
+        >
+          <LocationCascade
+            lockDistrict
+            value={{
+              district_id: selectedGroup?.district?.id ?? null,
+              ta_id: watch("ta_id") || null,
+              gvh_id: watch("gvh_id") || null,
+              village_id: watch("village_id") || null,
+              section_id: watch("section_id") || null,
+            }}
+            onChange={(next) => {
+              setValue("ta_id", next.ta_id ?? "", { shouldDirty: true });
+              setValue("gvh_id", next.gvh_id ?? "", { shouldDirty: true });
+              setValue("village_id", next.village_id ?? "", { shouldDirty: true });
+              setValue("section_id", next.section_id ?? "", { shouldDirty: true });
+            }}
+            errors={{
+              ta_id: errors.ta_id?.message,
+              gvh_id: errors.gvh_id?.message,
+              village_id: errors.village_id?.message,
+              section_id: errors.section_id?.message,
+            }}
           />
         </FormSection>
 
@@ -427,7 +480,7 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
                 <LocationOnIcon sx={{ fontSize: 14, color: "text.disabled" }} />
                 <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
                   {group.district?.name ?? "—"}
-                  {group.village ? ` · ${group.village.name}` : ""}
+                  {group.epa ? ` · ${group.epa.name}` : ""}
                 </Typography>
               </Stack>
               <Box

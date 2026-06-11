@@ -14,8 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'shop_name',
     'owner_name',
     'district_id',
-    'village_id',
-    'section_id',
+    'epa_id',
     'gps_lat',
     'gps_lng',
     'device_type',
@@ -43,14 +42,9 @@ class AgroDealer extends Model
         return $this->belongsTo(District::class);
     }
 
-    public function village(): BelongsTo
+    public function epa(): BelongsTo
     {
-        return $this->belongsTo(Village::class);
-    }
-
-    public function section(): BelongsTo
-    {
-        return $this->belongsTo(Section::class);
+        return $this->belongsTo(ExtensionPlanningArea::class, 'epa_id');
     }
 
     public function user(): BelongsTo

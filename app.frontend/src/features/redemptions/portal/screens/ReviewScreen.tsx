@@ -246,7 +246,7 @@ export default function ReviewScreen({
                       {farmer.group.name}
                     </Box>{" "}
                     · {farmer.group.district}
-                    {farmer.group.village ? `, ${farmer.group.village}` : ""}
+                    {farmer.village ? `, ${farmer.village}` : farmer.group.epa ? `, ${farmer.group.epa}` : ""}
                   </Typography>
                 </Box>
               )}

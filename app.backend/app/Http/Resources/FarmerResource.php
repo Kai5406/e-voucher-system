@@ -26,17 +26,42 @@ class FarmerResource extends JsonResource
                     'vote_code' => $this->group->district->vote_code,
                     'name' => $this->group->district->name,
                 ] : null,
-                'village' => $this->group->relationLoaded('village') && $this->group->village ? [
-                    'id' => $this->group->village->id,
-                    'code' => $this->group->village->code,
-                    'name' => $this->group->village->name,
-                ] : null,
-                'section' => $this->group->relationLoaded('section') && $this->group->section ? [
-                    'id' => $this->group->section->id,
-                    'code' => $this->group->section->code,
-                    'name' => $this->group->section->name,
+                'epa' => $this->group->relationLoaded('epa') && $this->group->epa ? [
+                    'id' => $this->group->epa->id,
+                    'code' => $this->group->epa->code,
+                    'name' => $this->group->epa->name,
                 ] : null,
             ]),
+
+            // Farmer-level location chain — TA → GVH → Village (customary)
+            // and Section (extension). EPA is derived from section's parent.
+            'ta_id' => $this->ta_id,
+            'traditional_authority' => $this->whenLoaded('traditionalAuthority', fn () => $this->traditionalAuthority ? [
+                'id' => $this->traditionalAuthority->id,
+                'code' => $this->traditionalAuthority->code,
+                'name' => $this->traditionalAuthority->name,
+            ] : null),
+            'gvh_id' => $this->gvh_id,
+            'group_village_head' => $this->whenLoaded('groupVillageHead', fn () => $this->groupVillageHead ? [
+                'id' => $this->groupVillageHead->id,
+                'code' => $this->groupVillageHead->code,
+                'name' => $this->groupVillageHead->name,
+            ] : null),
+            'village_id' => $this->village_id,
+            'village' => $this->whenLoaded('village', fn () => $this->village ? [
+                'id' => $this->village->id,
+                'code' => $this->village->code,
+                'name' => $this->village->name,
+            ] : null),
+            'section_id' => $this->section_id,
+            'section' => $this->whenLoaded('section', fn () => $this->section ? [
+                'id' => $this->section->id,
+                'code' => $this->section->code,
+                'name' => $this->section->name,
+                'epa_name' => $this->section->relationLoaded('extensionPlanningArea')
+                    ? $this->section->extensionPlanningArea?->name
+                    : null,
+            ] : null),
             'full_name' => $this->full_name,
             'national_id' => $this->national_id,
             'phone' => $this->phone,

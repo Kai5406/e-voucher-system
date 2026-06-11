@@ -2,6 +2,12 @@ import { z } from "zod";
 
 export interface FarmerFormValues {
   group_id: string;
+  /** Customary chain (TA → GVH → Village). All optional; UI flags gaps. */
+  ta_id: string;
+  gvh_id: string;
+  village_id: string;
+  /** Agricultural-extension leaf. Optional — ~85% of villages have no pivot row. */
+  section_id: string;
   full_name: string;
   national_id: string;
   phone: string;
@@ -19,6 +25,10 @@ export interface FarmerFormValues {
 export function farmerSchema() {
   return z.object({
     group_id: z.string().min(1, "Group is required"),
+    ta_id: z.string(),
+    gvh_id: z.string(),
+    village_id: z.string(),
+    section_id: z.string(),
     full_name: z.string().min(1, "Full name is required").max(255),
     national_id: z.string().min(1, "National ID is required").max(64),
     phone: z.string().min(1, "Phone is required").max(32),

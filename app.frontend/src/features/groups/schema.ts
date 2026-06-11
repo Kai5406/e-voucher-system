@@ -4,9 +4,7 @@ export interface GroupFormValues {
   name: string;
   type: "CLUB" | "COOP";
   district_id: string;
-  village_id: string;
-  /** Empty string means "no section selected" — the village pivot was empty. */
-  section_id: string;
+  epa_id: string;
 
   chairperson_name: string;
   chairperson_national_id: string;
@@ -31,8 +29,7 @@ export function groupSchema() {
     name: z.string().min(1, "Name is required").max(255),
     type: z.enum(["CLUB", "COOP"]),
     district_id: z.string().min(1, "District is required"),
-    village_id: z.string().min(1, "Village is required"),
-    section_id: z.string(),
+    epa_id: z.string().min(1, "EPA is required"),
 
     chairperson_name: z.string().min(1, "Chairperson name is required").max(255),
     chairperson_national_id: z.string().min(1, "National ID is required").max(64),

@@ -52,14 +52,12 @@ function setupRedemptionCtx(): array
     ]);
 
     $district = testDistrict();
-    $village = testVillage();
-    $section = testSection();
+    $epa = testEpa();
     $group = (new GroupService)->create(array_merge([
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
         'district_id' => $district->id,
-        'village_id' => $village->id,
-        'section_id' => $section->id,
+        'epa_id' => $epa->id,
     ], testGroupLeaders()));
 
     $farmer = (new FarmerService)->create([
@@ -86,8 +84,7 @@ function setupRedemptionCtx(): array
         'shop_name' => 'Test Shop',
         'owner_name' => 'Owner',
         'district_id' => $district->id,
-        'village_id' => $village->id,
-        'section_id' => $section->id,
+        'epa_id' => $epa->id,
         'device_type' => 'SMARTPHONE',
         'accreditation_status' => 'ACCREDITED',
         'user_id' => $dealerUser->id,

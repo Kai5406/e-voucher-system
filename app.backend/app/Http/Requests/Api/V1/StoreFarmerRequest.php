@@ -39,6 +39,14 @@ class StoreFarmerRequest extends FormRequest
                     }
                 },
             ],
+            // Farmer-level location chain (mirrors FISP's Beneficiary). All
+            // nullable so the FE can ship a partial chain when the village's
+            // section pivot is empty; the UI flags the gap for follow-up.
+            'ta_id' => ['nullable', 'uuid', 'exists:traditional_authorities,id'],
+            'gvh_id' => ['nullable', 'uuid', 'exists:group_village_heads,id'],
+            'village_id' => ['nullable', 'uuid', 'exists:villages,id'],
+            'section_id' => ['nullable', 'uuid', 'exists:sections,id'],
+
             'full_name' => ['required', 'string', 'max:255'],
             'national_id' => ['required', 'string', 'max:64', Rule::unique('farmers', 'national_id')],
             'phone' => ['required', 'string', 'max:32'],

@@ -15,8 +15,13 @@ export interface FarmerGroupRef {
     vote_code: string;
     name: string;
   } | null;
-  village?: { id: string; code: string; name: string } | null;
-  section?: { id: string; code: string; name: string } | null;
+  epa?: { id: string; code: string; name: string } | null;
+}
+
+export interface FarmerLocationRef {
+  id: string;
+  code: string;
+  name: string;
 }
 
 export interface FarmerRecord {
@@ -24,6 +29,14 @@ export interface FarmerRecord {
   farmer_code: string;
   group_id: string;
   group?: FarmerGroupRef;
+  ta_id: string | null;
+  traditional_authority: FarmerLocationRef | null;
+  gvh_id: string | null;
+  group_village_head: FarmerLocationRef | null;
+  village_id: string | null;
+  village: FarmerLocationRef | null;
+  section_id: string | null;
+  section: (FarmerLocationRef & { epa_name?: string | null }) | null;
   full_name: string;
   national_id: string;
   phone: string;

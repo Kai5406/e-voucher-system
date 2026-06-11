@@ -45,6 +45,12 @@ class UpdateFarmerRequest extends FormRequest
                     }
                 },
             ],
+            // Farmer-level location chain — all nullable; UI flags gaps.
+            'ta_id' => ['nullable', 'uuid', 'exists:traditional_authorities,id'],
+            'gvh_id' => ['nullable', 'uuid', 'exists:group_village_heads,id'],
+            'village_id' => ['nullable', 'uuid', 'exists:villages,id'],
+            'section_id' => ['nullable', 'uuid', 'exists:sections,id'],
+
             'full_name' => ['required', 'string', 'max:255'],
             'national_id' => [
                 'required',

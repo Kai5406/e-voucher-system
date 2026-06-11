@@ -12,6 +12,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'farmer_code',
     'group_id',
+    'ta_id',
+    'gvh_id',
+    'village_id',
+    'section_id',
     'full_name',
     'national_id',
     'phone',
@@ -51,6 +55,26 @@ class Farmer extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
+    }
+
+    public function traditionalAuthority(): BelongsTo
+    {
+        return $this->belongsTo(TraditionalAuthority::class, 'ta_id');
+    }
+
+    public function groupVillageHead(): BelongsTo
+    {
+        return $this->belongsTo(GroupVillageHead::class, 'gvh_id');
+    }
+
+    public function village(): BelongsTo
+    {
+        return $this->belongsTo(Village::class);
+    }
+
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(Section::class);
     }
 
     public function registeredBy(): BelongsTo

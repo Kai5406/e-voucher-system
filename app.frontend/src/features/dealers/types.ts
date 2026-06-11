@@ -16,10 +16,8 @@ export interface AgroDealerRecord {
   owner_name: string;
   district_id: string | null;
   district: DistrictRecord | null;
-  village_id: string | null;
-  village: DealerLocationRef | null;
-  section_id: string | null;
-  section: DealerLocationRef | null;
+  epa_id: string | null;
+  epa: DealerLocationRef | null;
   gps_lat: number | null;
   gps_lng: number | null;
   device_type: DeviceType;

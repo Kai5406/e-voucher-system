@@ -4,6 +4,10 @@ import type { FarmerRecord } from "./types";
 
 export interface FarmerPayload {
   group_id: string;
+  ta_id?: string | null;
+  gvh_id?: string | null;
+  village_id?: string | null;
+  section_id?: string | null;
   full_name: string;
   national_id: string;
   phone: string;

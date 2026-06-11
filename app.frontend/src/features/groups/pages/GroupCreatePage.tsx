@@ -8,7 +8,7 @@ export default function GroupCreatePage() {
   const navigate = useNavigate();
 
   const submit = async (values: GroupFormValues) => {
-    await createGroup({ ...values, section_id: values.section_id || null });
+    await createGroup(values);
     navigate("/groups");
   };
 

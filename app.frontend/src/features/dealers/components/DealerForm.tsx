@@ -26,7 +26,7 @@ import { dealerSchema, type DealerFormValues } from "../schema";
 import { listUsers } from "../../users/api";
 import type { UserRecord } from "../../users/types";
 import { useDistricts } from "../../districts/useDistricts";
-import LocationCascade from "../../locations/components/LocationCascade";
+import DistrictEpaPicker from "../../locations/components/DistrictEpaPicker";
 
 interface DealerFormProps {
   defaultValues: Partial<DealerFormValues>;
@@ -56,8 +56,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
       shop_name: "",
       owner_name: "",
       district_id: "",
-      village_id: "",
-      section_id: "",
+      epa_id: "",
       device_type: "SMARTPHONE",
       accreditation_status: "PENDING",
       user_id: "",
@@ -76,8 +75,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
   const shopName = watch("shop_name");
   const ownerName = watch("owner_name");
   const districtId = watch("district_id");
-  const villageId = watch("village_id");
-  const sectionId = watch("section_id");
+  const epaId = watch("epa_id");
   const selectedDistrict = districts.find((d) => d.id === districtId) ?? null;
   const deviceType = watch("device_type");
   const accreditation = watch("accreditation_status");
@@ -159,23 +157,20 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
         <FormSection
           icon={LocationOnIcon}
           title="Location"
-          description="Cascading pick — District → TA → GVH → Village. The chosen village + section drive district-match fraud signals at redemption time."
+          description="Dealers sit at the District + EPA level. District-match fraud signals at redemption time compare this against each farmer's district."
         >
-          <LocationCascade
+          <DistrictEpaPicker
             value={{
               district_id: districtId || null,
-              village_id: villageId || null,
-              section_id: sectionId || null,
+              epa_id: epaId || null,
             }}
             onChange={(next) => {
               setValue("district_id", next.district_id ?? "", { shouldDirty: true });
-              setValue("village_id", next.village_id ?? "", { shouldDirty: true });
-              setValue("section_id", next.section_id ?? "", { shouldDirty: true });
+              setValue("epa_id", next.epa_id ?? "", { shouldDirty: true });
             }}
             errors={{
               district_id: errors.district_id?.message,
-              village_id: errors.village_id?.message,
-              section_id: errors.section_id?.message,
+              epa_id: errors.epa_id?.message,
             }}
           />
         </FormSection>

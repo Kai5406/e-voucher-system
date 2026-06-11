@@ -21,8 +21,10 @@ import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
 import MaleIcon from "@mui/icons-material/esm/Male";
 import FemaleIcon from "@mui/icons-material/esm/Female";
 import StarIcon from "@mui/icons-material/esm/Star";
+import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
 import FormField from "../../../components/resource/FormField";
 import { FieldGrid, FormSection, SegmentedField } from "../../../components/form";
+import LocationCascade from "../../locations/components/LocationCascade";
 import { TOPBAR_HEIGHT } from "../../../layouts/constants";
 import { useToast } from "../../../lib/toast";
 import { createFarmer } from "../api";
@@ -36,8 +38,10 @@ interface FarmerCreateDrawerProps {
     id: string;
     name: string;
     group_code: string;
-    district?: { name: string; code: string } | null;
-    village?: string | null;
+    /** District is inherited by the farmer from the group at registration time. */
+    district?: { id: string; name: string; code: string } | null;
+    /** EPA the group operates under — surfaces in the drawer header for context. */
+    epa?: string | null;
     farmers_count: number;
     max_members: number;
   };
@@ -83,6 +87,8 @@ export default function FarmerCreateDrawer({
     reset,
     setError,
     setFocus,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FarmerFormValues>({
     resolver: zodResolver(farmerSchema()) as Resolver<FarmerFormValues>,
@@ -107,6 +113,10 @@ export default function FarmerCreateDrawer({
         ...values,
         biometric_ref: values.biometric_ref || null,
         office_role: values.office_role || null,
+        ta_id: values.ta_id || null,
+        gvh_id: values.gvh_id || null,
+        village_id: values.village_id || null,
+        section_id: values.section_id || null,
       });
       onCreated?.(created);
       setRecentlyAdded((prev) => [created.full_name, ...prev].slice(0, 5));
@@ -195,7 +205,7 @@ export default function FarmerCreateDrawer({
               {group.district && (
                 <Typography sx={{ fontSize: 12, opacity: 0.85 }}>
                   · {group.district.name}
-                  {group.village ? `, ${group.village}` : ""}
+                  {group.epa ? `, ${group.epa}` : ""}
                 </Typography>
               )}
             </Stack>
@@ -481,6 +491,35 @@ export default function FarmerCreateDrawer({
         </FormSection>
 
         <FormSection
+          icon={LocationOnIcon}
+          title="Location"
+          description="District is inherited from the group. Pick the customary chain (TA → GVH → Village) and an extension Section. Section is optional when the village has no pivot row."
+        >
+          <LocationCascade
+            lockDistrict
+            value={{
+              district_id: group.district?.id ?? null,
+              ta_id: watch("ta_id") || null,
+              gvh_id: watch("gvh_id") || null,
+              village_id: watch("village_id") || null,
+              section_id: watch("section_id") || null,
+            }}
+            onChange={(next) => {
+              setValue("ta_id", next.ta_id ?? "", { shouldDirty: true });
+              setValue("gvh_id", next.gvh_id ?? "", { shouldDirty: true });
+              setValue("village_id", next.village_id ?? "", { shouldDirty: true });
+              setValue("section_id", next.section_id ?? "", { shouldDirty: true });
+            }}
+            errors={{
+              ta_id: errors.ta_id?.message,
+              gvh_id: errors.gvh_id?.message,
+              village_id: errors.village_id?.message,
+              section_id: errors.section_id?.message,
+            }}
+          />
+        </FormSection>
+
+        <FormSection
           icon={StarIcon}
           title="Role (optional)"
           description="Tag this farmer as the group's chairperson, secretary, or treasurer. Only one member can hold each role."
@@ -562,6 +601,10 @@ export default function FarmerCreateDrawer({
 function blankValues(groupId: string): FarmerFormValues {
   return {
     group_id: groupId,
+    ta_id: "",
+    gvh_id: "",
+    village_id: "",
+    section_id: "",
     full_name: "",
     national_id: "",
     phone: "",

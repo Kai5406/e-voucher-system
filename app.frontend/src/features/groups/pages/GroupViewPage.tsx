@@ -409,9 +409,9 @@ export default function GroupViewPage() {
           name: group.name,
           group_code: group.group_code,
           district: group.district
-            ? { name: group.district.name, code: group.district.code }
+            ? { id: group.district.id, name: group.district.name, code: group.district.code }
             : null,
-          village: group.village?.name ?? null,
+          epa: group.epa?.name ?? null,
           farmers_count: stats.total,
           max_members: group.max_members,
         }}
@@ -586,13 +586,8 @@ function IdentityCard({ group }: { group: GroupRecord }) {
           )}
         </Box>
         <Box>
-          <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
-            Village{group.section ? " · Section" : ""}
-          </Typography>
-          <Typography sx={{ fontSize: 13.5 }}>
-            {group.village?.name ?? "—"}
-            {group.section ? ` · ${group.section.name}` : ""}
-          </Typography>
+          <Typography sx={{ fontSize: 11, color: "text.secondary" }}>EPA</Typography>
+          <Typography sx={{ fontSize: 13.5 }}>{group.epa?.name ?? "—"}</Typography>
         </Box>
         {group.validated_at && (
           <>
