@@ -1,5 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminUnits\DistrictController as AdminDistrictController;
+use App\Http\Controllers\Api\V1\AdminUnits\EpaController;
+use App\Http\Controllers\Api\V1\AdminUnits\GvhController;
+use App\Http\Controllers\Api\V1\AdminUnits\RegionController;
+use App\Http\Controllers\Api\V1\AdminUnits\SectionController;
+use App\Http\Controllers\Api\V1\AdminUnits\TaController;
+use App\Http\Controllers\Api\V1\AdminUnits\VillageController;
 use App\Http\Controllers\Api\V1\AgroDealerController;
 use App\Http\Controllers\Api\V1\AuditController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -16,7 +23,16 @@ use App\Http\Controllers\Api\V1\SeasonController;
 use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\VoucherController;
+use App\Models\ExtensionPlanningArea;
+use App\Models\GroupVillageHead;
+use App\Models\TraditionalAuthority;
 use Illuminate\Support\Facades\Route;
+
+// Route-bind the short slug names — Laravel can't infer the model from
+// `{epa}`/`{ta}`/`{gvh}` because the camel-cased class names don't match.
+Route::bind('epa', fn (string $value): ExtensionPlanningArea => ExtensionPlanningArea::query()->findOrFail($value));
+Route::bind('ta', fn (string $value): TraditionalAuthority => TraditionalAuthority::query()->findOrFail($value));
+Route::bind('gvh', fn (string $value): GroupVillageHead => GroupVillageHead::query()->findOrFail($value));
 
 /*
  * All authenticated routes are gated by Spatie `permission:X` middleware.
@@ -54,6 +70,65 @@ Route::prefix('v1')->group(function () {
             Route::get('villages', [LocationLookupController::class, 'villages']);
             Route::get('sections', [LocationLookupController::class, 'sections']);
             Route::get('sections-for-village', [LocationLookupController::class, 'sectionsForVillage']);
+        });
+
+        // ── Admin units CRUD ───────────────────────────────────────────
+        // Full-fat admin for the reference tree: Region → District → EPA →
+        // (TA → GVH → Village) + Section, with section_village pivot.
+        // Reads are open to anyone with `locations.view`; writes require
+        // `locations.update`. Admins curate this data; rolling back a bad
+        // edit is just a re-run of `db:seed --class=AdminUnitsSeeder`.
+        Route::middleware('permission:locations.view')->prefix('admin-units')->group(function () {
+            Route::get('regions', [RegionController::class, 'index']);
+            Route::get('regions/{region}', [RegionController::class, 'show']);
+            Route::get('districts', [AdminDistrictController::class, 'index']);
+            Route::get('districts/{district}', [AdminDistrictController::class, 'show']);
+            Route::get('epas', [EpaController::class, 'index']);
+            Route::get('epas/{epa}', [EpaController::class, 'show']);
+            Route::get('tas', [TaController::class, 'index']);
+            Route::get('tas/{ta}', [TaController::class, 'show']);
+            Route::get('gvhs', [GvhController::class, 'index']);
+            Route::get('gvhs/{gvh}', [GvhController::class, 'show']);
+            Route::get('villages', [VillageController::class, 'index']);
+            Route::get('villages/{village}', [VillageController::class, 'show']);
+            Route::get('sections', [SectionController::class, 'index']);
+            Route::get('sections/{section}', [SectionController::class, 'show']);
+        });
+        Route::middleware('permission:locations.update')->prefix('admin-units')->group(function () {
+            Route::post('regions', [RegionController::class, 'store']);
+            Route::put('regions/{region}', [RegionController::class, 'update']);
+            Route::patch('regions/{region}', [RegionController::class, 'update']);
+            Route::delete('regions/{region}', [RegionController::class, 'destroy']);
+
+            Route::post('districts', [AdminDistrictController::class, 'store']);
+            Route::put('districts/{district}', [AdminDistrictController::class, 'update']);
+            Route::patch('districts/{district}', [AdminDistrictController::class, 'update']);
+            Route::delete('districts/{district}', [AdminDistrictController::class, 'destroy']);
+
+            Route::post('epas', [EpaController::class, 'store']);
+            Route::put('epas/{epa}', [EpaController::class, 'update']);
+            Route::patch('epas/{epa}', [EpaController::class, 'update']);
+            Route::delete('epas/{epa}', [EpaController::class, 'destroy']);
+
+            Route::post('tas', [TaController::class, 'store']);
+            Route::put('tas/{ta}', [TaController::class, 'update']);
+            Route::patch('tas/{ta}', [TaController::class, 'update']);
+            Route::delete('tas/{ta}', [TaController::class, 'destroy']);
+
+            Route::post('gvhs', [GvhController::class, 'store']);
+            Route::put('gvhs/{gvh}', [GvhController::class, 'update']);
+            Route::patch('gvhs/{gvh}', [GvhController::class, 'update']);
+            Route::delete('gvhs/{gvh}', [GvhController::class, 'destroy']);
+
+            Route::post('villages', [VillageController::class, 'store']);
+            Route::put('villages/{village}', [VillageController::class, 'update']);
+            Route::patch('villages/{village}', [VillageController::class, 'update']);
+            Route::delete('villages/{village}', [VillageController::class, 'destroy']);
+
+            Route::post('sections', [SectionController::class, 'store']);
+            Route::put('sections/{section}', [SectionController::class, 'update']);
+            Route::patch('sections/{section}', [SectionController::class, 'update']);
+            Route::delete('sections/{section}', [SectionController::class, 'destroy']);
         });
 
         // ── Groups ──────────────────────────────────────────────────────

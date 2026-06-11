@@ -7,7 +7,7 @@ export const permissionsResource: ResourceConfig = {
   routeBase: "permissions",
   label: { singular: "Permission", plural: "Roles & Permissions" },
   icon: LockIcon,
-  navGroup: "administration",
+  navGroup: "identity-access-management",
   navSort: 1,
   permissions: ["roles.view"],
   pages: {

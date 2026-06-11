@@ -10,7 +10,7 @@ export const usersResource: ResourceConfig = {
   routeBase: "users",
   label: { singular: "User", plural: "Users" },
   icon: AdminPanelSettingsIcon,
-  navGroup: "administration",
+  navGroup: "identity-access-management",
   navSort: 0,
   permissions: ["users.view"],
   pages: {

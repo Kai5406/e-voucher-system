@@ -1,4 +1,13 @@
 import type { ResourceConfig } from "./types";
+import {
+  adminDistrictsResource,
+  epasResource,
+  gvhsResource,
+  regionsResource,
+  sectionsResource,
+  tasResource,
+  villagesResource,
+} from "../features/admin-units";
 import { dealersResource } from "../features/dealers/resource";
 import { farmersResource } from "../features/farmers/resource";
 import { groupsResource } from "../features/groups/resource";
@@ -20,4 +29,13 @@ export const resources: ResourceConfig[] = [
   redemptionsResource,
   usersResource,
   permissionsResource,
+  // Admin units — Administration group, sorted after Users + Permissions
+  // (navSort 20–26 keeps them at the bottom of the nav drawer).
+  regionsResource,
+  adminDistrictsResource,
+  epasResource,
+  tasResource,
+  gvhsResource,
+  villagesResource,
+  sectionsResource,
 ];
