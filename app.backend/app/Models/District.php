@@ -5,14 +5,20 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Read-only reference data — the 28 Malawi districts. Seeded once from
- * `database/data/districts.csv`. Provides the canonical district `code`
- * (e.g. `LL`) and Ministry of Finance `vote_code` (e.g. `911`) that show
- * up on every farmer and group record.
+ * Read-only reference data — the 7 SAPP II agricultural districts (BLK,
+ * LLE, LLW, DAE, DAW, MZN, MZS). Sourced from the FISP registration DB
+ * via `admin-units:sync-from-fisp` and seeded by AdminUnitsSeeder.
+ *
+ * Note: Lilongwe East/West, Dowa East/West, and Mzimba North/South are
+ * agricultural-district splits of a single Ministry of Finance vote line,
+ * so `vote_code` is no longer unique on this table — the splits share
+ * their parent vote.
  */
-#[Fillable(['code', 'vote_code', 'name', 'sort_order'])]
+#[Fillable(['region_id', 'code', 'vote_code', 'name', 'sort_order'])]
 class District extends Model
 {
     use HasUuids;
@@ -25,5 +31,20 @@ class District extends Model
         return [
             'sort_order' => 'integer',
         ];
+    }
+
+    public function region(): BelongsTo
+    {
+        return $this->belongsTo(Region::class);
+    }
+
+    public function extensionPlanningAreas(): HasMany
+    {
+        return $this->hasMany(ExtensionPlanningArea::class);
+    }
+
+    public function traditionalAuthorities(): HasMany
+    {
+        return $this->hasMany(TraditionalAuthority::class);
     }
 }

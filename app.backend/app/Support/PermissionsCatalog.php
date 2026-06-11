@@ -129,6 +129,13 @@ class PermissionsCatalog
                 'update' => 'audit.update',
                 'actions' => [],
             ],
+            [
+                'key' => 'locations',
+                'label' => 'Admin units (regions, districts, EPAs, TAs, GVHs, villages, sections)',
+                'view' => 'locations.view',
+                'update' => 'locations.update',
+                'actions' => [],
+            ],
         ];
     }
 

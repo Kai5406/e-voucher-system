@@ -99,6 +99,26 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        /*
+        | Read-only connection to the FISP registration database. Used only by
+        | the `admin-units:sync-from-fisp` artisan command to refresh the
+        | committed CSVs under database/data/admin_units/. Same credentials
+        | as the primary pgsql connection; only the database name differs.
+        */
+        'fisp' => [
+            'driver' => 'pgsql',
+            'host' => env('FISP_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('FISP_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('FISP_DB_DATABASE', 'fisp_registration_db2'),
+            'username' => env('FISP_DB_USERNAME', env('DB_USERNAME', 'postgres')),
+            'password' => env('FISP_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

@@ -36,7 +36,7 @@ class DemoDataSeeder extends Seeder
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
         $this->call(PermissionsSeeder::class);
-        $this->call(DistrictsSeeder::class);
+        $this->call(AdminUnitsSeeder::class);
 
         $admin = $this->ensureUser('System Admin', 'admin@e-voucher.gov.mw', 'admin');
         $officer = $this->ensureUser('Linda Mhone', 'officer@e-voucher.gov.mw', 'officer');
@@ -86,24 +86,23 @@ class DemoDataSeeder extends Seeder
                 ],
             ]);
 
-        // Districts come from the seeded reference table (DistrictsSeeder above).
-        // Names mirror the official Ministry of Finance list ("M'mbelwa" was
-        // historically called "Mzimba").
+        // Districts come from AdminUnitsSeeder above — 7 agricultural
+        // districts (BLK, LLE, LLW, DAE, DAW, MZN, MZS).
         $districtByName = District::query()->pluck('id', 'name');
 
         $groupService = new GroupService;
         // Each row: [name, type, district name, EPA, section,
         //            chair (n/id/phone), secretary (n/id/phone), treasurer (n/id/phone)]
         $groupSpecs = [
-            ['Chimwemwe Club', 'CLUB', 'Lilongwe', 'Area 18', 'Kawale',
+            ['Chimwemwe Club', 'CLUB', 'Lilongwe West', 'Area 18', 'Kawale',
                 'Mary Banda', 'AB12CD34', '0999000111',
                 'Grace Phiri', 'AB12CD35', '0999000112',
                 'James Mhone', 'AB12CD36', '0999000113'],
-            ['Tiyeni Cooperative', 'COOP', 'Lilongwe', 'Mitundu', 'Mtsiriza',
+            ['Tiyeni Cooperative', 'COOP', 'Lilongwe East', 'Mitundu', 'Mtsiriza',
                 'Peter Phiri', 'MN56OP78', '0888123456',
                 'Sarah Nkhoma', 'MN56OP79', '0888123457',
                 'Daniel Banda', 'MN56OP80', '0888123458'],
-            ['Mphunzitsi Club', 'CLUB', 'Dowa', 'Mvera', 'Mponela',
+            ['Mphunzitsi Club', 'CLUB', 'Dowa West', 'Mvera', 'Mponela',
                 'James Chirwa', 'PL98YT76', '0998765432',
                 'Ruth Tembo', 'PL98YT77', '0998765433',
                 'Samuel Phiri', 'PL98YT78', '0998765434'],
@@ -111,7 +110,7 @@ class DemoDataSeeder extends Seeder
                 'Esther Nkhoma', 'XR45TT11', '0992223344',
                 'Margaret Banda', 'XR45TT12', '0992223345',
                 'Joseph Phiri', 'XR45TT13', '0992223346'],
-            ['Kufunda Club', 'CLUB', "M'mbelwa", 'Choma', 'Embangweni',
+            ['Kufunda Club', 'CLUB', 'Mzimba North', 'Choma', 'Embangweni',
                 'Chimwemwe Nyirenda', 'LQ77NN22', '0993334455',
                 'Janet Mwale', 'LQ77NN23', '0993334456',
                 'Stephen Chirwa', 'LQ77NN24', '0993334457'],
@@ -160,8 +159,8 @@ class DemoDataSeeder extends Seeder
         }
 
         $dealerSpecs = [
-            ['Lilongwe Agri Supplies', 'Patrick Banda', 'Lilongwe', 'Area 18', 'Kawale', 'SMARTPHONE', 'ACCREDITED', $dealerUser->id],
-            ['Dowa Farm Shop', 'Peter Mphande', 'Dowa', 'Mvera', 'Mponela', 'SMARTPHONE', 'ACCREDITED', null],
+            ['Lilongwe Agri Supplies', 'Patrick Banda', 'Lilongwe West', 'Area 18', 'Kawale', 'SMARTPHONE', 'ACCREDITED', $dealerUser->id],
+            ['Dowa Farm Shop', 'Peter Mphande', 'Dowa West', 'Mvera', 'Mponela', 'SMARTPHONE', 'ACCREDITED', null],
         ];
         $dealers = [];
         foreach ($dealerSpecs as $i => [$shop, $owner, $district, $epa, $section, $device, $acc, $userId]) {

@@ -46,10 +46,12 @@ expect()->extend('toBeOne', function () {
 */
 
 /**
- * Idempotently create + return the Lilongwe district row used by most
- * test fixtures. Tests that need other districts can call testDistrict('BT', 'Blantyre', '902').
+ * Idempotently create + return the Lilongwe West district row used by most
+ * test fixtures. The 7 valid agricultural districts are BLK, LLE, LLW,
+ * DAE, DAW, MZN, MZS — see AdminUnitsSeeder. Tests that need other
+ * districts call testDistrict('BLK', 'Balaka', '901') etc.
  */
-function testDistrict(string $code = 'LL', string $name = 'Lilongwe', string $voteCode = '911'): District
+function testDistrict(string $code = 'LLW', string $name = 'Lilongwe West', string $voteCode = '911'): District
 {
     return District::firstOrCreate(
         ['code' => $code],

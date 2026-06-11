@@ -165,7 +165,7 @@ test('groups export contains the group row', function () {
 
     expect($body)->toContain('Group code')
         ->and($body)->toContain('Chimwemwe Club')
-        ->and($body)->toContain('Lilongwe');
+        ->and($body)->toContain('Lilongwe West');
 });
 
 test('dealers export contains the dealer row', function () {

@@ -43,12 +43,12 @@ it('stats index returns programme-wide rollups', function () {
 });
 
 it('breakdowns endpoint resolves district names through the reference FK', function () {
-    $lilongwe = testDistrict();
-    $blantyre = testDistrict('BT', 'Blantyre', '902');
+    $lilongwe = testDistrict(); // LLW Lilongwe West
+    $balaka = testDistrict('BLK', 'Balaka', '901');
 
     Group::create(array_merge([
-        'group_code' => 'GR-LL1',
-        'name' => 'LL Club',
+        'group_code' => 'GR-LLW1',
+        'name' => 'LLW Club',
         'type' => 'CLUB',
         'district_id' => $lilongwe->id,
         'epa' => 'A',
@@ -57,10 +57,10 @@ it('breakdowns endpoint resolves district names through the reference FK', funct
     ], testGroupLeaders()));
 
     Group::create(array_merge([
-        'group_code' => 'GR-BT1',
-        'name' => 'BT Coop',
+        'group_code' => 'GR-BLK1',
+        'name' => 'BLK Coop',
         'type' => 'COOP',
-        'district_id' => $blantyre->id,
+        'district_id' => $balaka->id,
         'epa' => 'B',
         'status' => 'ACTIVE',
         'max_members' => 25,
@@ -87,7 +87,7 @@ it('breakdowns endpoint resolves district names through the reference FK', funct
     ]));
 
     // Farmer rows so validation_status + allocation_status keys are populated.
-    $llGroup = Group::where('group_code', 'GR-LL1')->first();
+    $llGroup = Group::where('group_code', 'GR-LLW1')->first();
     Farmer::create([
         'group_id' => $llGroup->id, 'farmer_code' => 'F1', 'full_name' => 'F1',
         'national_id' => 'N1', 'phone' => '01', 'gender' => 'M', 'age' => 30,
@@ -99,8 +99,8 @@ it('breakdowns endpoint resolves district names through the reference FK', funct
         ->assertOk();
 
     $rows = collect($response->json('data.groups_by_district'))->keyBy('district');
-    expect($rows)->toHaveKeys(['Lilongwe', 'Blantyre', 'Unknown']);
-    expect($rows['Lilongwe']['count'])->toBe(1);
-    expect($rows['Blantyre']['count'])->toBe(1);
+    expect($rows)->toHaveKeys(['Lilongwe West', 'Balaka', 'Unknown']);
+    expect($rows['Lilongwe West']['count'])->toBe(1);
+    expect($rows['Balaka']['count'])->toBe(1);
     expect($rows['Unknown']['count'])->toBe(1);
 });

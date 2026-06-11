@@ -31,10 +31,12 @@ class PermissionsService
             'dashboards.view',
             'reports.view',
             'audit.view',
+            'locations.view',
         ],
         'dealer' => [
             'vouchers.view',
             'redemptions.create',
+            'locations.view',
         ],
         'mne' => [
             'groups.view',
@@ -47,6 +49,7 @@ class PermissionsService
             'dashboards.view',
             'reports.view',
             'audit.view',
+            'locations.view',
         ],
     ];
 

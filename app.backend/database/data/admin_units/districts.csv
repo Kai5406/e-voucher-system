@@ -1,0 +1,8 @@
+id,region_id,code,name
+1f4d9d38-0ecd-50c3-9944-3192316327e9,79d75af0-37cb-5353-bc38-d6e6d3eee9ef,BLK,Balaka
+0d325adf-e6a5-5160-9fa3-15ced4ad53b1,3a170fea-da43-551a-81c4-91540e8d8a03,DAE,"Dowa East"
+473110c7-e133-512e-96ca-3f07136370b8,3a170fea-da43-551a-81c4-91540e8d8a03,DAW,"Dowa West"
+109fc935-0db4-5e81-a01f-2fd2cb0e1d21,3a170fea-da43-551a-81c4-91540e8d8a03,LLE,"Lilongwe East"
+f9689795-27d1-5495-b0f6-5807ecafc1be,3a170fea-da43-551a-81c4-91540e8d8a03,LLW,"Lilongwe West"
+15cd67d5-db04-571d-a0d6-1ace99166c6c,e710c0e7-fc4d-547f-971a-c5b0a44d0649,MZN,"Mzimba North"
+8dfe4aaf-107b-5379-a36b-7b6391b0b5c7,e710c0e7-fc4d-547f-971a-c5b0a44d0649,MZS,"Mzimba South"

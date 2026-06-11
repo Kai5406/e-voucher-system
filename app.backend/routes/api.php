@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\FarmerController;
 use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\LocationLookupController;
 use App\Http\Controllers\Api\V1\PackageController;
 use App\Http\Controllers\Api\V1\PermissionMatrixController;
 use App\Http\Controllers\Api\V1\RedemptionController;
@@ -39,6 +40,21 @@ Route::prefix('v1')->group(function () {
         // Lives outside the permission-gated module groups: any authenticated
         // user filling a form needs to pick a district.
         Route::get('districts', [DistrictController::class, 'index']);
+
+        // ── Admin units lookup (read-only cascade) ──────────────────────
+        // Drives the cascading-dropdown widget shared by Group/Farmer/Dealer
+        // forms. Gated by `locations.view` (granted to officer/dealer/mne
+        // out of the box).
+        Route::middleware('permission:locations.view')->prefix('locations')->group(function () {
+            Route::get('regions', [LocationLookupController::class, 'regions']);
+            Route::get('districts', [LocationLookupController::class, 'districts']);
+            Route::get('epas', [LocationLookupController::class, 'epas']);
+            Route::get('tas', [LocationLookupController::class, 'tas']);
+            Route::get('gvhs', [LocationLookupController::class, 'gvhs']);
+            Route::get('villages', [LocationLookupController::class, 'villages']);
+            Route::get('sections', [LocationLookupController::class, 'sections']);
+            Route::get('sections-for-village', [LocationLookupController::class, 'sectionsForVillage']);
+        });
 
         // ── Groups ──────────────────────────────────────────────────────
         // Export route MUST be registered before `groups/{group}` so the

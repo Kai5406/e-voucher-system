@@ -37,9 +37,8 @@ function seedReportFixture(): array
 {
     $season = Season::create(['name' => '2025/26', 'year' => 2025, 'is_active' => true]);
 
-    $lilongwe = testDistrict();
-    // M'mbelwa is the official Ministry name for what was historically Mzimba.
-    $mzimba = testDistrict('MZ', "M'mbelwa", '915');
+    $lilongwe = testDistrict(); // LLW Lilongwe West
+    $mzimba = testDistrict('MZN', 'Mzimba North', '915');
 
     $groupA = (new GroupService)->create(array_merge([
         'name' => 'Lilongwe Club',
@@ -127,8 +126,8 @@ it('returns district reach with totals and rows', function () {
     expect($response->json('data.totals.redemption_rate'))->toBe(50);
 
     $rows = collect($response->json('data.rows'))->keyBy('district');
-    expect($rows['Lilongwe']['farmers'])->toBe(2);
-    expect($rows["M'mbelwa"]['farmers'])->toBe(1);
+    expect($rows['Lilongwe West']['farmers'])->toBe(2);
+    expect($rows['Mzimba North']['farmers'])->toBe(1);
 });
 
 it('returns voucher funnel stages with package breakdown', function () {
@@ -181,9 +180,9 @@ it('returns validation pipeline per district', function () {
         ->assertOk();
 
     $rows = collect($response->json('data.rows'))->keyBy('district');
-    expect($rows['Lilongwe']['validated'])->toBe(1);
-    expect($rows['Lilongwe']['pending'])->toBe(1);
-    expect($rows["M'mbelwa"]['rejected'])->toBe(1);
+    expect($rows['Lilongwe West']['validated'])->toBe(1);
+    expect($rows['Lilongwe West']['pending'])->toBe(1);
+    expect($rows['Mzimba North']['rejected'])->toBe(1);
 
     expect($response->json('data.totals.validated'))->toBe(1);
     expect($response->json('data.totals.pending'))->toBe(1);
