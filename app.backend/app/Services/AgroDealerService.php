@@ -24,6 +24,13 @@ class AgroDealerService
             }
             $dealer->save();
 
+            Auditor::log(
+                'dealer.created',
+                $dealer,
+                ['shop_name' => $dealer->shop_name, 'shop_code' => $dealer->shop_code],
+                $registeredBy,
+            );
+
             return $dealer;
         });
     }
@@ -34,8 +41,11 @@ class AgroDealerService
     public function update(AgroDealer $dealer, array $data): AgroDealer
     {
         return DB::transaction(function () use ($dealer, $data): AgroDealer {
+            Auditor::track($dealer);
             $dealer->fill($data);
             $dealer->save();
+
+            Auditor::logChange('dealer.updated', $dealer);
 
             return $dealer;
         });
@@ -43,6 +53,10 @@ class AgroDealerService
 
     public function delete(AgroDealer $dealer): void
     {
+        Auditor::log('dealer.deleted', $dealer, [
+            'shop_name' => $dealer->shop_name,
+            'shop_code' => $dealer->shop_code,
+        ]);
         $dealer->delete();
     }
 

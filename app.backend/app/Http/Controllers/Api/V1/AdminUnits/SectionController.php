@@ -54,6 +54,7 @@ class SectionController extends Controller
         unset($data['village_ids']);
 
         $section = Section::create($data);
+        $this->units->logCreated($section);
         if (! empty($villageIds)) {
             $section->villages()->sync($villageIds);
         }

@@ -22,6 +22,12 @@ class PackageService
 
             $this->syncItems($package, $data['items']);
 
+            Auditor::log('package.created', $package, [
+                'name' => $package->name,
+                'type' => $package->type,
+                'item_count' => count($data['items']),
+            ]);
+
             return $package->load('items');
         });
     }
@@ -32,12 +38,17 @@ class PackageService
     public function update(Package $package, array $data): Package
     {
         return DB::transaction(function () use ($package, $data): Package {
+            Auditor::track($package);
             $package->fill([
                 'season_id' => $data['season_id'],
                 'name' => $data['name'],
                 'type' => $data['type'],
                 'is_active' => $data['is_active'] ?? $package->is_active,
             ])->save();
+
+            Auditor::logChange('package.updated', $package, extraMeta: [
+                'item_count' => count($data['items']),
+            ]);
 
             $package->items()->delete();
             $this->syncItems($package, $data['items']);
@@ -48,6 +59,10 @@ class PackageService
 
     public function delete(Package $package): void
     {
+        Auditor::log('package.deleted', $package, [
+            'name' => $package->name,
+            'type' => $package->type,
+        ]);
         $package->delete();
     }
 

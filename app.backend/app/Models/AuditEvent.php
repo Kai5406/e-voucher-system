@@ -10,7 +10,11 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 #[Fillable([
     'action',
+    'outcome',
+    'module',
     'actor_id',
+    'session_id',
+    'actor_role',
     'subject_type',
     'subject_id',
     'subject_label',
@@ -21,6 +25,10 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class AuditEvent extends Model
 {
     use HasUuids;
+
+    public const OUTCOME_SUCCESS = 'success';
+
+    public const OUTCOME_FAILURE = 'failure';
 
     public $timestamps = false;
 

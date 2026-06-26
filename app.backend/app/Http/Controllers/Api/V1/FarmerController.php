@@ -11,6 +11,7 @@ use App\Http\Requests\Api\V1\UpdateFarmerRequest;
 use App\Http\Resources\FarmerResource;
 use App\Models\Farmer;
 use App\Services\AllocationStatusService;
+use App\Services\Auditor;
 use App\Services\CsvExporter;
 use App\Services\FarmerService;
 use Illuminate\Database\Eloquent\Builder;
@@ -187,6 +188,8 @@ class FarmerController extends Controller
      */
     public function export(Request $request): StreamedResponse
     {
+        Auditor::log('export.farmers', null, ['filters' => $request->query()]);
+
         return $this->csv->stream($this->filteredQuery($request), [
             'Code' => fn (Farmer $f) => $f->farmer_code,
             'Full name' => fn (Farmer $f) => $f->full_name,

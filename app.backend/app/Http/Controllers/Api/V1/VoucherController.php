@@ -8,6 +8,7 @@ use App\Http\Resources\VoucherResource;
 use App\Models\AgroDealer;
 use App\Models\Redemption;
 use App\Models\Voucher;
+use App\Services\Auditor;
 use App\Services\CsvExporter;
 use App\Services\VoucherService;
 use Illuminate\Database\Eloquent\Builder;
@@ -324,6 +325,8 @@ class VoucherController extends Controller
      */
     public function export(Request $request): StreamedResponse
     {
+        Auditor::log('export.vouchers', null, ['filters' => $request->query()]);
+
         return $this->csv->stream($this->filteredQuery($request), [
             'Voucher code' => fn (Voucher $v) => $v->voucher_code,
             'Status' => fn (Voucher $v) => $v->status,

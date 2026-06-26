@@ -41,6 +41,7 @@ class RegionController extends Controller
     public function store(StoreRegionRequest $request): JsonResponse
     {
         $region = Region::create($request->validated());
+        $this->units->logCreated($region);
 
         return RegionResource::make($region->loadCount('districts'))->response()->setStatusCode(201);
     }

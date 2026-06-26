@@ -58,6 +58,7 @@ class AdminUnitService
         $this->guardAgainstDependents('region', [
             'districts' => $region->districts()->count(),
         ]);
+        Auditor::log('admin_unit.region_deleted', $region, ['name' => $region->name, 'code' => $region->code]);
         $region->delete();
     }
 
@@ -69,6 +70,7 @@ class AdminUnitService
             'groups' => Group::query()->where('district_id', $district->id)->count(),
             'agro-dealers' => AgroDealer::query()->where('district_id', $district->id)->count(),
         ]);
+        Auditor::log('admin_unit.district_deleted', $district, ['name' => $district->name, 'code' => $district->code]);
         $district->delete();
     }
 
@@ -79,6 +81,7 @@ class AdminUnitService
             'groups' => Group::query()->where('epa_id', $epa->id)->count(),
             'agro-dealers' => AgroDealer::query()->where('epa_id', $epa->id)->count(),
         ]);
+        Auditor::log('admin_unit.epa_deleted', $epa, ['name' => $epa->name, 'code' => $epa->code]);
         $epa->delete();
     }
 
@@ -88,6 +91,7 @@ class AdminUnitService
             'GVHs' => $ta->groupVillageHeads()->count(),
             'farmers' => Farmer::query()->where('ta_id', $ta->id)->count(),
         ]);
+        Auditor::log('admin_unit.ta_deleted', $ta, ['name' => $ta->name, 'code' => $ta->code]);
         $ta->delete();
     }
 
@@ -97,6 +101,7 @@ class AdminUnitService
             'villages' => $gvh->villages()->count(),
             'farmers' => Farmer::query()->where('gvh_id', $gvh->id)->count(),
         ]);
+        Auditor::log('admin_unit.gvh_deleted', $gvh, ['name' => $gvh->name, 'code' => $gvh->code]);
         $gvh->delete();
     }
 
@@ -105,6 +110,7 @@ class AdminUnitService
         $this->guardAgainstDependents('village', [
             'farmers' => Farmer::query()->where('village_id', $village->id)->count(),
         ]);
+        Auditor::log('admin_unit.village_deleted', $village, ['name' => $village->name, 'code' => $village->code]);
         $village->sections()->detach();
         $village->delete();
     }
@@ -114,30 +120,56 @@ class AdminUnitService
         $this->guardAgainstDependents('section', [
             'farmers' => Farmer::query()->where('section_id', $section->id)->count(),
         ]);
+        Auditor::log('admin_unit.section_deleted', $section, ['name' => $section->name, 'code' => $section->code]);
         $section->villages()->detach();
         $section->delete();
     }
 
     /**
-     * @param  array<int, string>  $villageIds
+     * Snake-cased classname to action prefix (admin_unit.<X>_created etc.).
      */
-    public function syncVillages(Section $section, array $villageIds): Section
-    {
-        $section->villages()->sync($villageIds);
+    private const ACTION_KEYS = [
+        Region::class => 'region',
+        District::class => 'district',
+        ExtensionPlanningArea::class => 'epa',
+        TraditionalAuthority::class => 'ta',
+        GroupVillageHead::class => 'gvh',
+        Village::class => 'village',
+        Section::class => 'section',
+    ];
 
-        return $section->fresh();
+    /**
+     * Audit a fresh admin-unit row. Call AFTER `create()` so the row has an ID.
+     */
+    public function logCreated(Model $model): void
+    {
+        $key = self::ACTION_KEYS[$model::class] ?? null;
+        if (! $key) {
+            return;
+        }
+        Auditor::log("admin_unit.{$key}_created", $model, [
+            'name' => $model->getAttribute('name'),
+            'code' => $model->getAttribute('code'),
+        ]);
     }
 
     /**
-     * Fill + save a model. Centralised so future audit hooks land in one
-     * place rather than scattered across seven controllers.
+     * Fill + save a model and log a structured field-level diff. Centralised so
+     * future audit hooks land in one place rather than scattered across seven
+     * controllers.
      *
      * @param  array<string, mixed>  $data
      */
     public function save(Model $model, array $data): Model
     {
+        Auditor::track($model);
         $model->fill($data);
         $model->save();
+
+        $key = self::ACTION_KEYS[$model::class] ?? null;
+        if ($key) {
+            Auditor::logChange("admin_unit.{$key}_updated", $model);
+        }
 
         return $model;
     }

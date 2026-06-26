@@ -9,6 +9,7 @@ use App\Http\Resources\GroupResource;
 use App\Models\Group;
 use App\Models\Voucher;
 use App\Services\AllocationStatusService;
+use App\Services\Auditor;
 use App\Services\CsvExporter;
 use App\Services\GroupService;
 use Illuminate\Database\Eloquent\Builder;
@@ -167,6 +168,8 @@ class GroupController extends Controller
      */
     public function export(Request $request): StreamedResponse
     {
+        Auditor::log('export.groups', null, ['filters' => $request->query()]);
+
         return $this->csv->stream($this->filteredQuery($request), [
             'Group code' => fn (Group $g) => $g->group_code,
             'Name' => fn (Group $g) => $g->name,

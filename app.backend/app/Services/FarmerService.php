@@ -37,10 +37,11 @@ class FarmerService
     public function update(Farmer $farmer, array $data): Farmer
     {
         return DB::transaction(function () use ($farmer, $data): Farmer {
+            Auditor::track($farmer);
             $farmer->fill($data);
             $farmer->save();
 
-            Auditor::log('farmer.updated', $farmer);
+            Auditor::logChange('farmer.updated', $farmer);
 
             return $farmer;
         });

@@ -17,7 +17,14 @@ class SeasonService
                 Season::where('is_active', true)->update(['is_active' => false]);
             }
 
-            return Season::create($data);
+            $season = Season::create($data);
+            Auditor::log('season.created', $season, [
+                'name' => $season->name,
+                'year' => $season->year,
+                'is_active' => (bool) $season->is_active,
+            ]);
+
+            return $season;
         });
     }
 
@@ -30,8 +37,11 @@ class SeasonService
             if (! empty($data['is_active']) && ! $season->is_active) {
                 Season::where('is_active', true)->update(['is_active' => false]);
             }
+            Auditor::track($season);
             $season->fill($data);
             $season->save();
+
+            Auditor::logChange('season.updated', $season);
 
             return $season;
         });
@@ -39,6 +49,10 @@ class SeasonService
 
     public function delete(Season $season): void
     {
+        Auditor::log('season.deleted', $season, [
+            'name' => $season->name,
+            'year' => $season->year,
+        ]);
         $season->delete();
     }
 }

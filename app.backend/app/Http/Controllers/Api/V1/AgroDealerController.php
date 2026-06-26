@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\UpdateAgroDealerRequest;
 use App\Http\Resources\AgroDealerResource;
 use App\Models\AgroDealer;
 use App\Services\AgroDealerService;
+use App\Services\Auditor;
 use App\Services\CsvExporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -118,6 +119,8 @@ class AgroDealerController extends Controller
      */
     public function export(Request $request): StreamedResponse
     {
+        Auditor::log('export.dealers', null, ['filters' => $request->query()]);
+
         return $this->csv->stream($this->filteredQuery($request), [
             'Shop code' => fn (AgroDealer $d) => $d->shop_code,
             'Shop name' => fn (AgroDealer $d) => $d->shop_name,

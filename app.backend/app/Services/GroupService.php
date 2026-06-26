@@ -38,10 +38,11 @@ class GroupService
     public function update(Group $group, array $data): Group
     {
         return DB::transaction(function () use ($group, $data): Group {
+            Auditor::track($group);
             $group->fill($data);
             $group->save();
 
-            Auditor::log('group.updated', $group);
+            Auditor::logChange('group.updated', $group);
 
             return $group;
         });

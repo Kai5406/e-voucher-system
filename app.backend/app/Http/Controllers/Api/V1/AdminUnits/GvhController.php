@@ -52,6 +52,7 @@ class GvhController extends Controller
     public function store(StoreGvhRequest $request): JsonResponse
     {
         $gvh = GroupVillageHead::create($request->validated());
+        $this->units->logCreated($gvh);
         $gvh->load(['traditionalAuthority.district'])->loadCount('villages');
 
         return GvhResource::make($gvh)->response()->setStatusCode(201);

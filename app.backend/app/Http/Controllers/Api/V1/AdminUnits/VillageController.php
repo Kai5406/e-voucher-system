@@ -61,6 +61,7 @@ class VillageController extends Controller
         unset($data['section_ids']);
 
         $village = Village::create($data);
+        $this->units->logCreated($village);
         if (! empty($sectionIds)) {
             $village->sections()->sync($sectionIds);
         }

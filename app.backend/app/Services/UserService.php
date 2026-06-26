@@ -23,6 +23,11 @@ class UserService
 
             $user->syncRoles($data['roles']);
 
+            Auditor::log('user.created', $user, [
+                'email' => $user->email,
+                'roles' => array_values($data['roles']),
+            ]);
+
             return $user;
         });
     }
@@ -35,6 +40,9 @@ class UserService
     public function update(User $user, array $data): User
     {
         return DB::transaction(function () use ($user, $data): User {
+            $rolesBefore = $user->getRoleNames()->all();
+
+            Auditor::track($user);
             $user->fill([
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -45,7 +53,17 @@ class UserService
             }
 
             $user->save();
+            Auditor::logChange('user.updated', $user);
+
             $user->syncRoles($data['roles']);
+            $rolesAfter = $user->getRoleNames()->all();
+            if ($rolesBefore != $rolesAfter) {
+                Auditor::log('user.roles_changed', $user, [
+                    'changes' => [
+                        'roles' => ['old' => $rolesBefore, 'new' => $rolesAfter],
+                    ],
+                ]);
+            }
 
             return $user;
         });
@@ -53,6 +71,10 @@ class UserService
 
     public function delete(User $user): void
     {
+        Auditor::log('user.deleted', $user, [
+            'email' => $user->email,
+            'name' => $user->name,
+        ]);
         $user->delete();
     }
 }

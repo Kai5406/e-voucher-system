@@ -283,8 +283,14 @@ Route::prefix('v1')->group(function () {
         });
 
         // ── Audit log ──────────────────────────────────────────────────
+        // Export sits before the parameterised routes so the `export` segment
+        // isn't swallowed as a model-binding (no model binding here, but the
+        // ordering keeps the resource pattern consistent).
+        Route::get('audit-events/export', [AuditController::class, 'export'])
+            ->middleware('permission:audit.export');
         Route::middleware('permission:audit.view')->group(function () {
             Route::get('audit-events', [AuditController::class, 'index']);
+            Route::get('audit-events/stats', [AuditController::class, 'stats']);
             Route::get('audit-events/subject/{type}/{id}', [AuditController::class, 'forSubject']);
         });
     });

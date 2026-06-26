@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreRedemptionRequest;
 use App\Http\Resources\RedemptionResource;
 use App\Models\Redemption;
+use App\Services\Auditor;
 use App\Services\CsvExporter;
 use App\Services\RedemptionService;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,6 +100,8 @@ class RedemptionController extends Controller
      */
     public function export(Request $request): StreamedResponse
     {
+        Auditor::log('export.redemptions', null, ['filters' => $request->query()]);
+
         return $this->csv->stream($this->filteredQuery($request), [
             'Redeemed at' => fn (Redemption $r) => $r->redeemed_at,
             'Voucher code' => fn (Redemption $r) => $r->voucher?->voucher_code,

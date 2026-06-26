@@ -47,6 +47,7 @@ class EpaController extends Controller
     public function store(StoreEpaRequest $request): JsonResponse
     {
         $epa = ExtensionPlanningArea::create($request->validated());
+        $this->units->logCreated($epa);
         $epa->load('district')->loadCount('sections');
 
         return EpaResource::make($epa)->response()->setStatusCode(201);

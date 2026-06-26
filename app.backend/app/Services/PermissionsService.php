@@ -30,7 +30,7 @@ class PermissionsService
             'redemptions.view',
             'dashboards.view',
             'reports.view',
-            'audit.view',
+            'audit.view', 'audit.export',
             'locations.view',
         ],
         'dealer' => [
@@ -48,7 +48,7 @@ class PermissionsService
             'redemptions.view',
             'dashboards.view',
             'reports.view',
-            'audit.view',
+            'audit.view', 'audit.export',
             'locations.view',
         ],
     ];

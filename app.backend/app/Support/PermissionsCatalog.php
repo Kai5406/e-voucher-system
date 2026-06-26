@@ -127,7 +127,9 @@ class PermissionsCatalog
                 'label' => 'Audit log',
                 'view' => 'audit.view',
                 'update' => 'audit.update',
-                'actions' => [],
+                'actions' => [
+                    ['key' => 'audit.export', 'label' => 'Export audit trail'],
+                ],
             ],
             [
                 'key' => 'locations',

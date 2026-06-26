@@ -47,6 +47,7 @@ class TaController extends Controller
     public function store(StoreTaRequest $request): JsonResponse
     {
         $ta = TraditionalAuthority::create($request->validated());
+        $this->units->logCreated($ta);
         $ta->load('district')->loadCount('groupVillageHeads');
 
         return TaResource::make($ta)->response()->setStatusCode(201);

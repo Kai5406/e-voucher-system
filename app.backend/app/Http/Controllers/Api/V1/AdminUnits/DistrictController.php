@@ -50,6 +50,7 @@ class DistrictController extends Controller
     public function store(StoreDistrictRequest $request): JsonResponse
     {
         $district = District::create($request->validated());
+        $this->units->logCreated($district);
         $district->load('region')->loadCount(['extensionPlanningAreas', 'traditionalAuthorities']);
 
         return DistrictResource::make($district)->response()->setStatusCode(201);
