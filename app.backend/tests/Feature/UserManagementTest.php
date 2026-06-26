@@ -38,17 +38,20 @@ it('lets an admin create a user with one role', function () {
         'name' => 'Jane Officer',
         'email' => 'jane@example.com',
         'password' => 'secret123',
+        'user_type' => User::TYPE_INTERNAL,
         'roles' => ['officer'],
     ]);
 
     $response->assertCreated()
         ->assertJsonPath('data.role', 'officer')
-        ->assertJsonPath('data.roles', ['officer']);
+        ->assertJsonPath('data.roles', ['officer'])
+        ->assertJsonPath('data.user_type', User::TYPE_INTERNAL);
     expect($response->json('data.id'))->toMatch('/^[0-9a-f-]{36}$/i');
 
     $created = User::where('email', 'jane@example.com')->first();
     expect($created)->not->toBeNull();
     expect($created->hasRole('officer'))->toBeTrue();
+    expect($created->user_type)->toBe(User::TYPE_INTERNAL);
 });
 
 it('lets an admin create a user with multiple roles', function () {
@@ -56,6 +59,7 @@ it('lets an admin create a user with multiple roles', function () {
         'name' => 'Multi Role',
         'email' => 'multi@example.com',
         'password' => 'secret123',
+        'user_type' => User::TYPE_INTERNAL,
         'roles' => ['officer', 'mne'],
     ]);
 
@@ -74,7 +78,7 @@ it('validates user creation', function () {
     actingAs(userWithRole('admin'), 'sanctum')
         ->postJson('/api/v1/users', ['name' => '', 'email' => 'not-an-email', 'roles' => ['ghost']])
         ->assertStatus(422)
-        ->assertJsonValidationErrors(['name', 'email', 'password', 'roles.0']);
+        ->assertJsonValidationErrors(['name', 'email', 'password', 'user_type', 'roles.0']);
 });
 
 it('requires at least one role', function () {
@@ -83,27 +87,44 @@ it('requires at least one role', function () {
             'name' => 'Roleless',
             'email' => 'noroles@example.com',
             'password' => 'secret123',
+            'user_type' => User::TYPE_INTERNAL,
             'roles' => [],
         ])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['roles']);
 });
 
-it('lets an admin update a user and change its roles', function () {
+it('rejects an unknown user_type', function () {
+    actingAs(userWithRole('admin'), 'sanctum')
+        ->postJson('/api/v1/users', [
+            'name' => 'Ghost',
+            'email' => 'ghost@example.com',
+            'password' => 'secret123',
+            'user_type' => 'WIZARD',
+            'roles' => ['officer'],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['user_type']);
+});
+
+it('lets an admin update a user and change its roles + user_type', function () {
     $user = userWithRole('officer');
+    expect($user->user_type)->toBe(User::TYPE_INTERNAL);
 
     actingAs(userWithRole('admin'), 'sanctum')
         ->putJson("/api/v1/users/{$user->id}", [
             'name' => 'Updated Name',
             'email' => $user->email,
-            'roles' => ['mne', 'officer'],
+            'user_type' => User::TYPE_DEALER,
+            'roles' => ['dealer'],
         ])
         ->assertOk()
-        ->assertJsonPath('data.name', 'Updated Name');
+        ->assertJsonPath('data.name', 'Updated Name')
+        ->assertJsonPath('data.user_type', User::TYPE_DEALER);
 
     $fresh = $user->fresh();
-    expect($fresh->hasRole('mne'))->toBeTrue();
-    expect($fresh->hasRole('officer'))->toBeTrue();
+    expect($fresh->hasRole('dealer'))->toBeTrue();
+    expect($fresh->user_type)->toBe(User::TYPE_DEALER);
 });
 
 it('lets an admin delete a user', function () {

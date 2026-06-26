@@ -66,14 +66,21 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
     },
   });
 
-  // Linkable users = anyone who can actually redeem vouchers — i.e. holds the
-  // `redemptions.create` ability through ANY role (the default `dealer` role,
-  // or any custom role admins have created). The previous hard-coded
-  // `roles.includes("dealer")` check broke as soon as ops created a custom
-  // role like "field-agent" — the picker silently returned zero results.
+  // Linkable users = DEALER-type accounts that can actually redeem.
+  //
+  // Two gates, AND'd together:
+  //  - user_type=DEALER → the structural "this account exists to operate a
+  //    shop". Filters out internal admins/officers even when Gate::before
+  //    grants them every ability.
+  //  - permission=redemptions.create → ability gate; honours any role with
+  //    that grant (default `dealer` role, custom `field-agent`, …).
+  //
+  // The backend's AgroDealerService enforces the user_type half on save,
+  // but we filter the picker too so admins don't try to link an ineligible
+  // user and hit a validation error.
   useEffect(() => {
     setUsersLoading(true);
-    listUsers({ permission: "redemptions.create" })
+    listUsers({ user_type: "DEALER", permission: "redemptions.create" })
       .then(setRedeemerUsers)
       .catch(() => setRedeemerUsers([]))
       .finally(() => setUsersLoading(false));
@@ -239,7 +246,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
         <FormSection
           icon={LinkIcon}
           title="Linked user account"
-          description="Connect this shop to a user who can redeem vouchers. Any role with the Redeem vouchers permission qualifies. Optional — link later if needed."
+          description="Connect this shop to a Dealer-type user who can redeem vouchers. Only users whose Account type is Dealer (and who hold the Redeem vouchers permission) appear here. Optional — link later if needed."
         >
           <Controller
             name="user_id"
@@ -250,7 +257,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
                 error={errors.user_id?.message}
                 hint={
                   !usersLoading && redeemerUsers.length === 0
-                    ? "No users have the Redeem vouchers permission yet. Create a user with the dealer role (or grant the permission to a custom role) first."
+                    ? "No Dealer-type users with the Redeem vouchers permission yet. Create one in Users (Account type: Agro-dealer)."
                     : undefined
                 }
               >
@@ -265,7 +272,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
                   noOptionsText={
                     usersLoading
                       ? "Loading…"
-                      : "No users with the Redeem vouchers permission. Create one in Users."
+                      : "No Dealer-type users with the Redeem vouchers permission. Create one in Users."
                   }
                   renderOption={(props, option) => {
                     const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
@@ -335,9 +342,9 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
               <InfoOutlinedIcon sx={{ fontSize: 16, color: "primary.dark", mt: 0.15, flexShrink: 0 }} />
               <Typography sx={{ fontSize: 12, color: "text.secondary", lineHeight: 1.5 }}>
                 {redeemerUsers.length === 1
-                  ? "1 user can redeem. "
-                  : `${redeemerUsers.length} users can redeem. `}
-                Anyone with the <strong>Redeem vouchers</strong> permission (any role) can be linked here.
+                  ? "1 Dealer-type user can be linked. "
+                  : `${redeemerUsers.length} Dealer-type users can be linked. `}
+                The picker filters by <strong>Account type: Dealer</strong> and the <strong>Redeem vouchers</strong> permission.
               </Typography>
             </Stack>
           )}

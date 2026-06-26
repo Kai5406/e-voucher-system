@@ -103,3 +103,66 @@ it('forbids dealers from listing dealers (no dealers.view)', function () {
 it('rejects unauthenticated dealer access', function () {
     getJson('/api/v1/agro-dealers')->assertUnauthorized();
 });
+
+it('lets an admin link a DEALER-type user to a shop', function () {
+    $dealerUser = User::factory()->dealer()->create();
+    $dealerUser->assignRole('dealer');
+
+    actingAs(dealerCtxActor('admin'), 'sanctum')
+        ->postJson('/api/v1/agro-dealers', dealerPayload(['user_id' => $dealerUser->id]))
+        ->assertCreated()
+        ->assertJsonPath('data.user_id', $dealerUser->id);
+});
+
+it('refuses to link a non-DEALER user (e.g. internal officer) to a shop', function () {
+    // Officer has redemptions.create NEITHER via role NOR via super-role —
+    // but even an admin (who DOES via Gate::before) must be rejected, because
+    // this is about the structural "what is this account for", not abilities.
+    $officer = dealerCtxActor('officer');
+
+    $response = actingAs(dealerCtxActor('admin'), 'sanctum')
+        ->postJson('/api/v1/agro-dealers', dealerPayload(['user_id' => $officer->id]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['user_id']);
+
+    expect($response->json('errors.user_id.0'))->toContain('Dealer');
+});
+
+it('refuses to link an admin user to a shop even though Gate::before grants every ability', function () {
+    $admin = dealerCtxActor('admin');
+
+    actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/agro-dealers', dealerPayload(['user_id' => $admin->id]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['user_id']);
+});
+
+it('refuses to relink an existing shop to a non-DEALER user on update', function () {
+    $admin = dealerCtxActor('admin');
+    $dealerUser = User::factory()->dealer()->create();
+    $created = actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/agro-dealers', dealerPayload(['user_id' => $dealerUser->id]))
+        ->json('data');
+
+    $officer = dealerCtxActor('officer');
+    actingAs($admin, 'sanctum')
+        ->putJson(
+            "/api/v1/agro-dealers/{$created['id']}",
+            dealerPayload(['user_id' => $officer->id])
+        )
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['user_id']);
+});
+
+it('allows unlinking a shop (user_id=null)', function () {
+    $admin = dealerCtxActor('admin');
+    $dealerUser = User::factory()->dealer()->create();
+    $created = actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/agro-dealers', dealerPayload(['user_id' => $dealerUser->id]))
+        ->json('data');
+
+    actingAs($admin, 'sanctum')
+        ->putJson("/api/v1/agro-dealers/{$created['id']}", dealerPayload(['user_id' => null]))
+        ->assertOk()
+        ->assertJsonPath('data.user_id', null);
+});

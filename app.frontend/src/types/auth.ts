@@ -6,10 +6,14 @@
  */
 export type Role = string;
 
+/** What kind of person the account is for — see UserType in features/users/types.ts. */
+export type UserType = "INTERNAL" | "DEALER" | "FARMER" | "EXTERNAL";
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  user_type: UserType;
   roles: Role[];
   /**
    * First assigned role name. UI uses this only for display (e.g. the topbar

@@ -77,7 +77,7 @@ function setupRedemptionCtx(): array
         'package_id' => $package->id,
     ]);
 
-    $dealerUser = User::factory()->create();
+    $dealerUser = User::factory()->dealer()->create();
     $dealerUser->assignRole('dealer');
 
     $dealer = AgroDealer::create([

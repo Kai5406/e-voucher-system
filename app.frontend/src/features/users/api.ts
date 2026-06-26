@@ -1,9 +1,10 @@
 import { api } from "../../lib/api";
-import type { UserRecord } from "./types";
+import type { UserRecord, UserType } from "./types";
 
 export interface UserPayload {
   name: string;
   email: string;
+  user_type: UserType;
   roles: string[];
   password?: string;
 }
@@ -13,12 +14,14 @@ export interface ListUsersParams {
    *  ability (plus super-role admins, who implicitly hold every ability). */
   permission?: string;
   role?: string;
+  user_type?: UserType;
 }
 
 export async function listUsers(params: ListUsersParams = {}): Promise<UserRecord[]> {
   const queryParams: Record<string, string | number> = { all: 1 };
   if (params.permission) queryParams.permission = params.permission;
   if (params.role) queryParams.role = params.role;
+  if (params.user_type) queryParams.user_type = params.user_type;
   const { data } = await api.get<{ data: UserRecord[] }>("/v1/users", {
     params: queryParams,
   });
@@ -30,6 +33,7 @@ export interface UserPageParams {
   per_page?: number;
   search?: string;
   role?: string;
+  user_type?: UserType;
   sort?: string;
 }
 

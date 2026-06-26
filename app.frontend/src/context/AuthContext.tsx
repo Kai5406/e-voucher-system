@@ -11,7 +11,8 @@ import {
 interface AuthContextValue {
   user: Session | null;
   loading: boolean;
-  login: (credentials: LoginCredentials) => Promise<void>;
+  /** Resolves with the newly signed-in session so callers can route by user_type. */
+  login: (credentials: LoginCredentials) => Promise<Session>;
   logout: () => Promise<void>;
   /**
    * Patch the local session with fresh user fields after a profile update.
@@ -28,12 +29,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Session | null>(() => getStoredSession());
   const [loading, setLoading] = useState(false);
 
-  const login = async (credentials: LoginCredentials) => {
+  const login = async (credentials: LoginCredentials): Promise<Session> => {
     setLoading(true);
     try {
       const session = await apiLogin(credentials);
       storeSession(session);
       setUser(session);
+      return session;
     } finally {
       setLoading(false);
     }

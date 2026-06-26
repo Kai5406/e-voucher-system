@@ -44,6 +44,7 @@ export default function UserEditPage() {
         defaultValues={{
           name: user.name,
           email: user.email,
+          user_type: user.user_type,
           roles: user.roles ?? [],
           password: "",
         }}

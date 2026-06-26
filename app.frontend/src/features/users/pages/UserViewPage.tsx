@@ -16,7 +16,21 @@ import EditIcon from "@mui/icons-material/esm/Edit";
 import PageHeader from "../../../components/resource/PageHeader";
 import { useAuth } from "../../../context/AuthContext";
 import { getUser } from "../api";
-import type { UserRecord } from "../types";
+import type { UserRecord, UserType } from "../types";
+
+const USER_TYPE_LABEL: Record<UserType, string> = {
+  INTERNAL: "Internal staff",
+  DEALER: "Agro-dealer",
+  FARMER: "Farmer",
+  EXTERNAL: "External partner",
+};
+
+const USER_TYPE_TONE: Record<UserType, { bg: string; fg: string }> = {
+  INTERNAL: { bg: "rgba(0,110,182,0.12)", fg: "#004f88" },
+  DEALER: { bg: "rgba(46,125,50,0.14)", fg: "#1b5e20" },
+  FARMER: { bg: "rgba(249,168,37,0.18)", fg: "#8d6e00" },
+  EXTERNAL: { bg: "rgba(120,144,156,0.18)", fg: "#37474f" },
+};
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -78,6 +92,20 @@ export default function UserViewPage() {
             <Divider />
             <Field label="Email">
               <Typography>{user.email}</Typography>
+            </Field>
+            <Divider />
+            <Field label="Account type">
+              <Chip
+                size="small"
+                label={USER_TYPE_LABEL[user.user_type]}
+                sx={{
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  height: 24,
+                  bgcolor: USER_TYPE_TONE[user.user_type].bg,
+                  color: USER_TYPE_TONE[user.user_type].fg,
+                }}
+              />
             </Field>
             <Divider />
             <Field label="Roles">

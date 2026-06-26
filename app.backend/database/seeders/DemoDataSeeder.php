@@ -229,10 +229,17 @@ class DemoDataSeeder extends Seeder
 
     private function ensureUser(string $name, string $email, string $role): User
     {
+        $userType = $role === 'dealer' ? User::TYPE_DEALER : User::TYPE_INTERNAL;
         $user = User::firstOrCreate(
             ['email' => $email],
-            ['name' => $name, 'password' => 'password'],
+            ['name' => $name, 'password' => 'password', 'user_type' => $userType],
         );
+        // Existing demo rows may have been created before the user_type
+        // column landed — bring them in line so the type matches the seeded role.
+        if ($user->user_type !== $userType) {
+            $user->user_type = $userType;
+            $user->save();
+        }
         $user->syncRoles([$role]);
 
         return $user;

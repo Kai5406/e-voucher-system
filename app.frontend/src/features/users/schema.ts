@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { USER_TYPES, type UserType } from "./types";
 
 export interface UserFormValues {
   name: string;
   email: string;
+  user_type: UserType;
   roles: string[];
   password: string;
 }
@@ -15,6 +17,9 @@ export function userSchema(mode: "create" | "edit") {
   return z.object({
     name: z.string().min(1, "Name is required").max(255),
     email: z.string().min(1, "Email is required").email("Enter a valid email"),
+    user_type: z.enum(USER_TYPES as [UserType, ...UserType[]], {
+      message: "Pick a user type",
+    }),
     roles: z.array(z.string()).min(1, "Pick at least one role"),
     password:
       mode === "create"

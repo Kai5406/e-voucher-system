@@ -6,6 +6,7 @@ use App\Models\AgroDealer;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AgroDealerService
 {
@@ -14,6 +15,8 @@ class AgroDealerService
      */
     public function create(array $data, ?User $registeredBy = null): AgroDealer
     {
+        $this->guardLinkedUser($data['user_id'] ?? null);
+
         return DB::transaction(function () use ($data, $registeredBy): AgroDealer {
             $dealer = new AgroDealer;
             $dealer->fill($data);
@@ -40,6 +43,10 @@ class AgroDealerService
      */
     public function update(AgroDealer $dealer, array $data): AgroDealer
     {
+        if (array_key_exists('user_id', $data)) {
+            $this->guardLinkedUser($data['user_id']);
+        }
+
         return DB::transaction(function () use ($dealer, $data): AgroDealer {
             Auditor::track($dealer);
             $dealer->fill($data);
@@ -49,6 +56,35 @@ class AgroDealerService
 
             return $dealer;
         });
+    }
+
+    /**
+     * A shop's `Linked user` must be a DEALER-type account. Internal staff
+     * who happen to have the `redemptions.create` permission (or the
+     * super-role admin who implicitly holds every ability) are deliberately
+     * blocked — linking a staff account to a shop muddies the audit trail
+     * and the dealer-portal landing.
+     */
+    private function guardLinkedUser(mixed $userId): void
+    {
+        if ($userId === null || $userId === '') {
+            return;
+        }
+
+        $user = User::query()->select(['id', 'user_type'])->find($userId);
+
+        if ($user === null) {
+            throw ValidationException::withMessages([
+                'user_id' => 'The linked user no longer exists.',
+            ]);
+        }
+
+        if ($user->user_type !== User::TYPE_DEALER) {
+            throw ValidationException::withMessages([
+                'user_id' => 'Only users of type "Dealer" can be linked to a shop. '.
+                    'Open the user in Users and set their type to Dealer first.',
+            ]);
+        }
     }
 
     public function delete(AgroDealer $dealer): void

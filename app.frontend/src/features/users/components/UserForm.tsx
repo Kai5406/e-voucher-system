@@ -16,10 +16,16 @@ import AccountCircleIcon from "@mui/icons-material/esm/AccountCircle";
 import VpnKeyIcon from "@mui/icons-material/esm/VpnKey";
 import AdminPanelSettingsIcon from "@mui/icons-material/esm/AdminPanelSettings";
 import LightbulbOutlinedIcon from "@mui/icons-material/esm/LightbulbOutlined";
+import BusinessCenterIcon from "@mui/icons-material/esm/BusinessCenter";
+import StoreIcon from "@mui/icons-material/esm/Store";
+import AgricultureIcon from "@mui/icons-material/esm/Agriculture";
+import PublicIcon from "@mui/icons-material/esm/Public";
+import CategoryIcon from "@mui/icons-material/esm/Category";
 import FormField from "../../../components/resource/FormField";
-import { FieldGrid, FormSection, FormShell } from "../../../components/form";
+import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
 import { userSchema, type UserFormValues } from "../schema";
 import { listRoles } from "../api";
+import type { UserType } from "../types";
 
 interface UserFormProps {
   mode: "create" | "edit";
@@ -42,7 +48,14 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
     formState: { errors, isSubmitting, isDirty },
   } = useForm<UserFormValues>({
     resolver: zodResolver(userSchema(mode)) as Resolver<UserFormValues>,
-    defaultValues: { name: "", email: "", roles: [], password: "", ...defaultValues },
+    defaultValues: {
+      name: "",
+      email: "",
+      user_type: "INTERNAL",
+      roles: [],
+      password: "",
+      ...defaultValues,
+    },
   });
 
   useEffect(() => {
@@ -52,6 +65,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
   }, []);
 
   const selectedRoles = watch("roles") ?? [];
+  const selectedType = watch("user_type");
 
   const submit = async (values: UserFormValues) => {
     setFormError(null);
@@ -79,7 +93,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
     <Box component="form" onSubmit={handleSubmit(submit)}>
       <FormShell
         banner={formError ? <Alert severity="error">{formError}</Alert> : null}
-        sidebar={<UserFormSidebar roles={selectedRoles} mode={mode} />}
+        sidebar={<UserFormSidebar roles={selectedRoles} userType={selectedType} mode={mode} />}
         submitLabel={submitLabel}
         onCancel={() => navigate("/users")}
         submitting={isSubmitting}
@@ -115,9 +129,56 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
         </FormSection>
 
         <FormSection
+          icon={CategoryIcon}
+          title="Account type"
+          description="What kind of person this account is for. Independent of roles — type classifies the human, roles control what they can do. Most accounts are Internal; pick Dealer for an agro-dealer who needs to be linked to a shop."
+        >
+          <Controller
+            name="user_type"
+            control={control}
+            render={({ field }) => (
+              <SegmentedField<UserType>
+                label="Account type"
+                hideLabel
+                value={field.value}
+                onChange={field.onChange}
+                error={errors.user_type?.message}
+                variant="card"
+                options={[
+                  {
+                    value: "INTERNAL",
+                    label: "Internal staff",
+                    description: "Programme team — ministry, NGO, M&E, admins.",
+                    icon: BusinessCenterIcon,
+                  },
+                  {
+                    value: "DEALER",
+                    label: "Agro-dealer",
+                    description: "Shop owner / operator. Linkable to one AgroDealer record; routed to the redemption portal at login.",
+                    icon: StoreIcon,
+                  },
+                  {
+                    value: "FARMER",
+                    label: "Farmer",
+                    description: "Beneficiary. Reserved — no farmer logins yet.",
+                    icon: AgricultureIcon,
+                  },
+                  {
+                    value: "EXTERNAL",
+                    label: "External partner",
+                    description: "Donor, auditor, or partner with view-only access.",
+                    icon: PublicIcon,
+                  },
+                ]}
+              />
+            )}
+          />
+        </FormSection>
+
+        <FormSection
           icon={AdminPanelSettingsIcon}
           title="Roles"
-          description="A user can hold one or many roles. Their effective permissions are the union of every role's grants."
+          description="A user can hold one or many roles. Their effective permissions are the union of every role's grants — independent of the account type above."
         >
           <Controller
             name="roles"
@@ -194,17 +255,34 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
   );
 }
 
-// Internal helper to keep FormField wrapping consistent — `hideLabel` becomes
-// optional even though our FormField doesn't natively support it. We render
-// the FormField with an empty label when hideLabel is true.
-type FormFieldExtraProps = React.ComponentProps<typeof FormField> & { hideLabel?: boolean };
-function HiddenLabelField(_: FormFieldExtraProps) {
-  return null;
-}
-// Suppress unused warning if not used — pattern-prep only.
-void HiddenLabelField;
+const USER_TYPE_LABEL: Record<UserType, string> = {
+  INTERNAL: "Internal staff",
+  DEALER: "Agro-dealer",
+  FARMER: "Farmer",
+  EXTERNAL: "External partner",
+};
 
-function UserFormSidebar({ roles, mode }: { roles: string[]; mode: "create" | "edit" }) {
+const USER_TYPE_TONE: Record<UserType, { bg: string; fg: string }> = {
+  INTERNAL: { bg: "rgba(0,110,182,0.12)", fg: "#004f88" },
+  DEALER: { bg: "rgba(46,125,50,0.14)", fg: "#1b5e20" },
+  FARMER: { bg: "rgba(249,168,37,0.18)", fg: "#8d6e00" },
+  EXTERNAL: { bg: "rgba(120,144,156,0.18)", fg: "#37474f" },
+};
+
+function UserFormSidebar({
+  roles,
+  userType,
+  mode,
+}: {
+  roles: string[];
+  userType: UserType;
+  mode: "create" | "edit";
+}) {
+  // Soft warning: a DEALER account without the `dealer` role can sign in but
+  // won't be able to redeem. Surface it; don't block — admins may use a
+  // custom role with redemptions.create instead.
+  const dealerNeedsRole = userType === "DEALER" && !roles.some((r) => r.toLowerCase() === "dealer");
+
   return (
     <>
       <Box
@@ -230,6 +308,23 @@ function UserFormSidebar({ roles, mode }: { roles: string[]; mode: "create" | "e
           </Typography>
         </Box>
         <Box sx={{ p: 2.5 }}>
+          <Stack direction="row" gap={1} alignItems="center" sx={{ mb: 1.5 }}>
+            <Typography sx={{ fontSize: 11.5, fontWeight: 700, color: "text.secondary" }}>
+              Type
+            </Typography>
+            <Chip
+              size="small"
+              label={USER_TYPE_LABEL[userType]}
+              sx={{
+                fontSize: 11,
+                fontWeight: 700,
+                height: 20,
+                bgcolor: USER_TYPE_TONE[userType].bg,
+                color: USER_TYPE_TONE[userType].fg,
+                "& .MuiChip-label": { px: 0.85 },
+              }}
+            />
+          </Stack>
           {roles.length === 0 ? (
             <Typography sx={{ fontSize: 12.5, color: "text.disabled" }}>
               No roles assigned yet. This user will be able to sign in but won't see anything until
@@ -255,6 +350,26 @@ function UserFormSidebar({ roles, mode }: { roles: string[]; mode: "create" | "e
                 ))}
               </Stack>
             </Stack>
+          )}
+          {dealerNeedsRole && (
+            <Typography
+              sx={{
+                mt: 1.5,
+                fontSize: 11.5,
+                color: "#8d6e00",
+                bgcolor: "rgba(249,168,37,0.10)",
+                borderLeft: 3,
+                borderColor: "#f9a825",
+                px: 1,
+                py: 0.75,
+                borderRadius: 0.5,
+                lineHeight: 1.4,
+              }}
+            >
+              Dealer-type account without the <strong>dealer</strong> role — they'll be linkable to
+              a shop but won't be able to redeem until a role with the Redeem vouchers permission
+              is assigned.
+            </Typography>
           )}
         </Box>
       </Box>

@@ -39,6 +39,10 @@ class UserController extends Controller
             $query->role($role);
         }
 
+        if ($userType = $request->query('user_type')) {
+            $query->where('user_type', $userType);
+        }
+
         // Filter to users who can perform a specific ability — used by pickers
         // like "Linked user" on the agro-dealer form, which needs the set of
         // users that could actually redeem vouchers (any role with the

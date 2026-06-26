@@ -10,7 +10,7 @@ class UserService
     /**
      * Create a user and assign its roles.
      *
-     * @param  array{name: string, email: string, password: string, roles: array<int, string>}  $data
+     * @param  array{name: string, email: string, password: string, user_type: string, roles: array<int, string>}  $data
      */
     public function create(array $data): User
     {
@@ -19,12 +19,14 @@ class UserService
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
+                'user_type' => $data['user_type'],
             ]);
 
             $user->syncRoles($data['roles']);
 
             Auditor::log('user.created', $user, [
                 'email' => $user->email,
+                'user_type' => $user->user_type,
                 'roles' => array_values($data['roles']),
             ]);
 
@@ -35,7 +37,7 @@ class UserService
     /**
      * Update a user; password is replaced only when provided.
      *
-     * @param  array{name: string, email: string, roles: array<int, string>, password?: string|null}  $data
+     * @param  array{name: string, email: string, user_type: string, roles: array<int, string>, password?: string|null}  $data
      */
     public function update(User $user, array $data): User
     {
@@ -46,6 +48,7 @@ class UserService
             $user->fill([
                 'name' => $data['name'],
                 'email' => $data['email'],
+                'user_type' => $data['user_type'],
             ]);
 
             if (! empty($data['password'])) {

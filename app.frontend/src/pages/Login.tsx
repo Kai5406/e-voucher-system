@@ -45,8 +45,11 @@ export default function Login() {
     e.preventDefault();
     setError(null);
     try {
-      await login({ email, password });
-      navigate("/");
+      const session = await login({ email, password });
+      // Dealer-type users land directly on the redemption portal — they
+      // have no use for the main dashboard, and the portal IS their tool.
+      // Everyone else (internal staff, partners) gets the dashboard.
+      navigate(session.user_type === "DEALER" ? "/dealer" : "/");
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const data = err.response?.data as

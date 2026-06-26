@@ -15,7 +15,21 @@ import IdentityCell from "../../../components/resource/IdentityCell";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { deleteUser, listRoles, pageUsers } from "../api";
-import type { UserRecord } from "../types";
+import { USER_TYPES, type UserRecord, type UserType } from "../types";
+
+const USER_TYPE_LABEL: Record<UserType, string> = {
+  INTERNAL: "Internal",
+  DEALER: "Dealer",
+  FARMER: "Farmer",
+  EXTERNAL: "External",
+};
+
+const USER_TYPE_TONE: Record<UserType, { bg: string; fg: string }> = {
+  INTERNAL: { bg: "rgba(0,110,182,0.12)", fg: "#004f88" },
+  DEALER: { bg: "rgba(46,125,50,0.14)", fg: "#1b5e20" },
+  FARMER: { bg: "rgba(249,168,37,0.18)", fg: "#8d6e00" },
+  EXTERNAL: { bg: "rgba(120,144,156,0.18)", fg: "#37474f" },
+};
 
 function initials(name: string): string {
   return name
@@ -51,8 +65,14 @@ export default function UsersListPage() {
   }, []);
 
   const filterDefs: FilterDef[] = useMemo(() => {
-    if (availableRoles.length === 0) return [];
+    const typeFilter: FilterDef = {
+      key: "user_type",
+      label: "Type",
+      options: USER_TYPES.map((t) => ({ value: t, label: USER_TYPE_LABEL[t] })),
+    };
+    if (availableRoles.length === 0) return [typeFilter];
     return [
+      typeFilter,
       {
         key: "role",
         label: "Role",
@@ -115,6 +135,32 @@ export default function UsersListPage() {
           monoSecondary={false}
         />
       ),
+    },
+    {
+      field: "user_type",
+      headerName: "Type",
+      flex: 0.6,
+      minWidth: 110,
+      sortable: false,
+      renderCell: (params) => {
+        const type = params.row.user_type;
+        if (!type) return <Typography sx={{ fontSize: 12, color: "text.disabled" }}>—</Typography>;
+        const tone = USER_TYPE_TONE[type];
+        return (
+          <Chip
+            size="small"
+            label={USER_TYPE_LABEL[type]}
+            sx={{
+              fontSize: 11,
+              fontWeight: 700,
+              height: 22,
+              bgcolor: tone.bg,
+              color: tone.fg,
+              "& .MuiChip-label": { px: 0.85 },
+            }}
+          />
+        );
+      },
     },
     {
       field: "roles",
