@@ -2,11 +2,11 @@
 import type { FormEvent, ReactNode } from "react";
 import axios from "axios";
 import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
-import AgricultureRoundedIcon from "@mui/icons-material/esm/AgricultureRounded";
 import ConfirmationNumberRoundedIcon from "@mui/icons-material/esm/ConfirmationNumberRounded";
 import GroupsRoundedIcon from "@mui/icons-material/esm/GroupsRounded";
 import VerifiedUserRoundedIcon from "@mui/icons-material/esm/VerifiedUserRounded";
 import { useNavigate } from "react-router-dom";
+import BrandLogo from "../components/brand/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 
 interface Highlight {
@@ -32,24 +32,6 @@ const highlights: Highlight[] = [
     desc: "Accredited agro-dealers redeem inputs with full audit trails.",
   },
 ];
-
-function BrandMark({ size = 44 }: { size?: number }) {
-  return (
-    <Box
-      sx={{
-        width: size,
-        height: size,
-        borderRadius: 2,
-        display: "grid",
-        placeItems: "center",
-        bgcolor: "rgba(255,255,255,0.15)",
-        backdropFilter: "blur(4px)",
-      }}
-    >
-      <AgricultureRoundedIcon />
-    </Box>
-  );
-}
 
 export default function Login() {
   const { login, loading } = useAuth();
@@ -93,8 +75,11 @@ export default function Login() {
           justifyContent: "space-between",
           p: { md: 6, lg: 8 },
           color: "#fff",
+          // Hero blends UNDP blue into the SAPP II programme green at the
+          // bottom so the logo's ring rhymes with the gradient rather than
+          // sitting on top of a flat blue panel.
           background:
-            "linear-gradient(150deg, #004f88 0%, #006eb6 55%, #357a38 100%)",
+            "linear-gradient(155deg, #004f88 0%, #006eb6 45%, #2e7d32 100%)",
         }}
       >
         <Box
@@ -126,11 +111,24 @@ export default function Login() {
           }}
         />
 
-        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ position: "relative" }}>
-          <BrandMark />
-          <Typography sx={{ fontWeight: 800, fontSize: 20, letterSpacing: 0.3 }}>
-            e-Voucher System
-          </Typography>
+        <Stack direction="row" spacing={2} alignItems="center" sx={{ position: "relative" }}>
+          <BrandLogo size={56} tile />
+          <Box sx={{ lineHeight: 1.15 }}>
+            <Typography
+              sx={{
+                fontWeight: 800,
+                fontSize: 12,
+                letterSpacing: 1.5,
+                textTransform: "uppercase",
+                opacity: 0.85,
+              }}
+            >
+              SAPP II
+            </Typography>
+            <Typography sx={{ fontWeight: 800, fontSize: 20, letterSpacing: 0.3 }}>
+              e-Voucher System
+            </Typography>
+          </Box>
         </Stack>
 
         <Box sx={{ position: "relative", maxWidth: 520 }}>
@@ -191,22 +189,23 @@ export default function Login() {
             alignItems="center"
             sx={{ display: { xs: "flex", md: "none" }, mb: 4 }}
           >
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 2,
-                display: "grid",
-                placeItems: "center",
-                bgcolor: "primary.main",
-                color: "#fff",
-              }}
-            >
-              <AgricultureRoundedIcon fontSize="small" />
+            <BrandLogo size={44} />
+            <Box sx={{ lineHeight: 1.15 }}>
+              <Typography
+                sx={{
+                  fontWeight: 800,
+                  fontSize: 10.5,
+                  letterSpacing: 1.3,
+                  textTransform: "uppercase",
+                  color: "success.dark",
+                }}
+              >
+                SAPP II
+              </Typography>
+              <Typography sx={{ fontWeight: 800, fontSize: 17, color: "primary.dark" }}>
+                e-Voucher System
+              </Typography>
             </Box>
-            <Typography sx={{ fontWeight: 800, fontSize: 18 }}>
-              e-Voucher System
-            </Typography>
           </Stack>
 
           <Typography variant="h4" sx={{ mb: 0.5 }}>

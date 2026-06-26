@@ -11,15 +11,16 @@ import {
   ListItemIcon,
   Menu,
   MenuItem,
+  Stack,
   Toolbar,
   Tooltip,
   Typography,
 } from "@mui/material";
-import AgricultureRoundedIcon from "@mui/icons-material/esm/AgricultureRounded";
 import NotificationsNoneIcon from "@mui/icons-material/esm/NotificationsNone";
 import LogoutIcon from "@mui/icons-material/esm/Logout";
 import PersonOutlineIcon from "@mui/icons-material/esm/PersonOutline";
 import { useNavigate } from "react-router-dom";
+import BrandLogo from "../components/brand/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { TOPBAR_HEIGHT } from "./constants";
 
@@ -52,25 +53,45 @@ export default function Topbar() {
       }}
     >
       <Toolbar sx={{ height: TOPBAR_HEIGHT, gap: 1.5 }}>
-        <Box
-          sx={{
-            width: 36,
-            height: 36,
-            borderRadius: 1.5,
-            display: "grid",
-            placeItems: "center",
-            color: "#fff",
-            background: "linear-gradient(160deg,#004f88,#006eb6)",
-          }}
+        {/* Brand cluster — SAPP II mark + product wordmark. The logo's white
+            background blends into the topbar's `background.paper`; the
+            text rhymes the green SAPP II with the UNDP-blue product name. */}
+        <Stack
+          direction="row"
+          spacing={1.25}
+          alignItems="center"
+          onClick={() => navigate("/")}
+          sx={{ cursor: "pointer", py: 0.5, pr: 1, borderRadius: 1.5, "&:hover": { bgcolor: "action.hover" } }}
         >
-          <AgricultureRoundedIcon fontSize="small" />
-        </Box>
-        <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: 0.2 }}>
-          e-Voucher{" "}
-          <Box component="span" sx={{ color: "primary.main" }}>
-            System
+          <BrandLogo size={36} />
+          <Box sx={{ lineHeight: 1.1, display: { xs: "none", sm: "block" } }}>
+            <Typography
+              sx={{
+                fontFamily: '"Albert Sans", sans-serif',
+                fontWeight: 800,
+                fontSize: 11.5,
+                letterSpacing: 1.1,
+                textTransform: "uppercase",
+                color: "success.dark",
+                lineHeight: 1,
+              }}
+            >
+              SAPP II
+            </Typography>
+            <Typography
+              sx={{
+                fontFamily: '"Albert Sans", sans-serif',
+                fontWeight: 700,
+                fontSize: 15,
+                color: "primary.dark",
+                mt: 0.25,
+                lineHeight: 1.1,
+              }}
+            >
+              e-Voucher System
+            </Typography>
           </Box>
-        </Typography>
+        </Stack>
 
         <Box sx={{ flex: 1 }} />
 

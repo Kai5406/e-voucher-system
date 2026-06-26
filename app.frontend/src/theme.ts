@@ -8,15 +8,24 @@ const borderSoft = "rgba(28,43,31,0.16)";
 /**
  * SAPP II / Ministry of Agriculture / IFAD identity, tuned for a premium,
  * shadcn-like admin feel: compact inputs, soft borders, focus ring, refined
- * typography. Primary palette is UNDP blue (#006eb6) to align with donor
- * branding; maize accent (#f9a825) remains for highlights.
- * The theme is the single source of the app's feel.
+ * typography.
+ *
+ * Palette intent — Primary is UNDP blue (#006eb6) to align with donor
+ * branding; the SAPP II programme mark is green, so `success` is tuned to
+ * the same green family (#2e7d32 / #4caf50) and used deliberately wherever
+ * affirmative state is communicated (validated, allocated, audit success,
+ * stat tiles). Maize (#f9a825) is the warm accent for highlights and
+ * the active-row rail on tables. The result reads as "UNDP blue product,
+ * SAPP II green programme" rather than two brands shouting past each other.
  */
 export const theme = createTheme({
   palette: {
     mode: "light",
     primary: { main: "#006eb6", dark: "#004f88", light: "#4a9fdb", contrastText: "#ffffff" },
     secondary: { main: "#f9a825" },
+    // Tuned to the SAPP II logo green so validate/redeem/success surfaces
+    // echo the programme mark without us hand-coding hex strings.
+    success: { main: "#2e7d32", dark: "#1b5e20", light: "#4caf50", contrastText: "#ffffff" },
     background: { default: "#f1f5f9", paper: "#ffffff" },
     text: { primary: "#1c2b1f", secondary: "#5d6f62" },
     divider: "rgba(28,43,31,0.10)",
