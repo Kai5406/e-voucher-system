@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\UserService;
+use App\Support\PermissionsCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -36,6 +37,20 @@ class UserController extends Controller
         if ($role = $request->query('role')) {
             // Spatie's role() scope filters by role name on the model_has_roles pivot.
             $query->role($role);
+        }
+
+        // Filter to users who can perform a specific ability — used by pickers
+        // like "Linked user" on the agro-dealer form, which needs the set of
+        // users that could actually redeem vouchers (any role with the
+        // `redemptions.create` grant, not a hard-coded role name).
+        //
+        // Honours the Gate::before super-role shortcut: admins implicitly hold
+        // every ability without a DB grant, so they belong in the result set.
+        if ($permission = $request->query('permission')) {
+            $query->where(function ($q) use ($permission) {
+                $q->permission($permission)
+                    ->orWhereHas('roles', fn ($r) => $r->where('name', PermissionsCatalog::SUPER_ROLE));
+            });
         }
 
         $sort = $request->query('sort', '-created_at');

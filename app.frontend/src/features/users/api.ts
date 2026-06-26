@@ -8,9 +8,19 @@ export interface UserPayload {
   password?: string;
 }
 
-export async function listUsers(): Promise<UserRecord[]> {
+export interface ListUsersParams {
+  /** Spatie permission name — returns only users whose roles grant that
+   *  ability (plus super-role admins, who implicitly hold every ability). */
+  permission?: string;
+  role?: string;
+}
+
+export async function listUsers(params: ListUsersParams = {}): Promise<UserRecord[]> {
+  const queryParams: Record<string, string | number> = { all: 1 };
+  if (params.permission) queryParams.permission = params.permission;
+  if (params.role) queryParams.role = params.role;
   const { data } = await api.get<{ data: UserRecord[] }>("/v1/users", {
-    params: { all: 1 },
+    params: queryParams,
   });
   return data.data;
 }

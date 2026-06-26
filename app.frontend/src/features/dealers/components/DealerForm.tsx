@@ -12,6 +12,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import InfoOutlinedIcon from "@mui/icons-material/esm/InfoOutlined";
 import StoreIcon from "@mui/icons-material/esm/Store";
 import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
 import PhoneAndroidIcon from "@mui/icons-material/esm/PhoneAndroid";
@@ -38,7 +39,8 @@ const ACC_TONE = { PENDING: "warning", ACCREDITED: "success", REVOKED: "error" }
 
 export default function DealerForm({ defaultValues, submitLabel, onSubmit }: DealerFormProps) {
   const navigate = useNavigate();
-  const [dealerUsers, setDealerUsers] = useState<UserRecord[]>([]);
+  const [redeemerUsers, setRedeemerUsers] = useState<UserRecord[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
   const { districts } = useDistricts();
 
@@ -64,12 +66,17 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
     },
   });
 
+  // Linkable users = anyone who can actually redeem vouchers — i.e. holds the
+  // `redemptions.create` ability through ANY role (the default `dealer` role,
+  // or any custom role admins have created). The previous hard-coded
+  // `roles.includes("dealer")` check broke as soon as ops created a custom
+  // role like "field-agent" — the picker silently returned zero results.
   useEffect(() => {
-    listUsers()
-      .then((users) =>
-        setDealerUsers(users.filter((u) => (u.roles ?? []).includes("dealer"))),
-      )
-      .catch(() => setDealerUsers([]));
+    setUsersLoading(true);
+    listUsers({ permission: "redemptions.create" })
+      .then(setRedeemerUsers)
+      .catch(() => setRedeemerUsers([]))
+      .finally(() => setUsersLoading(false));
   }, []);
 
   const shopName = watch("shop_name");
@@ -81,8 +88,8 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
   const accreditation = watch("accreditation_status");
   const userId = watch("user_id");
   const linkedUser = useMemo(
-    () => dealerUsers.find((u) => u.id === userId) ?? null,
-    [dealerUsers, userId],
+    () => redeemerUsers.find((u) => u.id === userId) ?? null,
+    [redeemerUsers, userId],
   );
 
   const submit = async (values: DealerFormValues) => {
@@ -232,30 +239,69 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
         <FormSection
           icon={LinkIcon}
           title="Linked user account"
-          description="Connect this shop to a user with the dealer role so they can log in and redeem. Optional — link later if needed."
+          description="Connect this shop to a user who can redeem vouchers. Any role with the Redeem vouchers permission qualifies. Optional — link later if needed."
         >
           <Controller
             name="user_id"
             control={control}
             render={({ field }) => (
-              <FormField label="Dealer user" error={errors.user_id?.message}>
+              <FormField
+                label="Linked user"
+                error={errors.user_id?.message}
+                hint={
+                  !usersLoading && redeemerUsers.length === 0
+                    ? "No users have the Redeem vouchers permission yet. Create a user with the dealer role (or grant the permission to a custom role) first."
+                    : undefined
+                }
+              >
                 <Autocomplete
-                  options={dealerUsers}
-                  value={dealerUsers.find((u) => u.id === field.value) ?? null}
+                  options={redeemerUsers}
+                  value={redeemerUsers.find((u) => u.id === field.value) ?? null}
                   onChange={(_e, value) => field.onChange(value?.id ?? "")}
                   getOptionLabel={(u) => u.name}
                   isOptionEqualToValue={(a, b) => a.id === b.id}
                   size="small"
+                  loading={usersLoading}
+                  noOptionsText={
+                    usersLoading
+                      ? "Loading…"
+                      : "No users with the Redeem vouchers permission. Create one in Users."
+                  }
                   renderOption={(props, option) => {
                     const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
                       key: string;
                     };
+                    const roles = option.roles ?? [];
                     return (
                       <Box key={key} component="li" {...rest} sx={{ display: "block !important", py: 1 }}>
-                        <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{option.name}</Typography>
-                        <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                          {option.email}
-                        </Typography>
+                        <Stack direction="row" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{option.name}</Typography>
+                            <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                              {option.email}
+                            </Typography>
+                          </Box>
+                          {roles.length > 0 && (
+                            <Stack direction="row" gap={0.5} sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
+                              {roles.map((r) => (
+                                <Chip
+                                  key={r}
+                                  size="small"
+                                  label={r}
+                                  sx={{
+                                    height: 18,
+                                    fontSize: 10,
+                                    fontWeight: 600,
+                                    bgcolor: "rgba(0,110,182,0.10)",
+                                    color: "primary.dark",
+                                    textTransform: "capitalize",
+                                    "& .MuiChip-label": { px: 0.75 },
+                                  }}
+                                />
+                              ))}
+                            </Stack>
+                          )}
+                        </Stack>
                       </Box>
                     );
                   }}
@@ -271,6 +317,30 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
               </FormField>
             )}
           />
+          {!usersLoading && redeemerUsers.length > 0 && (
+            <Stack
+              direction="row"
+              gap={1}
+              alignItems="flex-start"
+              sx={{
+                mt: 1.5,
+                px: 1.5,
+                py: 1,
+                borderRadius: 1.5,
+                bgcolor: "rgba(0,110,182,0.04)",
+                border: 1,
+                borderColor: "rgba(0,110,182,0.18)",
+              }}
+            >
+              <InfoOutlinedIcon sx={{ fontSize: 16, color: "primary.dark", mt: 0.15, flexShrink: 0 }} />
+              <Typography sx={{ fontSize: 12, color: "text.secondary", lineHeight: 1.5 }}>
+                {redeemerUsers.length === 1
+                  ? "1 user can redeem. "
+                  : `${redeemerUsers.length} users can redeem. `}
+                Anyone with the <strong>Redeem vouchers</strong> permission (any role) can be linked here.
+              </Typography>
+            </Stack>
+          )}
         </FormSection>
       </FormShell>
     </Box>

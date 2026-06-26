@@ -124,3 +124,30 @@ it('forbids non-admins from managing users', function () {
 it('rejects unauthenticated access', function () {
     getJson('/api/v1/users')->assertUnauthorized();
 });
+
+it('filters users by ability via ?permission= (covers any role with that grant + the super-role)', function () {
+    // Three users in the system:
+    //   - a `dealer` who holds redemptions.create through their role
+    //   - an `admin` who implicitly holds every ability via Gate::before
+    //   - an `officer` who does NOT hold redemptions.create
+    $dealer = userWithRole('dealer');
+    $admin = userWithRole('admin');
+    userWithRole('officer'); // should be excluded
+
+    // Custom role with redemptions.create — proves we're not just matching
+    // the literal "dealer" role name like the old frontend filter did.
+    Role::firstOrCreate(['name' => 'field-agent', 'guard_name' => 'web'])
+        ->givePermissionTo('redemptions.create');
+    $custom = User::factory()->create();
+    $custom->assignRole('field-agent');
+
+    $ids = actingAs($admin, 'sanctum')
+        ->getJson('/api/v1/users?all=1&permission=redemptions.create')
+        ->assertOk()
+        ->json('data.*.id');
+
+    expect($ids)->toContain($dealer->id)
+        ->toContain($admin->id)
+        ->toContain($custom->id);
+    expect(count($ids))->toBe(3);
+});
