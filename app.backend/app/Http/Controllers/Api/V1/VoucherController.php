@@ -248,9 +248,14 @@ class VoucherController extends Controller
             : null;
 
         if ($dealer === null) {
+            // Distinguish "no logged-in user" (impossible past the auth
+            // middleware but defensive) from "user exists but no AgroDealer
+            // row has user_id = this user" — the latter is the setup gap the
+            // frontend renders a blocking explanatory state for.
             return response()->json([
                 'data' => [
                     'dealer' => null,
+                    'unlinked' => $user !== null,
                     'today' => ['count' => 0, 'by_package_type' => []],
                     'recent' => [],
                 ],
@@ -297,6 +302,7 @@ class VoucherController extends Controller
                     'district' => $dealer->district?->name,
                     'accreditation_status' => $dealer->accreditation_status,
                 ],
+                'unlinked' => false,
                 'today' => [
                     'count' => $countToday,
                     'by_package_type' => $byType,

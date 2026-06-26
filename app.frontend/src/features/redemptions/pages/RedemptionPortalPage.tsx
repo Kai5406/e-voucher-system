@@ -11,6 +11,7 @@ import FlowStepper, { type FlowStep } from "../portal/components/FlowStepper";
 import ScanScreen from "../portal/screens/ScanScreen";
 import ReviewScreen from "../portal/screens/ReviewScreen";
 import DoneScreen from "../portal/screens/DoneScreen";
+import UnlinkedDealerScreen from "../portal/screens/UnlinkedDealerScreen";
 
 /**
  * Dealer-facing Redemption Portal.
@@ -125,6 +126,12 @@ export default function RedemptionPortalPage() {
     }
   };
 
+  // Block the redemption flow when the dealer-role user isn't linked to an
+  // AgroDealer. Without this gate the user can scan a voucher and only hit
+  // the "no agro-dealer linked" error at confirm-time — wasted effort and a
+  // confusing UX.
+  const isUnlinked = dashboard?.unlinked === true;
+
   return (
     <Box sx={{ pb: 4 }}>
       {/* Page header w/ inline stepper */}
@@ -150,13 +157,17 @@ export default function RedemptionPortalPage() {
           <Typography sx={{ fontSize: 13.5, color: "text.secondary", mt: 0.5 }}>
             {dashboard?.dealer
               ? `${dashboard.dealer.shop_name} · ${dashboard.dealer.shop_code} · ${dashboard.dealer.district}`
+              : isUnlinked
+              ? "Set-up step needed before you can redeem vouchers."
               : "Look up a voucher and confirm the inputs handed over to the farmer."}
           </Typography>
         </Box>
-        <FlowStepper current={step} />
+        {!isUnlinked && <FlowStepper current={step} />}
       </Stack>
 
-      {step === "scan" && (
+      {isUnlinked && <UnlinkedDealerScreen onRetry={() => void loadDashboard()} />}
+
+      {!isUnlinked && step === "scan" && (
         <ScanScreen
           code={code}
           setCode={setCode}
@@ -167,7 +178,7 @@ export default function RedemptionPortalPage() {
         />
       )}
 
-      {step === "review" && result && (
+      {!isUnlinked && step === "review" && result && (
         <ReviewScreen
           result={result}
           onBack={reset}
@@ -177,7 +188,7 @@ export default function RedemptionPortalPage() {
         />
       )}
 
-      {step === "done" && result && redeemedAt && (
+      {!isUnlinked && step === "done" && result && redeemedAt && (
         <DoneScreen
           result={result}
           redeemedAt={redeemedAt}

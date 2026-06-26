@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AgroDealer;
+use App\Models\AuditEvent;
 use App\Models\Redemption;
 use App\Models\User;
 use App\Models\Voucher;
@@ -11,6 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class RedemptionService
 {
+    public const UNLINKED_DEALER_MESSAGE =
+        'Your account is not linked to an agro-dealer shop. Ask an administrator to link your account in '.
+        'Agro-dealers → your shop → Linked user.';
+
     /**
      * Redeem a voucher at an agro-dealer. Transactional: the redemption row
      * is created and the voucher flips to REDEEMED with `redeemed_at` set.
@@ -56,6 +61,11 @@ class RedemptionService
      * Resolve the dealer: explicit `agro_dealer_id` wins; otherwise infer from
      * the authenticated user's linked dealer profile. Required either way.
      *
+     * When neither is available we audit a `redemption.failed` event so an
+     * investigator can spot users who keep attempting to redeem from an
+     * unlinked account — usually a setup oversight by the admin who created
+     * the user but forgot to link them in the Agro-dealers form.
+     *
      * @param  array<string, mixed>  $data
      */
     private function resolveDealer(array $data, ?User $user): AgroDealer
@@ -74,8 +84,20 @@ class RedemptionService
             }
         }
 
+        Auditor::log(
+            action: 'redemption.failed',
+            subject: null,
+            meta: [
+                'reason' => 'unlinked_dealer',
+                'error' => self::UNLINKED_DEALER_MESSAGE,
+                'voucher_id' => $data['voucher_id'] ?? null,
+            ],
+            actor: $user,
+            outcome: AuditEvent::OUTCOME_FAILURE,
+        );
+
         throw ValidationException::withMessages([
-            'agro_dealer_id' => 'No agro-dealer is linked to this user; provide agro_dealer_id explicitly.',
+            'agro_dealer_id' => self::UNLINKED_DEALER_MESSAGE,
         ]);
     }
 }

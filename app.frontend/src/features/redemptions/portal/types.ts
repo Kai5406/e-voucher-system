@@ -100,6 +100,12 @@ export interface DealerDashboard {
     district: string;
     accreditation_status: string;
   } | null;
+  /**
+   * True when the authenticated user is a dealer-role user with no
+   * AgroDealer row pointing at their `user_id`. The portal blocks the
+   * scan flow in this state and renders a guidance card instead.
+   */
+  unlinked: boolean;
   today: {
     count: number;
     by_package_type: Partial<Record<LookupPackageType, number>>;

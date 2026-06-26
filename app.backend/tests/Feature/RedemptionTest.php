@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AgroDealer;
+use App\Models\AuditEvent;
 use App\Models\Redemption;
 use App\Models\Role;
 use App\Models\Season;
@@ -149,14 +150,53 @@ it('rejects redemption of a CANCELLED voucher', function () {
         ->assertJsonValidationErrors(['voucher_id']);
 });
 
-it('rejects redemption when the user has no linked dealer', function () {
+it('rejects redemption when the user has no linked dealer + audits the failure', function () {
     ['voucher' => $voucher] = setupRedemptionCtx();
     $loneDealer = redeemerActor('dealer'); // unlinked
 
-    actingAs($loneDealer, 'sanctum')
+    $response = actingAs($loneDealer, 'sanctum')
         ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['agro_dealer_id']);
+
+    // The friendly message should tell the user where to go to fix it,
+    // not just "no agro-dealer linked".
+    $message = $response->json('errors.agro_dealer_id.0');
+    expect($message)->toContain('Agro-dealers')->toContain('Linked user');
+
+    // Investigators can spot repeated failures — every attempt audits.
+    $event = AuditEvent::query()
+        ->where('action', 'redemption.failed')
+        ->where('actor_id', $loneDealer->id)
+        ->first();
+    expect($event)->not->toBeNull();
+    expect($event->outcome)->toBe(AuditEvent::OUTCOME_FAILURE);
+    expect($event->meta['reason'])->toBe('unlinked_dealer');
+    expect($event->meta['voucher_id'])->toBe($voucher->id);
+});
+
+it('flags the dealer dashboard as unlinked when the user has no AgroDealer row', function () {
+    $loneDealer = redeemerActor('dealer');
+
+    $payload = actingAs($loneDealer, 'sanctum')
+        ->getJson('/api/v1/dealer/dashboard')
+        ->assertOk()
+        ->json('data');
+
+    expect($payload['dealer'])->toBeNull();
+    expect($payload['unlinked'])->toBeTrue();
+});
+
+it('flags the dealer dashboard as not-unlinked when the user has a shop', function () {
+    ['dealerUser' => $user] = setupRedemptionCtx();
+
+    $payload = actingAs($user, 'sanctum')
+        ->getJson('/api/v1/dealer/dashboard')
+        ->assertOk()
+        ->json('data');
+
+    expect($payload['dealer'])->not->toBeNull();
+    expect($payload['unlinked'])->toBeFalse();
 });
 
 it('lets an admin/officer/M&E list redemptions; dealer cannot list all', function () {
