@@ -115,4 +115,34 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Branding
+    |--------------------------------------------------------------------------
+    |
+    | Wording and imagery for the mail templates in resources/views/vendor/mail.
+    | Kept here rather than hard-coded in the Blade views so a rebrand — or a
+    | second programme running the same platform — is a config change and not
+    | a hunt through markup.
+    |
+    | `logo_path` is resolved against public/ and inlined by CID on a real send;
+    | `logo_url` is the fallback used when the view is rendered outside a send.
+    | `url` is where the mark links to: the console the recipient signs in to,
+    | which is the frontend, not the API.
+    |
+    */
+
+    'brand' => [
+        'name' => env('MAIL_BRAND_NAME', 'e-Voucher System'),
+        'eyebrow' => env('MAIL_BRAND_EYEBROW', 'SAPP II · Ministry of Agriculture'),
+        'footer' => env('MAIL_BRAND_FOOTER', 'Ministry of Agriculture · SAPP II · IFAD'),
+        'url' => env('MAIL_BRAND_URL', env('FRONTEND_URL', env('APP_URL', 'http://localhost'))),
+        'logo_path' => env('MAIL_BRAND_LOGO_PATH', 'brand/logo-email.png'),
+        'logo_cid' => 'sapp-mark',
+        'logo_url' => env(
+            'MAIL_BRAND_LOGO_URL',
+            rtrim((string) env('APP_URL', 'http://localhost'), '/').'/brand/logo-email.png',
+        ),
+    ],
+
 ];

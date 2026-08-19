@@ -73,6 +73,20 @@ return [
             'replace_placeholders' => true,
         ],
 
+        /*
+         * Outbound SMS and inbound delivery receipts. Kept off the application
+         * stack so a support question about one beneficiary's alert does not
+         * mean grepping a shared log, and retained a full season (plus a
+         * dispute window) rather than the 14-day default.
+         */
+        'sms' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/sms.log'),
+            'level' => 'debug',
+            'days' => env('LOG_SMS_DAYS', 400),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

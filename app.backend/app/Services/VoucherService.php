@@ -6,11 +6,15 @@ use App\Models\Farmer;
 use App\Models\Package;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Services\Sms\VoucherNotifier;
+use App\Support\VoucherFingerprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class VoucherService
 {
+    public function __construct(private readonly VoucherNotifier $notifier) {}
+
     /**
      * Issue a voucher to a farmer for a package. Caller (FormRequest) has already
      * checked the farmer is VALIDATED and that no active voucher exists for this
@@ -20,7 +24,7 @@ class VoucherService
      */
     public function allocate(array $data, ?User $allocator = null): Voucher
     {
-        return DB::transaction(function () use ($data, $allocator): Voucher {
+        $voucher = DB::transaction(function () use ($data, $allocator): Voucher {
             /** @var Farmer $farmer */
             $farmer = Farmer::query()->findOrFail($data['farmer_id']);
             /** @var Package $package */
@@ -40,6 +44,16 @@ class VoucherService
             }
             $voucher->save();
 
+            // Seal the identity + entitlement snapshot only once the row exists:
+            // the fingerprint binds the voucher's own ID, so it cannot be built
+            // before the key is assigned. Relations are set explicitly rather
+            // than lazy-loaded so the snapshot reflects the rows this
+            // transaction just read, not a fresh query outside it.
+            $voucher->setRelation('farmer', $farmer);
+            $voucher->setRelation('package', $package->load('items'));
+            $voucher->qr_payload = VoucherFingerprint::seal($voucher);
+            $voucher->save();
+
             Auditor::log(
                 'voucher.allocated',
                 $voucher,
@@ -55,6 +69,13 @@ class VoucherService
 
             return $voucher;
         });
+
+        // Alert the beneficiary only once the allocation is durably committed —
+        // an SMS sent inside the transaction would survive a rollback and tell a
+        // farmer about a voucher that does not exist.
+        $this->notifier->voucherIssued($voucher);
+
+        return $voucher;
     }
 
     public function cancel(Voucher $voucher): Voucher
@@ -63,6 +84,8 @@ class VoucherService
         $voucher->save();
 
         Auditor::log('voucher.cancelled', $voucher, ['voucher_code' => $voucher->voucher_code]);
+
+        $this->notifier->voucherCancelled($voucher);
 
         return $voucher;
     }

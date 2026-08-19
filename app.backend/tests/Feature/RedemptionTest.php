@@ -72,7 +72,7 @@ function setupRedemptionCtx(): array
         'validation_status' => 'VALIDATED',
     ]);
 
-    $voucher = (new VoucherService)->allocate([
+    $voucher = app(VoucherService::class)->allocate([
         'farmer_id' => $farmer->id,
         'package_id' => $package->id,
     ]);

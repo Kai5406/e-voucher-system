@@ -198,7 +198,7 @@ class DemoDataSeeder extends Seeder
             ]);
         }
 
-        $voucherService = new VoucherService;
+        $voucherService = app(VoucherService::class);
         $validatedFarmers = collect($farmers)->where('validation_status', 'VALIDATED')->values();
         $packages = [$fertilizerPkg, $seedsPkg, $comboPkg];
         $vouchers = [];
@@ -211,7 +211,7 @@ class DemoDataSeeder extends Seeder
             );
         }
 
-        $redemptionService = new RedemptionService;
+        $redemptionService = app(RedemptionService::class);
         $issued = collect($vouchers)->where('status', 'ISSUED')->values();
         foreach ($issued->take(2) as $voucher) {
             $redemptionService->redeem(

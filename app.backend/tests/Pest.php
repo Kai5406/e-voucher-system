@@ -3,10 +3,13 @@
 use App\Models\District;
 use App\Models\ExtensionPlanningArea;
 use App\Models\GroupVillageHead;
+use App\Models\LoginChallenge;
 use App\Models\Section;
 use App\Models\TraditionalAuthority;
+use App\Models\User;
 use App\Models\Village;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /*
@@ -166,4 +169,40 @@ function testGroupLeaders(): array
         'treasurer_national_id' => 'IJ90KL12',
         'treasurer_phone' => '0999000333',
     ];
+}
+
+/**
+ * Complete a sign-in end to end and return the bearer token.
+ *
+ * Sign-in is two-step whenever the device is unrecognised, which for a freshly
+ * created test user it always is. Walking the challenge here — rather than
+ * letting tests reach past it — keeps them exercising the flow real clients
+ * use, while the one-time code is re-stamped to a known value so no test has
+ * to scrape an inbox or an SMS log.
+ */
+function signIn(User $user, string $password = 'password', ?string $deviceId = null): string
+{
+    $payload = array_filter([
+        'email' => $user->email,
+        'password' => $password,
+        'device_id' => $deviceId,
+    ]);
+
+    $response = test()->postJson('/api/v1/auth/login', $payload);
+
+    // A bound device skips the challenge entirely.
+    if ($response->status() === 200) {
+        return $response->json('token');
+    }
+
+    $response->assertStatus(202);
+
+    $challenge = LoginChallenge::findOrFail($response->json('challenge.id'));
+    $challenge->code_hash = Hash::make('123456');
+    $challenge->save();
+
+    return test()->postJson('/api/v1/auth/login/verify', [
+        'challenge_id' => $challenge->id,
+        'code' => '123456',
+    ])->assertOk()->json('token');
 }

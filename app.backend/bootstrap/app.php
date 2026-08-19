@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +22,19 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
+    })
+    ->withSchedule(function (Schedule $schedule): void {
+        // The outbox's guaranteed delivery path. Latency-sensitive messages are
+        // also pushed to a queue worker the moment they are queued, but this
+        // sweep is what makes delivery certain when no worker is running — and
+        // what retries everything that failed.
+        //
+        // withoutOverlapping() keeps a slow run from stacking; the claim in
+        // OutboxService makes a double-send impossible even if it did.
+        $schedule->command('outbox:process')
+            ->everyMinute()
+            ->withoutOverlapping()
+            ->runInBackground();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

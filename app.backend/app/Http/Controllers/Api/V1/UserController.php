@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\StoreUserRequest;
 use App\Http\Requests\Api\V1\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\Auth\DeviceBindingService;
 use App\Services\UserService;
 use App\Support\PermissionsCatalog;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,33 @@ use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
-    public function __construct(private readonly UserService $users) {}
+    public function __construct(
+        private readonly UserService $users,
+        private readonly DeviceBindingService $devices,
+    ) {}
+
+    /**
+     * Release the device bound to a user so a replacement handset can claim
+     * the account.
+     *
+     * Handsets are lost, stolen, and replaced constantly in the field. Without
+     * this the only route back for a clerk is a direct database edit, which is
+     * how binding controls quietly stop being used at all. Token revocation is
+     * part of the release rather than a separate step: the commonest reason to
+     * call this is a stolen phone, and that phone is holding a live session.
+     */
+    public function releaseDevice(Request $request, User $user): JsonResponse
+    {
+        if ($user->device_id === null) {
+            return response()->json(['message' => 'This user has no device bound.'], 422);
+        }
+
+        $this->devices->unbind($user, $request->user(), $request->input('reason'));
+
+        return response()->json([
+            'message' => 'Device released. The user will be asked to verify on their next sign-in.',
+        ]);
+    }
 
     /**
      * Paginated, filterable index. `?all=1` returns every row.

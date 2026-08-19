@@ -17,5 +17,6 @@ class DatabaseSeeder extends Seeder
         $this->call(RoleAndAdminSeeder::class);
         $this->call(PermissionsSeeder::class);
         $this->call(AdminUnitsSeeder::class);
+        $this->call(MessageTemplatesSeeder::class);
     }
 }

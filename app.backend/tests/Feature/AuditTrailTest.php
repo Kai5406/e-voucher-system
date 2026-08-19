@@ -184,10 +184,7 @@ it('records a failed login with outcome=failure and the attempted email', functi
 it('records a successful login with outcome=success and a session id', function () {
     $admin = auditActor('admin');
 
-    $this->postJson('/api/v1/auth/login', [
-        'email' => $admin->email,
-        'password' => 'password',
-    ])->assertOk();
+    signIn($admin);
 
     $event = AuditEvent::query()->where('action', 'auth.login_succeeded')->first();
     expect($event)->not->toBeNull();

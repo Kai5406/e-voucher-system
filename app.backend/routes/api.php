@@ -14,15 +14,19 @@ use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\FarmerController;
 use App\Http\Controllers\Api\V1\GroupController;
 use App\Http\Controllers\Api\V1\LocationLookupController;
+use App\Http\Controllers\Api\V1\MessageTemplateController;
+use App\Http\Controllers\Api\V1\OutboxController;
 use App\Http\Controllers\Api\V1\PackageController;
 use App\Http\Controllers\Api\V1\PermissionMatrixController;
 use App\Http\Controllers\Api\V1\RedemptionController;
 use App\Http\Controllers\Api\V1\ReportsController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\SeasonController;
+use App\Http\Controllers\Api\V1\SmsLogController;
 use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\VoucherController;
+use App\Http\Controllers\Webhooks\SmsDeliveryWebhookController;
 use App\Models\ExtensionPlanningArea;
 use App\Models\GroupVillageHead;
 use App\Models\TraditionalAuthority;
@@ -35,6 +39,19 @@ Route::bind('ta', fn (string $value): TraditionalAuthority => TraditionalAuthori
 Route::bind('gvh', fn (string $value): GroupVillageHead => GroupVillageHead::query()->findOrFail($value));
 
 /*
+ * SMS delivery receipts (DLR) — one endpoint for every gateway.
+ *
+ * Unauthenticated by necessity: providers post from their own infrastructure
+ * with no credential we can pre-share. Safe because a receipt can only move the
+ * delivery state of a message ID we already issued; unknown IDs are logged and
+ * discarded. Throttled so a misbehaving provider retry-storm cannot be used to
+ * hammer the database.
+ */
+Route::post('webhooks/sms/{gateway?}', [SmsDeliveryWebhookController::class, 'handle'])
+    ->middleware('throttle:120,1')
+    ->name('webhooks.sms-dlr');
+
+/*
  * All authenticated routes are gated by Spatie `permission:X` middleware.
  * The `admin` role is the super-role via Gate::before in AppServiceProvider,
  * so admins pass every check without explicit grants. Default grants for
@@ -44,7 +61,16 @@ Route::bind('gvh', fn (string $value): GroupVillageHead => GroupVillageHead::que
  * over /vouchers/{voucher}.
  */
 Route::prefix('v1')->group(function () {
-    Route::post('auth/login', [AuthController::class, 'login']);
+    // Sign-in is a two-step flow whenever the device is unrecognised:
+    // `login` answers 202 with a challenge instead of a token, and the token
+    // is only minted by `login/verify`. Throttled hard — these are the only
+    // unauthenticated write endpoints in the API, and verify is the step an
+    // attacker holding a stolen password would grind.
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('auth/login', [AuthController::class, 'login']);
+        Route::post('auth/login/verify', [AuthController::class, 'verifyChallenge']);
+        Route::post('auth/login/resend', [AuthController::class, 'resendChallenge']);
+    });
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
@@ -237,11 +263,66 @@ Route::prefix('v1')->group(function () {
             Route::get('redemptions/{redemption}', [RedemptionController::class, 'show']);
         });
 
+        // ── Notifications (SMS log) ────────────────────────────────────
+        // Export sits before the parameterised routes so the `export` segment
+        // isn't swallowed as a model binding.
+        Route::get('sms-logs/export', [SmsLogController::class, 'export'])
+            ->middleware('permission:notifications.export');
+        Route::middleware('permission:notifications.view')->group(function () {
+            Route::get('sms-logs', [SmsLogController::class, 'index']);
+            Route::get('sms-logs/stats', [SmsLogController::class, 'stats']);
+            Route::get('sms-logs/{smsLog}', [SmsLogController::class, 'show']);
+        });
+        Route::post('sms-logs/{smsLog}/resend', [SmsLogController::class, 'resend'])
+            ->middleware('permission:notifications.resend');
+
+        // ── Message templates (the SMS builder) ────────────────────────
+        // Triggers and their variables are fixed in code; only the wording is
+        // editable, and editing it is its own permission — a bad template
+        // reaches every beneficiary at once.
+        Route::middleware('permission:notifications.view')->group(function () {
+            Route::get('message-templates', [MessageTemplateController::class, 'index']);
+            Route::get('message-templates/catalog', [MessageTemplateController::class, 'catalog']);
+            Route::get('message-templates/{messageTemplate}', [MessageTemplateController::class, 'show']);
+        });
+        Route::middleware('permission:notifications.templates')->group(function () {
+            Route::post('message-templates/preview', [MessageTemplateController::class, 'preview']);
+            Route::post('message-templates/sync', [MessageTemplateController::class, 'sync']);
+            Route::put('message-templates/{messageTemplate}', [MessageTemplateController::class, 'update']);
+            Route::patch('message-templates/{messageTemplate}', [MessageTemplateController::class, 'update']);
+            Route::post('message-templates/{messageTemplate}/reset', [MessageTemplateController::class, 'reset']);
+        });
+
+        // ── Outbox ─────────────────────────────────────────────────────
+        // Literal segments (`export`, `stats`, `retry-failed`) are registered
+        // before the parameterised routes so they are not swallowed as model
+        // bindings.
+        Route::get('outbox/export', [OutboxController::class, 'export'])
+            ->middleware('permission:notifications.export');
+        Route::post('outbox/retry-failed', [OutboxController::class, 'retryFailed'])
+            ->middleware('permission:notifications.resend');
+        Route::middleware('permission:notifications.view')->group(function () {
+            Route::get('outbox', [OutboxController::class, 'index']);
+            Route::get('outbox/stats', [OutboxController::class, 'stats']);
+            Route::get('outbox/{outboxMessage}', [OutboxController::class, 'show']);
+        });
+        Route::middleware('permission:notifications.resend')->group(function () {
+            Route::post('outbox/{outboxMessage}/retry', [OutboxController::class, 'retry']);
+            Route::post('outbox/{outboxMessage}/resend', [OutboxController::class, 'resend']);
+        });
+        Route::post('outbox/{outboxMessage}/cancel', [OutboxController::class, 'cancel'])
+            ->middleware('permission:notifications.cancel');
+
         // ── Users ──────────────────────────────────────────────────────
         Route::middleware('permission:users.view')->group(function () {
             Route::get('users', [UserController::class, 'index']);
             Route::get('users/{user}', [UserController::class, 'show']);
         });
+        // Releasing a device is separate from `users.update`: it is the
+        // recovery path for a lost handset and an officer needs it in the
+        // field, but it should not imply the right to edit accounts.
+        Route::post('users/{user}/release-device', [UserController::class, 'releaseDevice'])
+            ->middleware('permission:users.release_device');
         Route::middleware('permission:users.update')->group(function () {
             Route::post('users', [UserController::class, 'store']);
             Route::put('users/{user}', [UserController::class, 'update']);

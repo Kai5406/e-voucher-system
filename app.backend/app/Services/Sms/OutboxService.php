@@ -1,0 +1,343 @@
+<?php
+
+namespace App\Services\Sms;
+
+use App\Contracts\SmsGateway;
+use App\Enums\MessageChannel;
+use App\Enums\OutboxMessageStatus;
+use App\Mail\TemplatedMail;
+use App\Models\AuditEvent;
+use App\Models\OutboxMessage;
+use App\Models\User;
+use App\Services\Auditor;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+
+/**
+ * The outbox: queue a message, claim it, deliver it, record what happened.
+ *
+ * Enqueue writes a row in the caller's transaction, so intent to notify lives
+ * or dies with the business event that caused it. Delivery is a separate step
+ * driven either by the scheduled processor or by an immediate job, and both go
+ * through {@see claim()} so the same message is never sent twice.
+ */
+class OutboxService
+{
+    public function __construct(
+        private readonly MessageTemplateService $templates,
+        private readonly SmsGateway $gateway,
+    ) {}
+
+    /**
+     * Queue a message for delivery.
+     *
+     * @param  array<string, string|int|float|null>  $variables
+     */
+    public function enqueue(
+        string $templateCode,
+        string $recipient,
+        array $variables = [],
+        ?string $correlationType = null,
+        ?string $correlationId = null,
+        ?string $language = null,
+        MessageChannel $channel = MessageChannel::SMS,
+    ): OutboxMessage {
+        return OutboxMessage::create([
+            'template_code' => $templateCode,
+            'channel' => $channel,
+            'language' => $language,
+            'recipient' => $recipient,
+            'variables' => $variables,
+            'correlation_type' => $correlationType,
+            'correlation_id' => $correlationId,
+            'state' => OutboxMessageStatus::PENDING,
+            'attempts' => 0,
+        ]);
+    }
+
+    /**
+     * Take exclusive ownership of a message before sending it.
+     *
+     * The conditional UPDATE is the lock. Two workers can select the same row —
+     * the scheduled processor and the immediate job routinely race on an OTP —
+     * but only one transition out of a retryable state succeeds, and the loser
+     * skips the message. Doing this with a read-then-write would leave a window
+     * wide enough to text a beneficiary twice.
+     *
+     * @return bool Whether this caller now owns the message.
+     */
+    public function claim(OutboxMessage $message): bool
+    {
+        $claimed = OutboxMessage::query()
+            ->whereKey($message->getKey())
+            ->whereIn('state', [
+                OutboxMessageStatus::PENDING->value,
+                OutboxMessageStatus::FAILED->value,
+            ])
+            ->update([
+                'state' => OutboxMessageStatus::SENDING->value,
+                'attempts' => DB::raw('attempts + 1'),
+                'updated_at' => now(),
+            ]);
+
+        if ($claimed === 0) {
+            return false;
+        }
+
+        $message->refresh();
+
+        return true;
+    }
+
+    /**
+     * Render and send a message that this caller has already claimed.
+     *
+     * @return bool Whether the gateway accepted it.
+     */
+    public function deliver(OutboxMessage $message, int $maxAttempts): bool
+    {
+        $body = $this->templates->renderTrigger(
+            $message->template_code,
+            $message->variables ?? [],
+            $message->language?->value,
+        );
+
+        if ($body === null) {
+            // No template, or the trigger has been switched off. Retrying will
+            // not conjure one, so stop now rather than burning the attempt
+            // budget on a message that can never render.
+            $this->markExhausted(
+                $message,
+                "No active template for trigger '{$message->template_code}'.",
+            );
+
+            return false;
+        }
+
+        $messageId = match ($message->channel) {
+            MessageChannel::SMS => $this->gateway->sendSms(
+                $message->recipient,
+                $body,
+                $message->template_code,
+                $this->contextFor($message),
+            ),
+            MessageChannel::EMAIL => $this->deliverEmail($message, $body),
+        };
+
+        if ($messageId === null) {
+            $this->markFailed(
+                $message,
+                'The '.$message->channel->label().' provider did not accept the message.',
+                $maxAttempts,
+            );
+
+            return false;
+        }
+
+        $message->forceFill([
+            'state' => OutboxMessageStatus::SENT,
+            'provider_message_id' => $messageId,
+            'sent_at' => now(),
+            'error' => null,
+            'next_attempt_at' => null,
+        ])->save();
+
+        return true;
+    }
+
+    /**
+     * Hand a message to the mailer.
+     *
+     * Returns a synthetic identifier rather than null on success: there is no
+     * provider message ID for SMTP, but the column is what distinguishes "sent"
+     * from "never left", and the outbox row must read the same whichever
+     * channel carried it.
+     *
+     * Exceptions propagate to {@see deliver()}'s caller, which records the
+     * attempt — an unreachable SMTP host is a retryable fault, not a rejection.
+     */
+    private function deliverEmail(OutboxMessage $message, string $body): ?string
+    {
+        $subject = $this->templates->renderSubject(
+            $message->template_code,
+            $message->variables ?? [],
+            $message->language?->value,
+        ) ?? config('app.name');
+
+        Mail::to($message->recipient)->send(new TemplatedMail(
+            $subject,
+            $body,
+            $message->template_code,
+            $message->variables ?? [],
+        ));
+
+        return 'mail_'.$message->getKey();
+    }
+
+    /**
+     * Record a failed attempt and schedule the next one.
+     */
+    public function markFailed(OutboxMessage $message, string $error, int $maxAttempts): void
+    {
+        $exhausted = $message->attempts >= $maxAttempts;
+
+        if ($exhausted) {
+            $this->markExhausted($message, $error);
+
+            return;
+        }
+
+        // Exponential backoff from 30s, capped at 30 minutes. A gateway that is
+        // refusing traffic is usually refusing it for minutes; retrying every
+        // few seconds is how an account gets rate-limited on top of being down.
+        $backoff = min(1800, 30 * (2 ** max(0, $message->attempts - 1)));
+
+        $message->forceFill([
+            'state' => OutboxMessageStatus::FAILED,
+            'error' => mb_substr($error, 0, 500),
+            'next_attempt_at' => now()->addSeconds($backoff),
+        ])->save();
+
+        Log::channel('sms')->warning('Outbox message failed', [
+            'outbox_message_id' => $message->getKey(),
+            'template' => $message->template_code,
+            'attempt' => $message->attempts,
+            'retry_in_seconds' => $backoff,
+            'error' => $error,
+        ]);
+    }
+
+    /**
+     * Give up on a message and make the give-up visible.
+     *
+     * Audited rather than only logged: a beneficiary who was never reached
+     * cannot dispute a redemption they did not make, so the failure is a
+     * control gap, not just an ops statistic.
+     */
+    public function markExhausted(OutboxMessage $message, string $error): void
+    {
+        $message->forceFill([
+            'state' => OutboxMessageStatus::EXHAUSTED,
+            'error' => mb_substr($error, 0, 500),
+            'next_attempt_at' => null,
+        ])->save();
+
+        Auditor::log(
+            action: 'notification.undelivered',
+            subject: null,
+            meta: [
+                'error' => $error,
+                'outbox_message_id' => $message->getKey(),
+                'template_code' => $message->template_code,
+                'recipient' => $message->recipient,
+                'attempts' => $message->attempts,
+                'correlation_type' => $message->correlation_type,
+                'correlation_id' => $message->correlation_id,
+            ],
+            outcome: AuditEvent::OUTCOME_FAILURE,
+            module: 'notifications',
+        );
+
+        Log::channel('sms')->error('Outbox message permanently failed', [
+            'outbox_message_id' => $message->getKey(),
+            'template' => $message->template_code,
+            'attempts' => $message->attempts,
+            'error' => $error,
+        ]);
+    }
+
+    /**
+     * Put a dead message back in the queue by hand.
+     */
+    public function retry(OutboxMessage $message, ?User $actor = null): OutboxMessage
+    {
+        $message->forceFill([
+            'state' => OutboxMessageStatus::PENDING,
+            'error' => null,
+            'next_attempt_at' => null,
+            // Reset the counter: an operator retrying after fixing the cause
+            // (topped up the account, corrected the number) wants a full budget,
+            // not the one attempt left over from the original failure.
+            'attempts' => 0,
+        ])->save();
+
+        Auditor::log('notification.requeued', null, [
+            'outbox_message_id' => $message->getKey(),
+            'template_code' => $message->template_code,
+            'recipient' => $message->recipient,
+        ], $actor, module: 'notifications');
+
+        return $message;
+    }
+
+    /**
+     * Queue a fresh copy of a message that was already handed to the gateway.
+     *
+     * Needed because the outbox and the carrier disagree about what "sent"
+     * means: the outbox marks SENT the moment the gateway accepts a message,
+     * and a delivery receipt hours later may still say UNDELIVERED. That
+     * message cannot be retried in place — its attempt is genuinely over — so a
+     * re-send is a new message carrying the same trigger and variables.
+     */
+    public function requeue(OutboxMessage $original, ?User $actor = null): OutboxMessage
+    {
+        $copy = $this->enqueue(
+            templateCode: $original->template_code,
+            recipient: $original->recipient,
+            variables: $original->variables ?? [],
+            correlationType: $original->correlation_type,
+            correlationId: $original->correlation_id,
+            language: $original->language?->value,
+            channel: $original->channel,
+        );
+
+        Auditor::log('notification.requeued', null, [
+            'outbox_message_id' => $copy->getKey(),
+            'replaces_outbox_message_id' => $original->getKey(),
+            'template_code' => $original->template_code,
+            'recipient' => $original->recipient,
+        ], $actor, module: 'notifications');
+
+        return $copy;
+    }
+
+    /**
+     * Withdraw a message that has not gone out yet.
+     */
+    public function cancel(OutboxMessage $message, ?User $actor = null, ?string $reason = null): OutboxMessage
+    {
+        $message->forceFill([
+            'state' => OutboxMessageStatus::CANCELLED,
+            'error' => $reason,
+            'next_attempt_at' => null,
+        ])->save();
+
+        Auditor::log('notification.cancelled', null, array_filter([
+            'outbox_message_id' => $message->getKey(),
+            'template_code' => $message->template_code,
+            'recipient' => $message->recipient,
+            'reason' => $reason,
+        ]), $actor, module: 'notifications');
+
+        return $message;
+    }
+
+    /**
+     * Correlation data passed down to the SMS log, so a delivery receipt
+     * arriving days later can still be tied back to its voucher.
+     *
+     * @return array<string, mixed>
+     */
+    private function contextFor(OutboxMessage $message): array
+    {
+        if ($message->correlation_type !== OutboxMessage::CORRELATION_VOUCHER) {
+            return [];
+        }
+
+        return array_filter([
+            'voucher_id' => $message->correlation_id,
+            'farmer_id' => $message->variables['farmer_id'] ?? null,
+        ]);
+    }
+}

@@ -143,14 +143,14 @@ it('AllocationStatusService returns NONE when farmer has no vouchers', function 
 
 it('AllocationStatusService returns PARTIAL when only fertilizer is covered', function () {
     $ctx = setupVoucherCtx();
-    (new VoucherService)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
+    app(VoucherService::class)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
 
     expect((new AllocationStatusService)->statusesFor(collect([$ctx['farmer']]))[$ctx['farmer']->id])->toBe('PARTIAL');
 });
 
 it('AllocationStatusService returns FULL when both fertilizer and seeds are covered', function () {
     $ctx = setupVoucherCtx();
-    (new VoucherService)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
+    app(VoucherService::class)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
 
     $seedsPackage = (new PackageService)->create([
         'season_id' => $ctx['season']->id,
@@ -158,22 +158,22 @@ it('AllocationStatusService returns FULL when both fertilizer and seeds are cove
         'type' => 'SEEDS',
         'items' => [['input_name' => 'Hybrid Maize', 'unit' => 'kg', 'quantity' => 5]],
     ]);
-    (new VoucherService)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $seedsPackage->id]);
+    app(VoucherService::class)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $seedsPackage->id]);
 
     expect((new AllocationStatusService)->statusesFor(collect([$ctx['farmer']]))[$ctx['farmer']->id])->toBe('FULL');
 });
 
 it('AllocationStatusService returns FULL for a single COMBO voucher', function () {
     $ctx = setupVoucherCtx('COMBO');
-    (new VoucherService)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
+    app(VoucherService::class)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
 
     expect((new AllocationStatusService)->statusesFor(collect([$ctx['farmer']]))[$ctx['farmer']->id])->toBe('FULL');
 });
 
 it('AllocationStatusService ignores CANCELLED vouchers', function () {
     $ctx = setupVoucherCtx();
-    $voucher = (new VoucherService)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
-    (new VoucherService)->cancel($voucher);
+    $voucher = app(VoucherService::class)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
+    app(VoucherService::class)->cancel($voucher);
 
     expect((new AllocationStatusService)->statusesFor(collect([$ctx['farmer']]))[$ctx['farmer']->id])->toBe('NONE');
 });

@@ -1,0 +1,364 @@
+/* ==========================================================================
+   SAPP II e-Voucher — email theme
+   --------------------------------------------------------------------------
+   Matches the admin console: UNDP blue primary (#006eb6), SAPP II programme
+   green (#2e7d32), maize accent (#f9a825), cool background (#f1f5f9), and
+   Albert Sans throughout.
+
+   Laravel inlines this file into every markdown mail, so everything here must
+   survive the inliner: no CSS variables, no shorthand the converter cannot
+   resolve, and a real fallback font stack — Albert Sans loads in Apple Mail
+   and iOS Mail, but Gmail and Outlook block webfonts and will land on
+   Segoe UI / Helvetica. The design must read correctly in both cases.
+   ========================================================================== */
+
+/* Base */
+
+body,
+body *:not(html):not(style):not(br):not(tr):not(code) {
+    box-sizing: border-box;
+    font-family: 'Albert Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    position: relative;
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #f1f5f9;
+    color: #1c2b1f;
+    height: 100%;
+    line-height: 1.5;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p,
+ul,
+ol,
+blockquote {
+    line-height: 1.65;
+    text-align: left;
+}
+
+a {
+    color: #006eb6;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+a img {
+    border: none;
+}
+
+/* Typography */
+
+h1 {
+    color: #1c2b1f;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    margin-top: 0;
+    margin-bottom: 14px;
+    text-align: left;
+}
+
+h2 {
+    color: #1c2b1f;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    margin-top: 0;
+    margin-bottom: 12px;
+    text-align: left;
+}
+
+h3 {
+    color: #1c2b1f;
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 0;
+    margin-bottom: 10px;
+    text-align: left;
+}
+
+p {
+    color: #1c2b1f;
+    font-size: 15px;
+    line-height: 1.65;
+    margin-top: 0;
+    margin-bottom: 16px;
+    text-align: left;
+}
+
+p.sub {
+    font-size: 12.5px;
+    color: #5d6f62;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* Layout */
+
+.wrapper {
+    background-color: #f1f5f9;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+}
+
+.content {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+}
+
+/* Header */
+
+.header {
+    padding: 30px 0 18px;
+    text-align: center;
+}
+
+.header a {
+    color: #004f88;
+    font-size: 19px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+/* The programme mark. Rendered at 84px because the badge carries its own
+   lettering — any smaller and "SAPP II" turns to mush. */
+.logo {
+    height: 84px;
+    max-height: 84px;
+    width: auto;
+    border: none;
+    display: block;
+    margin: 0 auto;
+}
+
+/* Wordmark under the logo. Survives blocked images, which is the point: most
+   corporate inboxes hide remote images by default and the mail must still be
+   unmistakably from this programme. */
+.brand-name {
+    color: #004f88;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+    margin: 12px 0 0;
+    text-align: center;
+}
+
+.brand-eyebrow {
+    color: #5d6f62;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    margin: 4px 0 0;
+    text-align: center;
+}
+
+/* Body */
+
+.body {
+    background-color: #f1f5f9;
+    border-bottom: 1px solid #f1f5f9;
+    border-top: 1px solid #f1f5f9;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+}
+
+.inner-body {
+    background-color: #ffffff;
+    border-radius: 12px;
+    border: 1px solid rgba(28, 43, 31, 0.10);
+    margin: 0 auto;
+    padding: 0;
+    width: 570px;
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+}
+
+/* The maize rule that runs across the top of the card — the same accent the
+   console uses for the selected-row rail, so the two surfaces rhyme. */
+.body-accent {
+    background-color: #f9a825;
+    font-size: 0;
+    line-height: 0;
+    height: 4px;
+    border-radius: 12px 12px 0 0;
+}
+
+/* Subcopy */
+
+.subcopy {
+    border-top: 1px solid rgba(28, 43, 31, 0.10);
+    margin-top: 26px;
+    padding-top: 18px;
+}
+
+.subcopy p {
+    font-size: 12.5px;
+    color: #5d6f62;
+    line-height: 1.6;
+}
+
+/* Footer */
+
+.footer {
+    margin: 0 auto;
+    padding: 0;
+    text-align: center;
+    width: 570px;
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+}
+
+.footer p {
+    color: #7c8b81;
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.footer a {
+    color: #7c8b81;
+    text-decoration: underline;
+}
+
+/* Tables */
+
+.table table {
+    margin: 26px auto;
+    width: 100%;
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+}
+
+.table th {
+    border-bottom: 1px solid rgba(28, 43, 31, 0.10);
+    color: #5d6f62;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    margin: 0;
+    padding-bottom: 8px;
+}
+
+.table td {
+    color: #1c2b1f;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(28, 43, 31, 0.06);
+}
+
+.content-cell {
+    max-width: 100vw;
+    padding: 32px;
+}
+
+/* Buttons */
+
+.action {
+    margin: 30px auto;
+    padding: 0;
+    text-align: center;
+    width: 100%;
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+}
+
+.button {
+    border-radius: 8px;
+    color: #ffffff;
+    display: inline-block;
+    overflow: hidden;
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 12px 26px;
+    -webkit-text-size-adjust: none;
+}
+
+.button-blue,
+.button-primary {
+    background-color: #006eb6;
+    border-bottom: 8px solid #006eb6;
+    border-left: 18px solid #006eb6;
+    border-right: 18px solid #006eb6;
+    border-top: 8px solid #006eb6;
+}
+
+.button-green,
+.button-success {
+    background-color: #2e7d32;
+    border-bottom: 8px solid #2e7d32;
+    border-left: 18px solid #2e7d32;
+    border-right: 18px solid #2e7d32;
+    border-top: 8px solid #2e7d32;
+}
+
+.button-red,
+.button-error {
+    background-color: #c62828;
+    border-bottom: 8px solid #c62828;
+    border-left: 18px solid #c62828;
+    border-right: 18px solid #c62828;
+    border-top: 8px solid #c62828;
+}
+
+/* Panels */
+
+.panel {
+    border-left: 4px solid #006eb6;
+    margin: 22px 0;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.panel-content {
+    background-color: #f4f9fc;
+    color: #1c2b1f;
+    padding: 18px;
+}
+
+.panel-content p {
+    color: #1c2b1f;
+    margin-bottom: 0;
+}
+
+.panel-item {
+    padding: 0;
+}
+
+.panel-item p:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+/* Utilities */
+
+.break-all {
+    word-break: break-all;
+}

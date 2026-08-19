@@ -7,6 +7,7 @@ use App\Models\AuditEvent;
 use App\Models\Redemption;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Services\Sms\VoucherNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,6 +16,8 @@ class RedemptionService
     public const UNLINKED_DEALER_MESSAGE =
         'Your account is not linked to an agro-dealer shop. Ask an administrator to link your account in '.
         'Agro-dealers → your shop → Linked user.';
+
+    public function __construct(private readonly VoucherNotifier $notifier) {}
 
     /**
      * Redeem a voucher at an agro-dealer. Transactional: the redemption row
@@ -26,7 +29,7 @@ class RedemptionService
     {
         $dealer = $this->resolveDealer($data, $redeemedBy);
 
-        return DB::transaction(function () use ($data, $dealer, $redeemedBy): Redemption {
+        $redemption = DB::transaction(function () use ($data, $dealer, $redeemedBy): Redemption {
             /** @var Voucher $voucher */
             $voucher = Voucher::query()->lockForUpdate()->findOrFail($data['voucher_id']);
 
@@ -55,6 +58,14 @@ class RedemptionService
 
             return $redemption;
         });
+
+        // Fired after commit, and outside the lock: this alert is the
+        // beneficiary's only chance to notice a redemption they did not
+        // authorise, so it must reflect a redemption that actually happened —
+        // and it must not hold the row lock open while a carrier is slow.
+        $this->notifier->voucherRedeemed($redemption);
+
+        return $redemption;
     }
 
     /**

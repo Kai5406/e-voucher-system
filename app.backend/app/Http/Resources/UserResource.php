@@ -31,7 +31,13 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'phone' => $this->phone,
             'user_type' => $this->user_type,
+            // Surfaced so an administrator can see at a glance whether a
+            // dealer has claimed a handset yet, and so the app can tell a
+            // returning user which device it thinks it is.
+            'device_bound' => $this->device_id !== null,
+            'device_bound_at' => $this->device_bound_at,
             'roles' => $this->getRoleNames(),
             'role' => $this->getRoleNames()->first(),
             'permissions' => $permissions,

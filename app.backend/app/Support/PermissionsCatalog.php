@@ -95,11 +95,25 @@ class PermissionsCatalog
                 ],
             ],
             [
+                'key' => 'notifications',
+                'label' => 'Notifications (SMS)',
+                'view' => 'notifications.view',
+                'update' => 'notifications.update',
+                'actions' => [
+                    ['key' => 'notifications.resend', 'label' => 'Retry / resend queued messages'],
+                    ['key' => 'notifications.cancel', 'label' => 'Cancel queued messages'],
+                    ['key' => 'notifications.templates', 'label' => 'Edit message templates'],
+                    ['key' => 'notifications.export', 'label' => 'Export SMS log and outbox'],
+                ],
+            ],
+            [
                 'key' => 'users',
                 'label' => 'Users',
                 'view' => 'users.view',
                 'update' => 'users.update',
-                'actions' => [],
+                'actions' => [
+                    ['key' => 'users.release_device', 'label' => 'Release a bound device'],
+                ],
             ],
             [
                 'key' => 'roles',

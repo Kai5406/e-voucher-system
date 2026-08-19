@@ -19,18 +19,31 @@ function makeAdmin(): User
     return $user;
 }
 
-it('issues a uuid-keyed token and returns the role on valid login', function () {
+it('challenges an unrecognised device instead of issuing a token', function () {
     makeAdmin();
 
-    $response = postJson('/api/v1/auth/login', [
+    // A correct password from a device we have never seen buys a challenge,
+    // not a session — the point of the second factor.
+    postJson('/api/v1/auth/login', [
         'email' => 'admin@example.com',
         'password' => 'password',
-    ]);
+    ])
+        ->assertStatus(202)
+        ->assertJsonStructure(['challenge' => ['id', 'channel', 'destination', 'expires_at']])
+        ->assertJsonMissingPath('token');
+});
+
+it('issues a uuid-keyed token and returns the role once the challenge is passed', function () {
+    $admin = makeAdmin();
+
+    $token = signIn($admin);
+
+    $response = getJson('/api/v1/auth/me', ['Authorization' => "Bearer {$token}"]);
 
     $response->assertOk()
         ->assertJsonPath('data.email', 'admin@example.com')
         ->assertJsonPath('data.role', 'admin')
-        ->assertJsonStructure(['data' => ['id', 'name', 'email', 'roles', 'role'], 'token']);
+        ->assertJsonStructure(['data' => ['id', 'name', 'email', 'roles', 'role']]);
 
     expect($response->json('data.id'))
         ->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i');
@@ -48,10 +61,7 @@ it('rejects invalid credentials with a 422', function () {
 it('returns the user from /me and revokes the token on logout', function () {
     makeAdmin();
 
-    $token = postJson('/api/v1/auth/login', [
-        'email' => 'admin@example.com',
-        'password' => 'password',
-    ])->json('token');
+    $token = signIn(User::where('email', 'admin@example.com')->sole());
 
     getJson('/api/v1/auth/me', ['Authorization' => "Bearer {$token}"])
         ->assertOk()
