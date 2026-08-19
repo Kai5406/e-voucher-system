@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import axios from "axios";
 import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
@@ -8,6 +8,7 @@ import VerifiedUserRoundedIcon from "@mui/icons-material/esm/VerifiedUserRounded
 import { useNavigate } from "react-router-dom";
 import BrandLogo from "../components/brand/BrandLogo";
 import { useAuth } from "../context/AuthContext";
+import type { LoginChallenge, Session } from "../types/auth";
 
 interface Highlight {
   icon: ReactNode;
@@ -33,36 +34,97 @@ const highlights: Highlight[] = [
   },
 ];
 
+/** Pull the most useful message out of a Laravel error response. */
+function errorMessage(err: unknown, fallback: string): string {
+  if (!axios.isAxiosError(err)) return "Unexpected error. Please try again.";
+
+  const data = err.response?.data as
+    | { message?: string; errors?: Record<string, string[]> }
+    | undefined;
+  const firstError = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;
+
+  return firstError ?? data?.message ?? fallback;
+}
+
 export default function Login() {
-  const { login, loading } = useAuth();
+  const { login, verifyChallenge, resendChallenge, loading } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("admin@e-voucher.gov.mw");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  // Set when the backend answers 202: the password was right, but this device
+  // is not recognised and a one-time code has been sent.
+  const [challenge, setChallenge] = useState<LoginChallenge | null>(null);
+  const [code, setCode] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+
+  // Dealer-type users land directly on the redemption portal — they have no use
+  // for the main dashboard, and the portal IS their tool.
+  const routeFor = useCallback(
+    (session: Session) => navigate(session.user_type === "DEALER" ? "/dealer" : "/"),
+    [navigate],
+  );
+
+  // Counts the resend button back down to enabled.
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((n) => n - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      const session = await login({ email, password });
-      // Dealer-type users land directly on the redemption portal — they
-      // have no use for the main dashboard, and the portal IS their tool.
-      // Everyone else (internal staff, partners) gets the dashboard.
-      navigate(session.user_type === "DEALER" ? "/dealer" : "/");
-    } catch (err) {
-      if (axios.isAxiosError(err)) {
-        const data = err.response?.data as
-          | { message?: string; errors?: Record<string, string[]> }
-          | undefined;
-        const firstError = data?.errors
-          ? Object.values(data.errors)[0]?.[0]
-          : undefined;
-        setError(firstError ?? data?.message ?? "Login failed. Check your credentials.");
-      } else {
-        setError("Unexpected error. Please try again.");
+      const result = await login({ email, password });
+
+      if (result.status === "challenge") {
+        setChallenge(result.challenge);
+        setCooldown(result.challenge.resend_after_seconds);
+        setNotice(result.message);
+        return;
       }
+
+      routeFor(result.session);
+    } catch (err) {
+      setError(errorMessage(err, "Login failed. Check your credentials."));
     }
+  };
+
+  const onVerify = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!challenge) return;
+    setError(null);
+    try {
+      routeFor(await verifyChallenge(challenge.id, code));
+    } catch (err) {
+      setCode("");
+      setError(errorMessage(err, "That code was not accepted."));
+    }
+  };
+
+  const onResend = async () => {
+    if (!challenge) return;
+    setError(null);
+    try {
+      const refreshed = await resendChallenge(challenge.id);
+      setChallenge(refreshed);
+      setCooldown(refreshed.resend_after_seconds);
+      setNotice(`A new code is on its way to ${refreshed.destination}.`);
+    } catch (err) {
+      setError(errorMessage(err, "Could not send another code just yet."));
+    }
+  };
+
+  const onStartOver = () => {
+    setChallenge(null);
+    setCode("");
+    setError(null);
+    setNotice(null);
+    setPassword("");
   };
 
   return (
@@ -212,10 +274,12 @@ export default function Login() {
           </Stack>
 
           <Typography variant="h4" sx={{ mb: 0.5 }}>
-            Welcome back
+            {challenge ? "Verify it's you" : "Welcome back"}
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 4 }}>
-            Sign in to continue to your dashboard.
+            {challenge
+              ? `We sent a 6-digit code to ${challenge.destination}. Enter it to finish signing in.`
+              : "Sign in to continue to your dashboard."}
           </Typography>
 
           {error && (
@@ -224,40 +288,89 @@ export default function Login() {
             </Alert>
           )}
 
-          <form onSubmit={onSubmit}>
-            <Stack spacing={2.5}>
-              <TextField
-                label="Email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username"
-                required
-                fullWidth
-              />
-              <TextField
-                label="Password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-                fullWidth
-              />
-              <Button
-                type="submit"
-                variant="contained"
-                size="large"
-                disabled={loading}
-                sx={{ py: 1.3 }}
-              >
-                {loading ? "Signing in…" : "Sign in"}
-              </Button>
-            </Stack>
-          </form>
+          {!error && notice && challenge && (
+            <Alert severity="info" sx={{ mb: 3 }}>
+              {notice}
+            </Alert>
+          )}
+
+          {challenge ? (
+            /* Step two. Shown only when the device is unrecognised — a bound
+               device signs in with the password alone, so a dealer at a till
+               is not asked for a code every morning. */
+            <form onSubmit={onVerify}>
+              <Stack spacing={2.5}>
+                <TextField
+                  label="Verification code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  /* one-time-code lets iOS and Android offer the SMS straight
+                     from the keyboard instead of making the user switch apps */
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  autoFocus
+                  required
+                  fullWidth
+                  helperText={`Expires ${new Date(challenge.expires_at).toLocaleTimeString()} · ${challenge.attempts_remaining} attempts left`}
+                  inputProps={{ maxLength: 6, style: { letterSpacing: 8, fontSize: 22 } }}
+                />
+                <Button
+                  type="submit"
+                  variant="contained"
+                  size="large"
+                  disabled={loading || code.length !== 6}
+                  sx={{ py: 1.3 }}
+                >
+                  {loading ? "Verifying…" : "Verify and sign in"}
+                </Button>
+                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Button size="small" onClick={onStartOver} disabled={loading}>
+                    Use a different account
+                  </Button>
+                  <Button size="small" onClick={onResend} disabled={loading || cooldown > 0}>
+                    {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                  </Button>
+                </Stack>
+              </Stack>
+            </form>
+          ) : (
+            <form onSubmit={onSubmit}>
+              <Stack spacing={2.5}>
+                <TextField
+                  label="Email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="username"
+                  required
+                  fullWidth
+                />
+                <TextField
+                  label="Password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                  fullWidth
+                />
+                <Button
+                  type="submit"
+                  variant="contained"
+                  size="large"
+                  disabled={loading}
+                  sx={{ py: 1.3 }}
+                >
+                  {loading ? "Signing in…" : "Sign in"}
+                </Button>
+              </Stack>
+            </form>
+          )}
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 4, textAlign: "center" }}>
-            Access is role-based. Contact your administrator if you can't sign in.
+            {challenge
+              ? "Didn't expect this code? Your password may be compromised — tell your administrator."
+              : "Access is role-based. Contact your administrator if you can't sign in."}
           </Typography>
         </Box>
       </Box>

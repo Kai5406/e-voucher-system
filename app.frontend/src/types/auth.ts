@@ -31,4 +31,31 @@ export interface Session extends AuthUser {
 export interface LoginCredentials {
   email: string;
   password: string;
+  /**
+   * Sent only by the mobile app, which generates and keeps its own UUID. Its
+   * presence also tells the backend to deliver the one-time code by SMS rather
+   * than email — the web console leaves it out.
+   */
+  device_id?: string;
 }
+
+/** Where the backend sent a one-time code, and how long the client may wait. */
+export interface LoginChallenge {
+  id: string;
+  channel: "SMS" | "EMAIL";
+  /** Partially masked, e.g. "+265••••••456" — never the full destination. */
+  destination: string;
+  expires_at: string;
+  attempts_remaining: number;
+  resend_after_seconds: number;
+}
+
+/**
+ * Signing in is two-step whenever the device is unrecognised: a correct password
+ * yields a challenge, and only answering it yields a session. Modelled as a
+ * discriminated union so a caller cannot accidentally treat a challenge as a
+ * session — which is exactly the bug that shipped an undefined user to the UI.
+ */
+export type LoginResult =
+  | { status: "authenticated"; session: Session }
+  | { status: "challenge"; challenge: LoginChallenge; message: string };

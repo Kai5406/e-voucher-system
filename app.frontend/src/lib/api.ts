@@ -1,5 +1,11 @@
 import axios from "axios";
-import type { AuthUser, LoginCredentials, Session } from "../types/auth";
+import type {
+  AuthUser,
+  LoginChallenge,
+  LoginCredentials,
+  LoginResult,
+  Session,
+} from "../types/auth";
 
 const STORAGE_KEY = "evoucher_auth";
 
@@ -12,7 +18,19 @@ export function getStoredSession(): Session | null {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as Session;
+    const parsed = JSON.parse(raw) as Partial<Session> | null;
+
+    // A stored value missing a token or a name is not a session — it is debris
+    // from a login that half-completed. Treating it as one is what let an
+    // undefined user reach the topbar and crash the whole app on every load,
+    // with no way out because the bad value survived the refresh. Discard it
+    // and let the user sign in again.
+    if (!parsed?.token || !parsed.name) {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+
+    return parsed as Session;
   } catch {
     localStorage.removeItem(STORAGE_KEY);
     return null;
@@ -40,10 +58,57 @@ interface LoginResponse {
   token: string;
 }
 
-/** Authenticate and return the user merged with the issued token. */
-export async function login(credentials: LoginCredentials): Promise<Session> {
-  const { data } = await api.post<LoginResponse>("/v1/auth/login", credentials);
-  return { ...data.data, token: data.token };
+interface ChallengeResponse {
+  message: string;
+  challenge: LoginChallenge;
+}
+
+/**
+ * Start a sign-in.
+ *
+ * Answers 200 with a session when the device is already bound, or 202 with a
+ * one-time-code challenge when it is not. Both are successful HTTP responses,
+ * so the status has to be inspected — reading `data.token` off a 202 yields
+ * undefined and quietly produces a broken session.
+ */
+export async function login(credentials: LoginCredentials): Promise<LoginResult> {
+  const response = await api.post<LoginResponse | ChallengeResponse>(
+    "/v1/auth/login",
+    credentials,
+  );
+
+  if (response.status === 202) {
+    const body = response.data as ChallengeResponse;
+    return { status: "challenge", challenge: body.challenge, message: body.message };
+  }
+
+  return { status: "authenticated", session: toSession(response.data as LoginResponse) };
+}
+
+/** Answer a one-time-code challenge and receive the session. */
+export async function verifyLoginChallenge(
+  challengeId: string,
+  code: string,
+): Promise<Session> {
+  const { data } = await api.post<LoginResponse>("/v1/auth/login/verify", {
+    challenge_id: challengeId,
+    code,
+  });
+
+  return toSession(data);
+}
+
+/** Ask for a fresh code on a challenge already in flight. */
+export async function resendLoginChallenge(challengeId: string): Promise<LoginChallenge> {
+  const { data } = await api.post<ChallengeResponse>("/v1/auth/login/resend", {
+    challenge_id: challengeId,
+  });
+
+  return data.challenge;
+}
+
+function toSession(body: LoginResponse): Session {
+  return { ...body.data, token: body.token };
 }
 
 export async function fetchMe(): Promise<AuthUser> {

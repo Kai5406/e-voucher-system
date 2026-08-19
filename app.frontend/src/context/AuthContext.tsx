@@ -1,18 +1,29 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import type { LoginCredentials, Session } from "../types/auth";
+import type { LoginChallenge, LoginCredentials, LoginResult, Session } from "../types/auth";
 import {
   getStoredSession,
   login as apiLogin,
   logout as apiLogout,
+  resendLoginChallenge as apiResendChallenge,
   storeSession,
+  verifyLoginChallenge as apiVerifyChallenge,
 } from "../lib/api";
 
 interface AuthContextValue {
   user: Session | null;
   loading: boolean;
-  /** Resolves with the newly signed-in session so callers can route by user_type. */
-  login: (credentials: LoginCredentials) => Promise<Session>;
+  /**
+   * Start a sign-in. Resolves either with a session (device already bound) or
+   * with a one-time-code challenge that must be answered by `verifyChallenge`.
+   * A challenge deliberately does NOT set the session — until the code is
+   * accepted the caller is not signed in.
+   */
+  login: (credentials: LoginCredentials) => Promise<LoginResult>;
+  /** Answer a challenge. Resolves with the session so callers can route on it. */
+  verifyChallenge: (challengeId: string, code: string) => Promise<Session>;
+  /** Ask for a fresh code on a challenge already in flight. */
+  resendChallenge: (challengeId: string) => Promise<LoginChallenge>;
   logout: () => Promise<void>;
   /**
    * Patch the local session with fresh user fields after a profile update.
@@ -29,10 +40,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Session | null>(() => getStoredSession());
   const [loading, setLoading] = useState(false);
 
-  const login = async (credentials: LoginCredentials): Promise<Session> => {
+  const login = async (credentials: LoginCredentials): Promise<LoginResult> => {
     setLoading(true);
     try {
-      const session = await apiLogin(credentials);
+      const result = await apiLogin(credentials);
+
+      // Only an authenticated result becomes a session. Storing anything on a
+      // challenge would let the app render as signed-in on the strength of a
+      // password alone, which is the whole thing the second factor prevents.
+      if (result.status === "authenticated") {
+        storeSession(result.session);
+        setUser(result.session);
+      }
+
+      return result;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyChallenge = async (challengeId: string, code: string): Promise<Session> => {
+    setLoading(true);
+    try {
+      const session = await apiVerifyChallenge(challengeId, code);
       storeSession(session);
       setUser(session);
       return session;
@@ -40,6 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
   };
+
+  const resendChallenge = async (challengeId: string) => apiResendChallenge(challengeId);
 
   const logout = async () => {
     await apiLogout();
@@ -61,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, logout, updateSessionUser, can }),
+    () => ({ user, loading, login, verifyChallenge, resendChallenge, logout, updateSessionUser, can }),
     [user, loading, updateSessionUser, can],
   );
 

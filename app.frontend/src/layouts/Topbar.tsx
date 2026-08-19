@@ -24,14 +24,20 @@ import BrandLogo from "../components/brand/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { TOPBAR_HEIGHT } from "./constants";
 
-function initials(name: string): string {
-  return name
+/**
+ * Two-letter avatar label. Tolerates a missing name: the topbar renders on
+ * every authenticated page, so throwing here takes down the whole app with no
+ * route back — exactly what happened when a half-completed sign-in stored a
+ * session without a user on it.
+ */
+function initials(name?: string | null): string {
+  return (name ?? "")
     .split(" ")
     .map((part) => part[0])
     .filter(Boolean)
     .slice(0, 2)
     .join("")
-    .toUpperCase();
+    .toUpperCase() || "?";
 }
 
 export default function Topbar() {
