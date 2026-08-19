@@ -1,0 +1,18 @@
+# Everything checks out with LF. Without this, Windows clones hand the Docker
+# build a CRLF entrypoint.sh and the container dies on `/usr/bin/env bash^M`.
+* text=auto eol=lf
+
+# Never normalise these.
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary
+*.db binary
+
+*.blade.php diff=html
+*.css diff=css
+*.html diff=html
+*.md diff=markdown
+*.php diff=php
