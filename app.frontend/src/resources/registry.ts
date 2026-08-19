@@ -11,6 +11,11 @@ import {
 import { dealersResource } from "../features/dealers/resource";
 import { farmersResource } from "../features/farmers/resource";
 import { groupsResource } from "../features/groups/resource";
+import {
+  messageTemplatesResource,
+  outboxResource,
+  smsLogResource,
+} from "../features/notifications/resource";
 import { packagesResource } from "../features/packages/resource";
 import { permissionsResource } from "../features/permissions/resource";
 import { redemptionsResource } from "../features/redemptions/resource";
@@ -27,6 +32,10 @@ export const resources: ResourceConfig[] = [
   vouchersResource,
   dealersResource,
   redemptionsResource,
+  // Notifications — the outbox, the carrier's delivery log, and the wording.
+  outboxResource,
+  smsLogResource,
+  messageTemplatesResource,
   usersResource,
   permissionsResource,
   // Admin units — Administration group, sorted after Users + Permissions

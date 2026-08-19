@@ -6,6 +6,7 @@ export type NavGroupId =
   | "registration"
   | "vouchers"
   | "redemption"
+  | "notifications"
   | "oversight"
   | "administration"
   | "identity-access-management";
@@ -21,6 +22,7 @@ export const NAV_GROUPS: NavGroupMeta[] = [
   { id: "registration", label: "Registration" },
   { id: "vouchers", label: "Vouchers" },
   { id: "redemption", label: "Redemption" },
+  { id: "notifications", label: "Notifications" },
   { id: "oversight", label: "Oversight" },
   { id: "administration", label: "Administration" },
   { id: "identity-access-management", label: "Identity & Access Management" },
