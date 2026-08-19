@@ -1,0 +1,43 @@
+.git
+.github
+.idea
+.vscode
+.claude
+readme
+
+# Built / installed artefacts — regenerated inside the image.
+**/node_modules
+app.backend/vendor
+app.frontend/dist
+app.backend/public/build
+app.backend/public/hot
+app.backend/public/storage
+
+# Host runtime state — must not leak into the image.
+app.backend/storage/app/public/*
+app.backend/storage/app/private/*
+app.backend/storage/framework/cache/*
+app.backend/storage/framework/sessions/*
+app.backend/storage/framework/views/*
+app.backend/storage/logs/*
+app.backend/bootstrap/cache/*
+
+# Local secrets / env. The container is configured by .env.docker, mounted at
+# run time. Note the frontend's .env matters as much as the backend's: left in,
+# its VITE_API_BASE_URL would override the build-time /api and ship a bundle
+# pointing at a developer's Herd host.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.docker.example
+!.env.docker.baremetal.example
+
+# Dev-only.
+app.backend/tests
+app.frontend/src/**/__tests__
+*.md
+docker-compose*.yml
+
+# NOT ignored, and deliberately so:
+#   app.backend/public/brand/  — the programme mark, inlined into every email.

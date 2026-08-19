@@ -1,0 +1,41 @@
+# SAPP II e-Voucher System — bare-metal database variant (PostgreSQL runs on
+# the host, not in Docker). Useful when the ministry's server already has one,
+# or when you want the container to talk to the same database Herd uses.
+#
+#   cp .env.docker.baremetal.example .env.docker.baremetal
+#   # edit DB_* to match your host Postgres, then:
+#   docker compose -f docker-compose.baremetal.yml up -d --build
+#
+#   App -> http://localhost:8080
+#
+# The container reaches the host database via host.docker.internal. On Linux
+# that comes from the extra_hosts mapping below; on Docker Desktop
+# (Windows/macOS) it resolves on its own.
+#
+# This is also the variant to use when the `fisp` reference connection points
+# at a database already living on that host — see FISP_DB_* in the env example.
+
+name: evoucher-baremetal
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: e-voucher-system:latest
+    restart: unless-stopped
+    env_file:
+      - .env.docker.baremetal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./.env.docker.baremetal:/var/www/html/.env
+      - ./app.backend/storage:/var/www/html/storage
+    ports:
+      - "8080:80"
+    networks:
+      - evoucher
+
+networks:
+  evoucher:
+    driver: bridge

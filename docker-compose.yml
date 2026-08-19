@@ -1,0 +1,63 @@
+# SAPP II e-Voucher System — self-contained stack (own PostgreSQL).
+#
+#   cp .env.docker.example .env.docker
+#   # set APP_URL to an address the outside world can reach, then:
+#   docker compose up -d --build
+#
+#   App      -> http://localhost:8080          (SPA; the API is /api on the same origin)
+#   Postgres -> localhost:5433 (host) / db:5432 (in-network)
+#
+# One container serves both halves and runs the workers: nginx hands /api to
+# PHP-FPM, supervisor keeps the scheduler and a queue worker alive alongside.
+# Logs are visible on the host under ./app.backend/storage/logs — including
+# sms.log and nginx/.
+
+name: evoucher
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: e-voucher-system:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env.docker
+    volumes:
+      # Authoritative app config (Laravel reads this file).
+      - ./.env.docker:/var/www/html/.env
+      # Logs (storage/logs, incl. sms.log and nginx/) and any stored files.
+      - ./app.backend/storage:/var/www/html/storage
+    ports:
+      - "8080:80"
+    networks:
+      - evoucher
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: evoucher
+      POSTGRES_USER: evoucher
+      POSTGRES_PASSWORD: evoucher_secret
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evoucher -d evoucher"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - evoucher
+
+volumes:
+  pgdata:
+
+networks:
+  evoucher:
+    driver: bridge
