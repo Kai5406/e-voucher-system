@@ -185,11 +185,25 @@ class AuthController extends Controller
         $user->password = $request->validated('password');
         $user->save();
 
+        // Every other session dies with the old password.
+        //
+        // The commonest reason to change a password is that it leaked, and
+        // whoever used it is already signed in. Leaving their token alive makes
+        // the change cosmetic. The current token survives so the person doing
+        // the right thing is not logged out for it.
+        $current = $user->currentAccessToken();
+        $revoked = $user->tokens()
+            ->when($current, fn ($q) => $q->whereKeyNot($current->getKey()))
+            ->delete();
+
         // The diff-based helper would mask the value; we want the *fact* of a
         // password change logged without the value itself.
-        Auditor::log('auth.password_changed', $user);
+        Auditor::log('auth.password_changed', $user, ['sessions_revoked' => $revoked]);
 
-        return response()->json(['message' => 'Password updated.']);
+        return response()->json([
+            'message' => 'Password updated.',
+            'sessions_revoked' => $revoked,
+        ]);
     }
 
     /**

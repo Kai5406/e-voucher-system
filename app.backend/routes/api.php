@@ -222,8 +222,14 @@ Route::prefix('v1')->group(function () {
         });
 
         // ── Vouchers ────────────────────────────────────────────────────
+        // Throttled, unlike the other reads. Lookup takes a voucher code and
+        // returns the beneficiary's name, phone and village — everything a
+        // dealer needs to verify the person at the counter. Codes are random
+        // but only 36^6, so across a national issue a blind guess lands on a
+        // real voucher often enough to scrape the register from one dealer
+        // account. A genuine counter does a handful of lookups an hour.
         Route::get('vouchers/lookup', [VoucherController::class, 'lookup'])
-            ->middleware('permission:vouchers.view');
+            ->middleware(['permission:vouchers.view', 'throttle:30,1']);
         Route::get('vouchers/export', [VoucherController::class, 'export'])
             ->middleware('permission:vouchers.view');
         Route::get('dealer/dashboard', [VoucherController::class, 'dealerDashboard'])

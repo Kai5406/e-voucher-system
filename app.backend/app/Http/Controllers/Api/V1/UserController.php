@@ -124,8 +124,35 @@ class UserController extends Controller
         return UserResource::make($updated->load('roles'));
     }
 
-    public function destroy(User $user): JsonResponse
+    public function destroy(Request $request, User $user): JsonResponse
     {
+        $super = PermissionsCatalog::SUPER_ROLE;
+        $actor = $request->user();
+
+        // Deleting yourself ends your own session mid-request and cannot be
+        // undone; it is never what someone meant to click.
+        if ($actor?->getKey() === $user->getKey()) {
+            return response()->json([
+                'message' => 'You cannot delete your own account.',
+            ], 422);
+        }
+
+        // Same reasoning as editing one: an administrator is only removable by
+        // another administrator.
+        if ($user->hasRole($super) && ! $actor?->hasRole($super)) {
+            return response()->json([
+                'message' => 'Only an administrator can delete an administrator account.',
+            ], 403);
+        }
+
+        // And never the last one — there is no recovery from a system with no
+        // administrator short of editing the database by hand.
+        if ($user->hasRole($super) && User::query()->role($super)->count() <= 1) {
+            return response()->json([
+                'message' => 'This is the only administrator account. Promote another user first.',
+            ], 422);
+        }
+
         $this->users->delete($user);
 
         return response()->json(null, 204);

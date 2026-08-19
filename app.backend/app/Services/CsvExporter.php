@@ -63,6 +63,35 @@ class CsvExporter
             return $value ? 'true' : 'false';
         }
 
-        return (string) $value;
+        return $this->defuseFormula((string) $value);
+    }
+
+    /**
+     * Stop a spreadsheet treating exported text as a formula.
+     *
+     * Nearly every column here is typed by a person — farmer names, shop names,
+     * notes, failure reasons. Excel and LibreOffice evaluate any cell beginning
+     * `=`, `+`, `-` or `@`, so a beneficiary registered as
+     * `=HYPERLINK("http://…","Click")` becomes a live link in the export an
+     * officer opens, and `=cmd|'/c …'!A1` is worse. The file is the attack: it
+     * runs on the reviewer's machine, not the server's.
+     *
+     * A leading apostrophe is the standard defusal — spreadsheets read it as
+     * "this is text" and do not display it. Values that are not formulas are
+     * left exactly as they were.
+     */
+    private function defuseFormula(string $value): string
+    {
+        // A negative number is not a formula, and quoting it would turn a
+        // numeric column into text the reviewer cannot sum.
+        if ($value === '' || is_numeric($value)) {
+            return $value;
+        }
+
+        // Leading whitespace does not stop the evaluation, so test the trimmed
+        // value but keep the original.
+        $first = mb_substr(ltrim($value, " \t\r\n"), 0, 1);
+
+        return in_array($first, ['=', '+', '-', '@'], true) ? "'".$value : $value;
     }
 }

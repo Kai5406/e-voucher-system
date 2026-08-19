@@ -8,6 +8,7 @@ use App\Services\Sms\LogSmsService;
 use App\Support\PermissionsCatalog;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
@@ -38,6 +39,15 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
+        // One password policy for account creation, admin resets and
+        // self-service changes alike. `min:8` with no other rule was weak for a
+        // system that holds national IDs and authorises subsidy distribution.
+        //
+        // No `uncompromised()` check: it calls out to an external service, and
+        // a district office on an intermittent link must still be able to
+        // create an account for a new clerk.
+        Password::defaults(fn () => Password::min(10)->letters()->numbers());
 
         // Super-role: members of `admin` get every ability without explicit
         // permission grants. The matrix UI shows the admin column as locked.

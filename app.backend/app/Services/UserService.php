@@ -51,11 +51,23 @@ class UserService
                 'user_type' => $data['user_type'],
             ]);
 
-            if (! empty($data['password'])) {
+            $passwordReset = ! empty($data['password']);
+
+            if ($passwordReset) {
                 $user->password = $data['password'];
             }
 
             $user->save();
+
+            // An administrator resetting somebody's password is almost always
+            // responding to a compromise or a departure. Every token that
+            // account holds goes with the old password — unlike a self-service
+            // change, there is no session here worth preserving.
+            if ($passwordReset) {
+                $user->tokens()->delete();
+                Auditor::log('user.sessions_revoked', $user, ['reason' => 'password_reset']);
+            }
+
             Auditor::logChange('user.updated', $user);
 
             $user->syncRoles($data['roles']);

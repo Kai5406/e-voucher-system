@@ -30,10 +30,16 @@ class SmsDeliveryWebhookController extends Controller
 
     public function handle(Request $request, ?string $gateway = null): JsonResponse
     {
+        // The payload is logged truncated. This endpoint is unauthenticated, so
+        // whatever arrives is attacker-controllable, and writing it verbatim
+        // turns 120 requests a minute into an unbounded write to a log file
+        // kept for 400 days. Enough is kept to debug a real provider payload.
+        $payload = json_encode($request->all()) ?: '';
+
         Log::channel('sms')->info('SMS delivery webhook received', [
             'ip' => $request->ip(),
             'gateway' => $gateway,
-            'payload' => $request->all(),
+            'payload' => mb_strimwidth($payload, 0, 2000, '…(truncated)'),
         ]);
 
         $driver = $this->resolveGateway($gateway);

@@ -190,3 +190,34 @@ test('CSV exports require the matching view permission', function () {
     actingAs(csvActor('dealer'));
     $this->get('/api/v1/farmers/export')->assertForbidden();
 });
+
+test('CSV exports neutralise spreadsheet formulas in user-entered text', function () {
+    $fixture = seedExportFixture();
+
+    // The attack is the file, not the server: this cell runs on the machine of
+    // whoever opens the export, which is an officer with the review duty.
+    $fixture['farmer']->forceFill([
+        'full_name' => '=HYPERLINK("http://evil.example/steal","Click me")',
+    ])->save();
+
+    actingAs(csvActor('admin'));
+    $body = $this->get('/api/v1/farmers/export')->streamedContent();
+
+    // Prefixed so a spreadsheet reads it as text, and the value still legible.
+    expect($body)->toContain("'=HYPERLINK")
+        ->and($body)->not->toContain(',=HYPERLINK')
+        ->and($body)->not->toContain('"=HYPERLINK');
+});
+
+test('CSV exports leave ordinary values, including negative numbers, alone', function () {
+    $fixture = seedExportFixture();
+    $fixture['farmer']->forceFill(['full_name' => 'Grace Mhone'])->save();
+
+    actingAs(csvActor('admin'));
+    $body = $this->get('/api/v1/farmers/export')->streamedContent();
+
+    // Quoting everything would be the lazy fix and would turn numeric columns
+    // into text the reviewer cannot sum.
+    expect($body)->toContain('Grace Mhone')
+        ->and($body)->not->toContain("'Grace Mhone");
+});

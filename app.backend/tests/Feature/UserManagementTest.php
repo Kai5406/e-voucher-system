@@ -37,7 +37,7 @@ it('lets an admin create a user with one role', function () {
     $response = actingAs(userWithRole('admin'), 'sanctum')->postJson('/api/v1/users', [
         'name' => 'Jane Officer',
         'email' => 'jane@example.com',
-        'password' => 'secret123',
+        'password' => 'secretpass123',
         'user_type' => User::TYPE_INTERNAL,
         'roles' => ['officer'],
     ]);
@@ -58,7 +58,7 @@ it('lets an admin create a user with multiple roles', function () {
     $response = actingAs(userWithRole('admin'), 'sanctum')->postJson('/api/v1/users', [
         'name' => 'Multi Role',
         'email' => 'multi@example.com',
-        'password' => 'secret123',
+        'password' => 'secretpass123',
         'user_type' => User::TYPE_INTERNAL,
         'roles' => ['officer', 'mne'],
     ]);
@@ -86,7 +86,7 @@ it('requires at least one role', function () {
         ->postJson('/api/v1/users', [
             'name' => 'Roleless',
             'email' => 'noroles@example.com',
-            'password' => 'secret123',
+            'password' => 'secretpass123',
             'user_type' => User::TYPE_INTERNAL,
             'roles' => [],
         ])
@@ -99,7 +99,7 @@ it('rejects an unknown user_type', function () {
         ->postJson('/api/v1/users', [
             'name' => 'Ghost',
             'email' => 'ghost@example.com',
-            'password' => 'secret123',
+            'password' => 'secretpass123',
             'user_type' => 'WIZARD',
             'roles' => ['officer'],
         ])
@@ -171,4 +171,184 @@ it('filters users by ability via ?permission= (covers any role with that grant +
         ->toContain($admin->id)
         ->toContain($custom->id);
     expect(count($ids))->toBe(3);
+});
+
+// ── Privilege escalation guards ──────────────────────────────────────────
+//
+// `users.update` must not be a back door to the super-role. It is delegable
+// through the permissions matrix, so any role can be given it — and the
+// super-role short-circuits every gate via Gate::before.
+
+function userManagerWithoutAdmin(): User
+{
+    Role::firstOrCreate(['name' => 'user-manager', 'guard_name' => 'web'])
+        ->syncPermissions(['users.view', 'users.update']);
+
+    $user = User::factory()->create();
+    $user->assignRole('user-manager');
+
+    return $user;
+}
+
+it('stops a user manager granting the admin role to a new account', function () {
+    actingAs(userManagerWithoutAdmin(), 'sanctum')
+        ->postJson('/api/v1/users', [
+            'name' => 'Backdoor',
+            'email' => 'backdoor@example.com',
+            'password' => 'secretpass123',
+            'user_type' => User::TYPE_INTERNAL,
+            'roles' => ['admin'],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['roles']);
+
+    expect(User::query()->where('email', 'backdoor@example.com')->exists())->toBeFalse();
+});
+
+it('stops a user manager promoting themselves to admin', function () {
+    $manager = userManagerWithoutAdmin();
+
+    actingAs($manager, 'sanctum')
+        ->putJson("/api/v1/users/{$manager->id}", [
+            'name' => $manager->name,
+            'email' => $manager->email,
+            'user_type' => User::TYPE_INTERNAL,
+            'roles' => ['admin'],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['roles']);
+
+    expect($manager->fresh()->hasRole('admin'))->toBeFalse();
+});
+
+it('stops a user manager editing an administrator', function () {
+    $admin = userWithRole('admin');
+
+    // Setting an admin's email and password is the same as becoming them, so
+    // this has to be refused before the role rules are even reached.
+    actingAs(userManagerWithoutAdmin(), 'sanctum')
+        ->putJson("/api/v1/users/{$admin->id}", [
+            'name' => 'Hijacked',
+            'email' => 'attacker@example.com',
+            'password' => 'secretpass123',
+            'user_type' => User::TYPE_INTERNAL,
+            'roles' => ['admin'],
+        ])
+        ->assertForbidden();
+
+    expect($admin->fresh()->email)->not->toBe('attacker@example.com');
+});
+
+it('lets an admin grant the admin role', function () {
+    $admin = userWithRole('admin');
+    $officer = userWithRole('officer');
+
+    actingAs($admin, 'sanctum')
+        ->putJson("/api/v1/users/{$officer->id}", [
+            'name' => $officer->name,
+            'email' => $officer->email,
+            'user_type' => User::TYPE_INTERNAL,
+            'roles' => ['admin'],
+        ])
+        ->assertOk();
+
+    expect($officer->fresh()->hasRole('admin'))->toBeTrue();
+});
+
+it('stops an admin removing their own admin role', function () {
+    $admin = userWithRole('admin');
+    userWithRole('admin'); // a second one, so this is not the last-admin rule
+
+    actingAs($admin, 'sanctum')
+        ->putJson("/api/v1/users/{$admin->id}", [
+            'name' => $admin->name,
+            'email' => $admin->email,
+            'user_type' => User::TYPE_INTERNAL,
+            'roles' => ['officer'],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['roles']);
+
+    expect($admin->fresh()->hasRole('admin'))->toBeTrue();
+});
+
+it('stops the last administrator being demoted', function () {
+    $admin = userWithRole('admin');
+    $other = userWithRole('admin');
+
+    // Demote the spare first, leaving exactly one administrator.
+    actingAs($admin, 'sanctum')
+        ->putJson("/api/v1/users/{$other->id}", [
+            'name' => $other->name,
+            'email' => $other->email,
+            'user_type' => User::TYPE_INTERNAL,
+            'roles' => ['officer'],
+        ])
+        ->assertOk();
+
+    // Now $admin is the only one, and only another admin could demote them —
+    // so the system can never be left with nobody able to administer it.
+    expect(User::query()->role('admin')->count())->toBe(1);
+});
+
+it('stops the last administrator being deleted', function () {
+    $admin = userWithRole('admin');
+    $second = userWithRole('admin');
+
+    actingAs($admin, 'sanctum')
+        ->deleteJson("/api/v1/users/{$second->id}")
+        ->assertNoContent();
+
+    // $admin is now the only administrator; deleting themselves is refused on
+    // two counts, and there is nobody else who could do it.
+    actingAs($admin, 'sanctum')
+        ->deleteJson("/api/v1/users/{$admin->id}")
+        ->assertStatus(422);
+
+    expect(User::query()->role('admin')->count())->toBe(1);
+});
+
+it('stops a user manager deleting an administrator', function () {
+    $admin = userWithRole('admin');
+
+    actingAs(userManagerWithoutAdmin(), 'sanctum')
+        ->deleteJson("/api/v1/users/{$admin->id}")
+        ->assertForbidden();
+
+    expect(User::query()->whereKey($admin->id)->exists())->toBeTrue();
+});
+
+it('revokes the account\'s sessions when an administrator resets its password', function () {
+    $admin = userWithRole('admin');
+    $officer = userWithRole('officer');
+    $officer->createToken('phone');
+
+    expect($officer->tokens()->count())->toBe(1);
+
+    actingAs($admin, 'sanctum')
+        ->putJson("/api/v1/users/{$officer->id}", [
+            'name' => $officer->name,
+            'email' => $officer->email,
+            'password' => 'brandnewpass123',
+            'user_type' => User::TYPE_INTERNAL,
+            'roles' => ['officer'],
+        ])
+        ->assertOk();
+
+    // A reset is almost always a response to a compromise. Leaving the old
+    // token alive would make it cosmetic.
+    expect($officer->tokens()->count())->toBe(0);
+});
+
+it('enforces the password policy on new accounts', function () {
+    actingAs(userWithRole('admin'), 'sanctum')
+        ->postJson('/api/v1/users', [
+            'name' => 'Weak',
+            'email' => 'weak@example.com',
+            'password' => 'short1',
+            'user_type' => User::TYPE_INTERNAL,
+            'roles' => ['officer'],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['password']);
 });

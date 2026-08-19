@@ -59,12 +59,12 @@ it('lets a user change their own password with the correct current password', fu
     actingAs($user, 'sanctum')
         ->postJson('/api/v1/auth/change-password', [
             'current_password' => 'oldpassword',
-            'password' => 'newpassword',
-            'password_confirmation' => 'newpassword',
+            'password' => 'newpassword1',
+            'password_confirmation' => 'newpassword1',
         ])
         ->assertOk();
 
-    expect(Hash::check('newpassword', $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('newpassword1', $user->fresh()->password))->toBeTrue();
 });
 
 it('refuses a password change when the current password is wrong', function () {
@@ -74,8 +74,8 @@ it('refuses a password change when the current password is wrong', function () {
     actingAs($user, 'sanctum')
         ->postJson('/api/v1/auth/change-password', [
             'current_password' => 'WRONG',
-            'password' => 'newpassword',
-            'password_confirmation' => 'newpassword',
+            'password' => 'newpassword1',
+            'password_confirmation' => 'newpassword1',
         ])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['current_password']);
@@ -84,14 +84,14 @@ it('refuses a password change when the current password is wrong', function () {
 });
 
 it('refuses a password change when the new password is the same as the current', function () {
-    $user = User::factory()->create(['password' => 'samepass']);
+    $user = User::factory()->create(['password' => 'samepass123']);
     $user->assignRole('officer');
 
     actingAs($user, 'sanctum')
         ->postJson('/api/v1/auth/change-password', [
-            'current_password' => 'samepass',
-            'password' => 'samepass',
-            'password_confirmation' => 'samepass',
+            'current_password' => 'samepass123',
+            'password' => 'samepass123',
+            'password_confirmation' => 'samepass123',
         ])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['password']);
@@ -104,7 +104,7 @@ it('refuses a password change when confirmation does not match', function () {
     actingAs($user, 'sanctum')
         ->postJson('/api/v1/auth/change-password', [
             'current_password' => 'oldpassword',
-            'password' => 'newpassword',
+            'password' => 'newpassword1',
             'password_confirmation' => 'different',
         ])
         ->assertStatus(422)
@@ -115,4 +115,28 @@ it('rejects unauthenticated profile access', function () {
     patchJson('/api/v1/auth/profile', [])->assertUnauthorized();
     postJson('/api/v1/auth/change-password', [])->assertUnauthorized();
     getJson('/api/v1/auth/me')->assertUnauthorized();
+});
+
+it('revokes other sessions when a user changes their own password', function () {
+    $user = User::factory()->create(['password' => 'oldpassword']);
+    $user->createToken('attacker-device');
+    $mine = $user->createToken('my-device');
+
+    expect($user->tokens()->count())->toBe(2);
+
+    // Acting as the token we want to keep.
+    $this->withToken($mine->plainTextToken)
+        ->postJson('/api/v1/auth/change-password', [
+            'current_password' => 'oldpassword',
+            'password' => 'newpassword1',
+            'password_confirmation' => 'newpassword1',
+        ])
+        ->assertOk()
+        ->assertJsonPath('sessions_revoked', 1);
+
+    // The commonest reason to change a password is that it leaked and somebody
+    // is already signed in with it. Their token has to die with it — and only
+    // the token doing the changing survives.
+    expect($user->tokens()->count())->toBe(1)
+        ->and($user->tokens()->value('name'))->toBe('my-device');
 });
