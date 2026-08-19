@@ -231,13 +231,21 @@ export default function OutboxViewPage() {
           )}
 
           {message.error && (
-            <Alert severity={message.state === "EXHAUSTED" ? "error" : "warning"}>
+            <Alert severity={message.state === "FAILED" ? "warning" : "error"}>
               <Typography sx={{ fontSize: 13, fontWeight: 700, mb: 0.5 }}>
-                {message.state === "EXHAUSTED"
-                  ? "Out of retries — this needs a human"
-                  : "Last attempt failed"}
+                {message.state === "UNREACHABLE"
+                  ? "Nobody was reachable at this address"
+                  : message.state === "EXHAUSTED"
+                    ? "Out of retries — this needs a human"
+                    : "Last attempt failed"}
               </Typography>
               <Typography sx={{ fontSize: 13 }}>{message.error}</Typography>
+              {message.state === "UNREACHABLE" && (
+                <Typography sx={{ fontSize: 13, mt: 1 }}>
+                  The message below was never sent. Whoever this was for still believes nothing
+                  was issued to them — correct the number on their record, then re-issue.
+                </Typography>
+              )}
             </Alert>
           )}
         </Stack>

@@ -30,6 +30,17 @@ enum OutboxMessageStatus: string
     /** Withdrawn by an operator before it went out. */
     case CANCELLED = 'CANCELLED';
 
+    /**
+     * There was no usable address to send to — a blank, a typo, a landline.
+     *
+     * Recorded rather than skipped. The alternative is what this system used to
+     * do: log a warning and move on, leaving a beneficiary who was issued a
+     * voucher and never told about it, with nothing on screen to say so. Since
+     * the SMS *is* the voucher, a silent skip is the most expensive failure the
+     * platform has, and it has to be a row an operator can count.
+     */
+    case UNREACHABLE = 'UNREACHABLE';
+
     public function label(): string
     {
         return match ($this) {
@@ -39,6 +50,7 @@ enum OutboxMessageStatus: string
             self::FAILED => 'Failed',
             self::EXHAUSTED => 'Exhausted',
             self::CANCELLED => 'Cancelled',
+            self::UNREACHABLE => 'Unreachable',
         };
     }
 
@@ -49,19 +61,48 @@ enum OutboxMessageStatus: string
     {
         return match ($this) {
             self::PENDING, self::FAILED => true,
-            self::SENDING, self::SENT, self::EXHAUSTED, self::CANCELLED => false,
+            self::SENDING, self::SENT, self::EXHAUSTED, self::CANCELLED, self::UNREACHABLE => false,
         };
     }
 
     /**
      * Whether an operator can put this back in the queue by hand.
+     *
+     * UNREACHABLE is excluded deliberately. A retry would send to the same
+     * unusable address and fail identically; the fix lives on the beneficiary's
+     * record, not in the outbox.
      */
     public function isManuallyRetryable(): bool
     {
         return match ($this) {
             self::FAILED, self::EXHAUSTED, self::CANCELLED => true,
-            self::PENDING, self::SENDING, self::SENT => false,
+            self::PENDING, self::SENDING, self::SENT, self::UNREACHABLE => false,
         };
+    }
+
+    /**
+     * States that will never resolve on their own.
+     *
+     * This is the "needs a human" set the notifications dashboard counts and
+     * the `?problems=1` filter selects.
+     */
+    public function needsAttention(): bool
+    {
+        return match ($this) {
+            self::FAILED, self::EXHAUSTED, self::UNREACHABLE => true,
+            self::PENDING, self::SENDING, self::SENT, self::CANCELLED => false,
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function needingAttention(): array
+    {
+        return array_values(array_map(
+            static fn (self $case): string => $case->value,
+            array_filter(self::cases(), static fn (self $case): bool => $case->needsAttention()),
+        ));
     }
 
     /** @return list<string> */

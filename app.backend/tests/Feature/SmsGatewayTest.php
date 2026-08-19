@@ -236,13 +236,19 @@ it('queues to the outbox rather than sending inline', function () {
         ->and($row->state->value)->toBe('PENDING');
 });
 
-it('drops a message with an unusable number without throwing', function () {
+it('records an unusable number as unreachable without throwing', function () {
     // A bad phone number is a data-quality problem; it must never surface as an
-    // exception inside the voucher issue that triggered the notification.
-    expect(app(NotificationDispatcher::class)->send('12', 'VOUCHER_ISSUED'))->toBeNull();
-    expect(app(NotificationDispatcher::class)->send(null, 'VOUCHER_ISSUED'))->toBeNull();
+    // exception inside the voucher issue that triggered the notification. It
+    // must not vanish either — the row is how anyone learns the beneficiary was
+    // never told.
+    app(NotificationDispatcher::class)->send('12', 'VOUCHER_ISSUED');
+    app(NotificationDispatcher::class)->send(null, 'VOUCHER_ISSUED');
 
-    expect(OutboxMessage::count())->toBe(0);
+    expect(OutboxMessage::count())->toBe(2)
+        ->and(OutboxMessage::where('state', 'UNREACHABLE')->count())->toBe(2);
+
+    // Nothing here is ever handed to a gateway.
+    expect(OutboxMessage::due(8)->count())->toBe(0);
 });
 
 it('sends nothing when the master switch is off', function () {

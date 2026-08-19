@@ -58,16 +58,30 @@ class NotificationDispatcher
 
         if ($recipient === null) {
             // Common in practice: FISP registers carry blanks and five-digit
-            // typos. Log it rather than throwing — a bad address must never
-            // block the voucher issue or redemption that triggered the message.
-            Log::channel('sms')->warning('Notification skipped — unusable recipient', [
+            // typos. Never throw — a bad address must not block the voucher
+            // issue or redemption that triggered the message.
+            //
+            // But never silently skip either. This used to log and return, and
+            // a beneficiary whose number was mistyped was issued a voucher,
+            // never told, and left invisible until they walked to a shop. The
+            // row below is what makes that countable on the notifications
+            // dashboard instead of buried in a log file nobody opens.
+            Log::channel('sms')->warning('Notification unreachable — no usable recipient', [
                 'template' => $templateCode,
                 'channel' => $channel->value,
                 'raw' => $to,
                 'correlation_id' => $correlationId,
             ]);
 
-            return null;
+            return $this->outbox->recordUnreachable(
+                templateCode: $templateCode,
+                rawRecipient: $to,
+                variables: $variables,
+                correlationType: $correlationType,
+                correlationId: $correlationId,
+                language: $language,
+                channel: $channel,
+            );
         }
 
         $message = $this->outbox->enqueue(

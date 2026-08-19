@@ -239,7 +239,58 @@ it('reports outbox counts by state', function () {
         ->assertOk()
         ->assertJsonPath('data.total', 3)
         ->assertJsonPath('data.needs_attention', 2)
+        ->assertJsonPath('data.unreachable', 0)
         ->assertJsonPath('data.queued', 1);
+});
+
+it('counts unreachable beneficiaries separately from delivery failures', function () {
+    queueMessage(['state' => OutboxMessageStatus::FAILED]);
+    queueMessage(['state' => OutboxMessageStatus::UNREACHABLE, 'recipient' => '123']);
+    queueMessage(['state' => OutboxMessageStatus::UNREACHABLE, 'recipient' => '(none on record)']);
+
+    // Both need a human, but they are different jobs: one is retried here, the
+    // other is fixed on the beneficiary's record. The UI needs to tell them
+    // apart to avoid offering a retry that cannot work.
+    actingAs(outboxActor(), 'sanctum')
+        ->getJson('/api/v1/outbox/stats')
+        ->assertOk()
+        ->assertJsonPath('data.needs_attention', 3)
+        ->assertJsonPath('data.unreachable', 2);
+});
+
+it('includes unreachable messages in what needs attention', function () {
+    queueMessage();
+    queueMessage(['state' => OutboxMessageStatus::UNREACHABLE, 'recipient' => '123']);
+
+    actingAs(outboxActor(), 'sanctum')
+        ->getJson('/api/v1/outbox?problems=1')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.state', 'UNREACHABLE');
+});
+
+it('refuses to retry an unreachable message, because the address is the problem', function () {
+    $message = queueMessage(['state' => OutboxMessageStatus::UNREACHABLE, 'recipient' => '123']);
+
+    actingAs(outboxActor(), 'sanctum')
+        ->postJson("/api/v1/outbox/{$message->id}/retry")
+        ->assertStatus(422);
+
+    expect($message->fresh()->state)->toBe(OutboxMessageStatus::UNREACHABLE);
+});
+
+it('leaves unreachable messages out of the bulk retry', function () {
+    queueMessage(['state' => OutboxMessageStatus::FAILED]);
+    $unreachable = queueMessage(['state' => OutboxMessageStatus::UNREACHABLE, 'recipient' => '123']);
+
+    actingAs(outboxActor(), 'sanctum')
+        ->postJson('/api/v1/outbox/retry-failed')
+        ->assertOk()
+        ->assertJsonPath('data.requeued', 1);
+
+    // Sweeping it into PENDING would send it to the same unusable number and
+    // fail again, burning attempts and hiding the real fix.
+    expect($unreachable->fresh()->state)->toBe(OutboxMessageStatus::UNREACHABLE);
 });
 
 it('shows a queued message rendered as the recipient would receive it', function () {

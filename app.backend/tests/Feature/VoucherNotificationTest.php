@@ -175,5 +175,40 @@ it('issues the voucher even when the farmer has an unusable phone number', funct
     // Bad phone data is endemic in FISP registers — it must never block the
     // allocation itself.
     expect($voucher->status)->toBe('ISSUED');
-    expect(OutboxMessage::count())->toBe(0);
+});
+
+it('records an unreachable beneficiary instead of silently skipping them', function () {
+    Queue::fake();
+    $ctx = notificationCtx(phone: '123');
+
+    $voucher = app(VoucherService::class)->allocate([
+        'farmer_id' => $ctx['farmer']->id,
+        'package_id' => $ctx['package']->id,
+    ]);
+
+    // The failure that used to be invisible: issued a voucher, never told them,
+    // nothing on screen to say so. The row is what makes it countable.
+    $queued = OutboxMessage::sole();
+
+    expect($queued->state)->toBe(OutboxMessageStatus::UNREACHABLE)
+        ->and($queued->correlation_id)->toBe($voucher->id)
+        // The bad value itself is the diagnosis, so it has to survive.
+        ->and($queued->recipient)->toBe('123')
+        ->and($queued->error)->toContain('123')
+        // Nothing should ever try to send it.
+        ->and($queued->state->isRetryable())->toBeFalse()
+        ->and($queued->state->isManuallyRetryable())->toBeFalse()
+        ->and($queued->state->needsAttention())->toBeTrue();
+});
+
+it('records an unreachable beneficiary when no phone number is on record at all', function () {
+    Queue::fake();
+    $ctx = notificationCtx(phone: '   ');
+
+    app(VoucherService::class)->allocate([
+        'farmer_id' => $ctx['farmer']->id,
+        'package_id' => $ctx['package']->id,
+    ]);
+
+    expect(OutboxMessage::sole()->recipient)->toBe('(none on record)');
 });

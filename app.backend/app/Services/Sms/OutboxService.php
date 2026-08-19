@@ -57,6 +57,44 @@ class OutboxService
     }
 
     /**
+     * Record a message that could not be addressed at all.
+     *
+     * The address is kept verbatim (truncated to the column, in full on the
+     * error) because the value itself is the diagnosis: "n/a", a five-digit
+     * typo, a landline. An operator reading the outbox needs to see what the
+     * beneficiary's record actually says, not that something was wrong with it.
+     *
+     * @param  array<string, string|int|float|null>  $variables
+     */
+    public function recordUnreachable(
+        string $templateCode,
+        ?string $rawRecipient,
+        array $variables = [],
+        ?string $correlationType = null,
+        ?string $correlationId = null,
+        ?string $language = null,
+        MessageChannel $channel = MessageChannel::SMS,
+    ): OutboxMessage {
+        $raw = trim((string) $rawRecipient);
+
+        return OutboxMessage::create([
+            'template_code' => $templateCode,
+            'channel' => $channel,
+            'language' => $language,
+            'recipient' => $raw === '' ? '(none on record)' : mb_substr($raw, 0, 32),
+            'variables' => $variables,
+            'correlation_type' => $correlationType,
+            'correlation_id' => $correlationId,
+            'state' => OutboxMessageStatus::UNREACHABLE,
+            'attempts' => 0,
+            'error' => $channel === MessageChannel::EMAIL
+                ? 'No valid email address on record ('.($raw === '' ? 'blank' : $raw).'). Correct the record, then re-send.'
+                : 'No usable phone number on record ('.($raw === '' ? 'blank' : $raw).'). '
+                    .'Expected a 9-digit Malawi subscriber number. Correct the record, then re-send.',
+        ]);
+    }
+
+    /**
      * Take exclusive ownership of a message before sending it.
      *
      * The conditional UPDATE is the lock. Two workers can select the same row —

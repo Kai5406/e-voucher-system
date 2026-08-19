@@ -17,7 +17,8 @@ export type OutboxState =
   | "SENT"
   | "FAILED"
   | "EXHAUSTED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "UNREACHABLE";
 
 /** Mirrors App\Enums\SmsDeliveryStatus — the carrier's answer, normalised. */
 export type SmsDeliveryState =
@@ -73,8 +74,10 @@ export interface OutboxMessageDetail extends OutboxMessageRecord {
 export interface OutboxStats {
   total: number;
   by_state: Record<OutboxState, number>;
-  /** Failed + exhausted — the number an operator acts on. */
+  /** Failed + exhausted + unreachable — the number an operator acts on. */
   needs_attention: number;
+  /** Broken beneficiary records. Fixed on the farmer, not in the outbox. */
+  unreachable: number;
   /** Pending + sending. */
   queued: number;
 }

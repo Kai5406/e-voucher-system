@@ -22,6 +22,7 @@ const OUTBOX_TONE: Record<OutboxState, Tone> = {
   FAILED: "warning",
   EXHAUSTED: "error",
   CANCELLED: "default",
+  UNREACHABLE: "error",
 };
 
 const OUTBOX_HINT: Record<OutboxState, string> = {
@@ -31,6 +32,8 @@ const OUTBOX_HINT: Record<OutboxState, string> = {
   FAILED: "The last attempt failed. It will retry automatically.",
   EXHAUSTED: "Out of retries. Nothing further happens without a human.",
   CANCELLED: "Withdrawn before it went out.",
+  UNREACHABLE:
+    "There was no usable phone number or email on the recipient's record. Retrying will not help — correct the record first.",
 };
 
 export function OutboxStateChip({ state, label }: { state: OutboxState; label?: string }) {

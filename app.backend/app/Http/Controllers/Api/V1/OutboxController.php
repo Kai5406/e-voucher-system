@@ -73,10 +73,7 @@ class OutboxController extends Controller
 
         // "Needs a human" — the default view an operator actually wants.
         if ($request->boolean('problems')) {
-            $query->whereIn('state', [
-                OutboxMessageStatus::FAILED->value,
-                OutboxMessageStatus::EXHAUSTED->value,
-            ]);
+            $query->whereIn('state', OutboxMessageStatus::needingAttention());
         }
 
         $sort = $request->query('sort', '-created_at');
@@ -148,8 +145,14 @@ class OutboxController extends Controller
                 'total' => array_sum($byState),
                 'by_state' => $byState,
                 // The number an operator acts on: everything waiting on a human.
-                'needs_attention' => $byState[OutboxMessageStatus::FAILED->value]
-                    + $byState[OutboxMessageStatus::EXHAUSTED->value],
+                'needs_attention' => array_sum(array_map(
+                    static fn (string $state): int => $byState[$state],
+                    OutboxMessageStatus::needingAttention(),
+                )),
+                // Broken beneficiary records, called out separately: these are
+                // fixed on the farmer, not in the outbox, so they are a
+                // different job from retrying a gateway failure.
+                'unreachable' => $byState[OutboxMessageStatus::UNREACHABLE->value],
                 'queued' => $byState[OutboxMessageStatus::PENDING->value]
                     + $byState[OutboxMessageStatus::SENDING->value],
             ],

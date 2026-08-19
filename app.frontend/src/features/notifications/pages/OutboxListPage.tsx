@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Chip, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Stack, Typography } from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";
 import OutboxIcon from "@mui/icons-material/esm/Outbox";
 import RestartAltIcon from "@mui/icons-material/esm/RestartAlt";
@@ -32,6 +32,7 @@ const STATE_TILES: { key: OutboxState; label: string; tone: CountItem["tone"] }[
   { key: "SENT", label: "Sent", tone: "info" },
   { key: "FAILED", label: "Failed", tone: "warning" },
   { key: "EXHAUSTED", label: "Exhausted", tone: "error" },
+  { key: "UNREACHABLE", label: "Unreachable", tone: "error" },
   { key: "CANCELLED", label: "Cancelled", tone: "default" },
 ];
 
@@ -109,8 +110,14 @@ export default function OutboxListPage() {
         label: tile.label,
         value: stats.by_state[tile.key] ?? 0,
         tone: tile.tone,
+        hint: tile.key === "UNREACHABLE" ? "Fix the record" : undefined,
       }))
     : [];
+
+  // Unreachable messages are counted as needing attention but cannot be
+  // retried — the address itself is wrong. Promising to retry them would be
+  // a button that quietly does nothing to most of what it names.
+  const retryable = stats ? stats.needs_attention - stats.unreachable : 0;
 
   const columns: GridColDef<OutboxMessageRecord>[] = [
     {
@@ -264,7 +271,7 @@ export default function OutboxListPage() {
         title="Outbox"
         subtitle="Every message the platform has queued, with its delivery attempts and the controls to recover a failure."
         actions={
-          stats && stats.needs_attention > 0 && can("notifications.resend") ? (
+          retryable > 0 && can("notifications.resend") ? (
             <Button
               variant="contained"
               size="small"
@@ -278,11 +285,37 @@ export default function OutboxListPage() {
                 })
               }
             >
-              Retry {stats.needs_attention} failed
+              Retry {retryable} failed
             </Button>
           ) : undefined
         }
       />
+
+      {stats && stats.unreachable > 0 && (
+        <Alert
+          severity="error"
+          sx={{ mb: 1.5 }}
+          action={
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => setState("UNREACHABLE")}
+              disabled={state === "UNREACHABLE"}
+            >
+              Show them
+            </Button>
+          }
+        >
+          <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+            {stats.unreachable} {stats.unreachable === 1 ? "message" : "messages"} could not be
+            addressed
+          </Typography>
+          <Typography sx={{ fontSize: 12.5 }}>
+            These beneficiaries were issued something but never told, because their record has no
+            usable phone number. Correct the number on the farmer, then re-issue.
+          </Typography>
+        </Alert>
+      )}
 
       <CountStrip items={tiles} active={state} onSelect={setState} />
 
