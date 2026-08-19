@@ -177,3 +177,37 @@ it('AllocationStatusService ignores CANCELLED vouchers', function () {
 
     expect((new AllocationStatusService)->statusesFor(collect([$ctx['farmer']]))[$ctx['farmer']->id])->toBe('NONE');
 });
+
+it('generates codes with no visually confusable characters', function () {
+    $ctx = setupVoucherCtx();
+
+    // 25 codes is 200 sampled characters — if the generator ever went back to
+    // a full alphanumeric alphabet, a 0, O, 1 or I would be a near certainty.
+    $codes = collect();
+
+    for ($i = 0; $i < 25; $i++) {
+        $farmer = (new FarmerService)->create([
+            'group_id' => $ctx['group']->id,
+            'full_name' => 'Beneficiary '.$i,
+            'national_id' => 'NID-'.uniqid().$i,
+            'phone' => '0888123456',
+            'gender' => 'M',
+            'age' => 30,
+            'household_size' => 4,
+            'validation_status' => 'VALIDATED',
+        ]);
+
+        $codes->push(app(VoucherService::class)->allocate([
+            'farmer_id' => $farmer->id,
+            'package_id' => $ctx['package']->id,
+        ])->voucher_code);
+    }
+
+    foreach ($codes as $code) {
+        // The code is read down a phone line, copied onto a paper register and
+        // typed by a third person. 0 vs O and 1 vs I must not be a coin toss.
+        expect($code)->toMatch('/^V-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/');
+    }
+
+    expect($codes->unique())->toHaveCount(25);
+});

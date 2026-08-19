@@ -9,7 +9,6 @@ use App\Models\Voucher;
 use App\Services\Sms\VoucherNotifier;
 use App\Support\VoucherFingerprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class VoucherService
 {
@@ -100,14 +99,59 @@ class VoucherService
     }
 
     /**
-     * Readable, collision-checked code. Format: `V-XXXXXX`.
+     * The alphabet a voucher code is drawn from: digits 2-9 and A-Z without
+     * I or O.
+     *
+     * Every visually confusable pair is gone — no 0/O, no 1/I/l. That matters
+     * more here than it looks: the code is read aloud down a phone line, copied
+     * off an SMS onto a paper register, and typed at a counter by someone else.
+     * A character that can be misread is a redemption that fails in front of a
+     * farmer who travelled to get there.
+     */
+    private const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+    /**
+     * Eight characters, up from six.
+     *
+     * Six characters over 36 symbols is ~2 billion codes, which sounds ample
+     * until you notice the lookup endpoint returns a beneficiary's name, phone
+     * and village: with a national issue live, a blind guess hits a real
+     * voucher often enough to be worth an attacker's time. Eight over 32 is
+     * ~1.1 trillion, which puts guessing out of reach; the endpoint is
+     * throttled as well, because neither control should be the only one.
+     *
+     * Two extra characters cost four characters in the issue SMS (the code
+     * appears twice) — well inside the segment it already occupies.
+     */
+    private const CODE_LENGTH = 8;
+
+    /**
+     * Readable, collision-checked code. Format: `V-XXXXXXXX`.
+     *
+     * Codes issued before this change keep their shorter form and stay valid;
+     * lookup has never cared about the length.
      */
     private function generateUniqueVoucherCode(): string
     {
         do {
-            $code = 'V-'.strtoupper(Str::random(6));
+            $code = 'V-'.$this->randomCodeBody();
         } while (Voucher::where('voucher_code', $code)->exists());
 
         return $code;
+    }
+
+    private function randomCodeBody(): string
+    {
+        $max = strlen(self::CODE_ALPHABET) - 1;
+        $body = '';
+
+        for ($i = 0; $i < self::CODE_LENGTH; $i++) {
+            // random_int, not Str::random: this is drawn from a custom alphabet
+            // and it guards money, so it must come from the CSPRNG explicitly
+            // rather than from whatever a helper happens to use today.
+            $body .= self::CODE_ALPHABET[random_int(0, $max)];
+        }
+
+        return $body;
     }
 }

@@ -115,7 +115,7 @@ export default function ScanScreen({
             >
               Scan the QR on the farmer's voucher, or type the code. Codes look like{" "}
               <Box component="span" sx={{ fontFamily: "monospace", color: "text.primary" }}>
-                V-XXXXXX
+                V-XXXXXXXX
               </Box>
               .
             </Typography>
@@ -126,7 +126,7 @@ export default function ScanScreen({
             autoFocus
             fullWidth
             hiddenLabel
-            placeholder="V-XXXXXX"
+            placeholder="V-XXXXXXXX"
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             error={Boolean(error)}
