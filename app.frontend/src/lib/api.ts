@@ -53,6 +53,28 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+/**
+ * A 401 means the token is gone — expired, or revoked because the device was
+ * released after a handset was lost. Tokens now expire, so this is routine
+ * rather than exceptional, and without it the app keeps a dead session in
+ * localStorage and every page quietly fails to load with no explanation.
+ *
+ * A hard navigation rather than a router push: the session is gone, so every
+ * piece of in-memory state derived from it should go with it.
+ */
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      clearSession();
+      if (!window.location.pathname.startsWith("/login")) {
+        window.location.assign("/login");
+      }
+    }
+    return Promise.reject(error);
+  },
+);
+
 interface LoginResponse {
   data: AuthUser;
   token: string;

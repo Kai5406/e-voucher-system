@@ -33,6 +33,29 @@ it('challenges an unrecognised device instead of issuing a token', function () {
         ->assertJsonMissingPath('token');
 });
 
+it('stops accepting a token once it has expired', function () {
+    $admin = makeAdmin();
+    $token = signIn($admin);
+
+    // Left unbounded, a token on a handset lost in the field stays a working
+    // credential forever. (Only one request per test: the request guard caches
+    // the user it resolved, so a second call in the same test would be answered
+    // from that cache rather than re-checking the token.)
+    $this->travel(config('sanctum.expiration') + 1)->minutes();
+
+    getJson('/api/v1/auth/me', ['Authorization' => "Bearer {$token}"])
+        ->assertStatus(401);
+});
+
+it('still accepts a token that has not reached its expiry', function () {
+    $admin = makeAdmin();
+    $token = signIn($admin);
+
+    $this->travel(config('sanctum.expiration') - 60)->minutes();
+
+    getJson('/api/v1/auth/me', ['Authorization' => "Bearer {$token}"])->assertOk();
+});
+
 it('issues a uuid-keyed token and returns the role once the challenge is passed', function () {
     $admin = makeAdmin();
 

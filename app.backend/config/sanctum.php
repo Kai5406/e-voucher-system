@@ -48,9 +48,15 @@ return [
     | considered expired. This will override any values set in the token's
     | "expires_at" attribute, but first-party sessions are not affected.
     |
+    | Fourteen days. Left null, a token issued to a dealer's handset stays valid
+    | forever, so a phone lost in the field is a permanent credential unless
+    | somebody remembers to press "release device". An expiry bounds that
+    | exposure without much friction: a bound device re-authenticates on the
+    | password alone, no one-time code, because the platform recognises it.
+    |
     */
 
-    'expiration' => null,
+    'expiration' => (int) env('SANCTUM_TOKEN_EXPIRATION', 60 * 24 * 14),
 
     /*
     |--------------------------------------------------------------------------

@@ -35,6 +35,12 @@ return Application::configure(basePath: dirname(__DIR__))
             ->everyMinute()
             ->withoutOverlapping()
             ->runInBackground();
+
+        // Tokens now expire, so the table accumulates dead rows — one per
+        // sign-in, per user, forever. Expired tokens are already refused by
+        // Sanctum; this just stops the table growing without bound.
+        $schedule->command('sanctum:prune-expired --hours=24')
+            ->daily();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
