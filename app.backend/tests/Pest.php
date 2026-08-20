@@ -2,6 +2,7 @@
 
 use App\Models\District;
 use App\Models\ExtensionPlanningArea;
+use App\Models\Group;
 use App\Models\GroupVillageHead;
 use App\Models\LoginChallenge;
 use App\Models\Section;
@@ -147,6 +148,25 @@ function testFarmerLocation(): array
         'village_id' => $village->id,
         'section_id' => testSection()->id,
     ];
+}
+
+/**
+ * Clear a group so vouchers can be allocated against it.
+ *
+ * Allocation refuses an unvalidated group — that gate is the point, since group
+ * validation is where somebody confirms the roster is real. Every fixture that
+ * exists in order to be allocated against therefore has to be cleared first,
+ * and doing it through one named helper keeps the tests that deliberately leave
+ * a group PENDING obviously deliberate rather than looking like oversights.
+ */
+function clearForAllocation(Group $group): Group
+{
+    $group->forceFill([
+        'validation_status' => 'VALIDATED',
+        'validated_at' => now(),
+    ])->save();
+
+    return $group;
 }
 
 /**

@@ -60,6 +60,7 @@ function setupRedemptionCtx(): array
         'district_id' => $district->id,
         'epa_id' => $epa->id,
     ]));
+    clearForAllocation($group);
 
     $farmer = (new FarmerService)->create([
         'group_id' => $group->id,

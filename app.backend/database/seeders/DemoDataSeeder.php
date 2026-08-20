@@ -120,6 +120,16 @@ class DemoDataSeeder extends Seeder
             ], $admin);
         }
 
+        // Vouchers cannot be allocated to an unvalidated group, so the demo has
+        // to clear them or nothing downstream can be issued. The last one is
+        // left PENDING on purpose: the refusal is a real state an officer will
+        // meet, and a demo where every group is perfect never shows it.
+        foreach (array_slice($groups, 0, -1) as $group) {
+            if ($group->validation_status !== 'VALIDATED') {
+                $groupService->validateGroup($group, $admin, 'Validated during demo seeding.');
+            }
+        }
+
         $farmerService = new FarmerService;
         // [name, national id, phone, gender, age, household, validation, group, office]
         $farmerSpecs = [
@@ -179,7 +189,17 @@ class DemoDataSeeder extends Seeder
         }
 
         $voucherService = app(VoucherService::class);
-        $validatedFarmers = collect($farmers)->where('validation_status', 'VALIDATED')->values();
+        // A validated farmer inside an unvalidated group still cannot be issued
+        // to — the group is the roster. Mirrors the rule in
+        // VoucherEligibilityService rather than restating it loosely.
+        $allocatableGroupIds = collect($groups)
+            ->where('validation_status', 'VALIDATED')
+            ->pluck('id')
+            ->all();
+        $validatedFarmers = collect($farmers)
+            ->where('validation_status', 'VALIDATED')
+            ->filter(fn ($farmer) => in_array($farmer->group_id, $allocatableGroupIds, true))
+            ->values();
         $packages = [$fertilizerPkg, $seedsPkg, $comboPkg];
         $vouchers = [];
         foreach ($validatedFarmers as $i => $farmer) {

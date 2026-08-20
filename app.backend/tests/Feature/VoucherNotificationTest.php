@@ -47,6 +47,7 @@ function notificationCtx(string $phone = '0888123456'): array
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
     ]));
+    clearForAllocation($group);
 
     $farmer = (new FarmerService)->create(array_merge(testFarmerLocation(), [
         'group_id' => $group->id,

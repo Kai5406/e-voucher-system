@@ -131,6 +131,11 @@ class VoucherService
             ->orderBy('full_name')
             ->get();
 
+        // Every member belongs to the group just cleared above. Handing them the
+        // relation keeps the per-member eligibility check from re-reading it
+        // once per farmer.
+        $members->each(fn (Farmer $member) => $member->setRelation('group', $group));
+
         $allocated = [];
         $skipped = [];
 

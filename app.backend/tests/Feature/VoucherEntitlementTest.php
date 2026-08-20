@@ -38,6 +38,9 @@ beforeEach(function () {
         'type' => 'CLUB',
         'max_members' => 100,
     ]));
+
+    // Cleared by default; the tests that exercise the gate set it back.
+    clearForAllocation($this->group);
 });
 
 function entitlementAdmin(): User
@@ -342,4 +345,78 @@ it('refuses at the service too, not only at the request', function () {
     ]))->toThrow(ValidationException::class);
 
     expect(Voucher::count())->toBe(0);
+});
+
+it('refuses an individual allocation when the farmer\'s group is not validated', function () {
+    // The group is the roster. A farmer validated inside an unchecked roster is
+    // still an unchecked roster, so the group gate has to hold on the single
+    // allocation path too — otherwise it is one dropdown away from irrelevant.
+    $this->group->forceFill(['validation_status' => 'PENDING', 'validated_at' => null])->save();
+    $farmer = validatedFarmer($this->group);
+    $package = packageOfType('FERTILIZER');
+
+    $response = actingAs(entitlementAdmin(), 'sanctum')
+        ->postJson('/api/v1/vouchers', [
+            'farmer_id' => $farmer->id,
+            'package_id' => $package->id,
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('farmer_id');
+
+    // Names the group, because "the group" is not something an officer can look
+    // up from an error message.
+    expect($response->json('errors.farmer_id.0'))->toContain('Chimwemwe Club');
+    expect(Voucher::count())->toBe(0);
+});
+
+it('refuses an individual allocation when the group is suspended', function () {
+    $this->group->forceFill([
+        'validation_status' => 'VALIDATED',
+        'validated_at' => now(),
+        'status' => 'SUSPENDED',
+    ])->save();
+    $farmer = validatedFarmer($this->group);
+
+    actingAs(entitlementAdmin(), 'sanctum')
+        ->postJson('/api/v1/vouchers', [
+            'farmer_id' => $farmer->id,
+            'package_id' => packageOfType('FERTILIZER')->id,
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('farmer_id');
+
+    expect(Voucher::count())->toBe(0);
+});
+
+it('reports the group before the farmer when both are unvalidated', function () {
+    // Validating this one farmer would leave the officer exactly as stuck, so
+    // the broader blocker is the one worth naming.
+    $this->group->forceFill(['validation_status' => 'PENDING'])->save();
+    $farmer = farmerWithStatus($this->group, 'PENDING');
+
+    $message = actingAs(entitlementAdmin(), 'sanctum')
+        ->postJson('/api/v1/vouchers', [
+            'farmer_id' => $farmer->id,
+            'package_id' => packageOfType('FERTILIZER')->id,
+        ])->json('errors.farmer_id.0');
+
+    expect($message)->toContain('group');
+});
+
+it('allocates normally once the group is validated', function () {
+    // The gate must open again, or it is just a wall.
+    $this->group->forceFill([
+        'validation_status' => 'VALIDATED',
+        'validated_at' => now(),
+    ])->save();
+    $farmer = validatedFarmer($this->group);
+
+    actingAs(entitlementAdmin(), 'sanctum')
+        ->postJson('/api/v1/vouchers', [
+            'farmer_id' => $farmer->id,
+            'package_id' => packageOfType('FERTILIZER')->id,
+        ])
+        ->assertCreated();
+
+    expect(Voucher::count())->toBe(1);
 });

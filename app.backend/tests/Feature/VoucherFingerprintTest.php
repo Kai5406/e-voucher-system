@@ -49,6 +49,7 @@ function fingerprintCtx(): array
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
     ]));
+    clearForAllocation($group);
 
     $farmer = (new FarmerService)->create(array_merge(testFarmerLocation(), [
         'group_id' => $group->id,
@@ -171,6 +172,7 @@ it('falls back to the package name when a package has no items', function () {
     $group = (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Chimwemwe Club', 'type' => 'CLUB',
     ]));
+    clearForAllocation($group);
 
     $farmer = (new FarmerService)->create(array_merge(testFarmerLocation(), [
         'group_id' => $group->id,

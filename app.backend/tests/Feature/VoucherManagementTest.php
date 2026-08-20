@@ -53,6 +53,7 @@ function setupVoucherCtx(string $packageType = 'FERTILIZER'): array
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
     ]));
+    clearForAllocation($group);
 
     $farmer = (new FarmerService)->create([
         'group_id' => $group->id,

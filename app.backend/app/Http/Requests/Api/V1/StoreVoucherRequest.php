@@ -31,7 +31,12 @@ class StoreVoucherRequest extends FormRequest
                     if ($farmer === null) {
                         return;
                     }
-                    $reason = app(VoucherEligibilityService::class)->unvalidatedReason($farmer);
+                    // Group first, matching refusalFor(): an unvalidated group
+                    // blocks every one of its members, so validating this
+                    // farmer alone would leave the officer exactly as stuck.
+                    $eligibility = app(VoucherEligibilityService::class);
+                    $reason = $eligibility->groupReasonFor($farmer)
+                        ?? $eligibility->unvalidatedReason($farmer);
                     if ($reason !== null) {
                         $fail($reason);
                     }

@@ -110,6 +110,33 @@ class VoucherEligibilityService
     }
 
     /**
+     * The farmer is fine in themselves, but the group they belong to is not.
+     *
+     * No member of an unvalidated group can be issued to, however well
+     * validated they are personally. Group validation is what confirms the
+     * roster is real, and a validated individual sitting inside an unchecked
+     * roster is still an unchecked roster.
+     */
+    public function groupReasonFor(Farmer $farmer): ?string
+    {
+        $group = $farmer->relationLoaded('group')
+            ? $farmer->group
+            : $farmer->group()->first();
+
+        if ($group === null || $this->groupRefusalFor($group) === null) {
+            return null;
+        }
+
+        // Named, because "the group" is not a thing the officer can go and
+        // look up from an error message.
+        return $group->validation_status !== 'VALIDATED'
+            ? "This farmer's group ({$group->name}) has not been validated yet. A group must be "
+                .'validated before any of its members can receive a voucher.'
+            : "This farmer's group ({$group->name}) is suspended, so its members cannot receive "
+                .'vouchers.';
+    }
+
+    /**
      * The farmer is fine, but this particular entitlement is already spoken for.
      */
     public function entitlementReason(Farmer $farmer, Package $package): ?string
@@ -141,6 +168,15 @@ class VoucherEligibilityService
      */
     public function refusalFor(Farmer $farmer, Package $package): ?array
     {
+        // The group comes first deliberately. It is the broader blocker: if the
+        // group is not cleared, validating this one farmer achieves nothing, and
+        // reporting their personal status first would send the officer off to
+        // do a job that leaves them exactly as stuck.
+        $groupReason = $this->groupReasonFor($farmer);
+        if ($groupReason !== null) {
+            return ['field' => 'farmer_id', 'message' => $groupReason];
+        }
+
         $unvalidated = $this->unvalidatedReason($farmer);
         if ($unvalidated !== null) {
             return ['field' => 'farmer_id', 'message' => $unvalidated];

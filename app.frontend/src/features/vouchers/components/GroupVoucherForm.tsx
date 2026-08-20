@@ -19,7 +19,7 @@ import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
 import FormField from "../../../components/resource/FormField";
 import { FormSection, FormShell } from "../../../components/form";
 import { groupVoucherSchema, type GroupVoucherFormValues } from "../schema";
-import { listGroups } from "../../groups/api";
+import { pageGroups } from "../../groups/api";
 import type { GroupRecord } from "../../groups/types";
 import { listPackages } from "../../packages/api";
 import type { PackageRecord } from "../../packages/types";
@@ -30,6 +30,9 @@ interface GroupVoucherFormProps {
   submitLabel: string;
   onSubmit: (values: GroupVoucherFormValues) => Promise<void>;
 }
+
+/** Rows per search request. The server clamps `per_page` at 100. */
+const PICKER_PAGE_SIZE = 50;
 
 const TYPE_LABEL: Record<string, string> = {
   FERTILIZER: "Fertilizer",
@@ -44,7 +47,13 @@ const TYPE_COLOR: Record<string, "success" | "warning" | "primary"> = {
 
 export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: GroupVoucherFormProps) {
   const navigate = useNavigate();
-  const [groups, setGroups] = useState<GroupRecord[]>([]);
+  const [groupOptions, setGroupOptions] = useState<GroupRecord[]>([]);
+  const [groupSearch, setGroupSearch] = useState("");
+  const [groupsLoading, setGroupsLoading] = useState(false);
+  // Kept out of the search results so the chosen group survives the next
+  // keystroke — an Autocomplete whose value is missing from its options
+  // silently renders blank.
+  const [pinnedGroup, setPinnedGroup] = useState<GroupRecord | null>(null);
   const [packages, setPackages] = useState<PackageRecord[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -60,16 +69,28 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
   });
 
   useEffect(() => {
-    void Promise.all([listGroups(), listPackages()])
-      .then(([g, p]) => {
-        setGroups(g);
-        setPackages(p);
-      })
-      .catch(() => {
-        setGroups([]);
-        setPackages([]);
-      });
+    void listPackages()
+      .then(setPackages)
+      .catch(() => setPackages([]));
   }, []);
+
+  // Searched on the server, by group code above all — that is the identifier
+  // printed on the group's paperwork and the one an officer has to hand. A
+  // national programme has far too many groups to put in a dropdown; an empty
+  // query returns the first page so the picker is usable before anyone types.
+  useEffect(() => {
+    const query = groupSearch.trim();
+    setGroupsLoading(true);
+
+    const handle = window.setTimeout(() => {
+      void pageGroups({ search: query || undefined, per_page: PICKER_PAGE_SIZE })
+        .then((res) => setGroupOptions(res.data))
+        .catch(() => setGroupOptions([]))
+        .finally(() => setGroupsLoading(false));
+    }, 250);
+
+    return () => window.clearTimeout(handle);
+  }, [groupSearch]);
 
   // Groups that cannot receive a run stay in the list, disabled, with the
   // reason attached. Filtering them out instead would leave an officer hunting
@@ -82,7 +103,12 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
     if (group.status !== "ACTIVE") return "Suspended";
     return null;
   };
-  const selectableGroups = useMemo(() => groups, [groups]);
+  const selectableGroups = useMemo(() => {
+    if (pinnedGroup === null || groupOptions.some((g) => g.id === pinnedGroup.id)) {
+      return groupOptions;
+    }
+    return [pinnedGroup, ...groupOptions];
+  }, [groupOptions, pinnedGroup]);
   const activePackages = useMemo(() => packages.filter((p) => p.is_active), [packages]);
 
   const groupId = watch("group_id");
@@ -133,7 +159,7 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
         <FormSection
           icon={GroupsIcon}
           title="Group"
-          description="The group must be validated first. Every member is then considered — anyone not yet validated, or already holding this entitlement, is skipped and listed by name afterwards."
+          description="Search by group code or name. The group must be validated first; every member is then considered, and anyone not yet validated or already holding this entitlement is skipped and listed by name afterwards."
         >
           <Controller
             control={control}
@@ -143,22 +169,27 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
                 <Autocomplete<GroupRecord, false, false, false>
                   options={selectableGroups}
                   value={selectableGroups.find((g) => g.id === field.value) ?? null}
-                  onChange={(_, value) => field.onChange(value?.id ?? "")}
+                  onChange={(_, value) => {
+                    setPinnedGroup(value);
+                    field.onChange(value?.id ?? "");
+                  }}
+                  onInputChange={(_, value, reason) => {
+                    // "reset" fires when a selection writes its label back into
+                    // the box; treating that as a query would re-search for the
+                    // group just chosen.
+                    if (reason === "input") setGroupSearch(value);
+                  }}
                   getOptionLabel={(option) => option.name}
                   getOptionDisabled={(option) => groupBlocker(option) !== null}
                   isOptionEqualToValue={(opt, val) => opt.id === val.id}
                   size="small"
-                  filterOptions={(options, state) => {
-                    const q = state.inputValue.trim().toLowerCase();
-                    if (!q) return options;
-                    return options.filter(
-                      (o) =>
-                        o.name.toLowerCase().includes(q) ||
-                        o.group_code.toLowerCase().includes(q) ||
-                        (o.district?.name ?? "").toLowerCase().includes(q) ||
-                        (o.epa?.name ?? "").toLowerCase().includes(q),
-                    );
-                  }}
+                  // The server did the matching.
+                  filterOptions={(options) => options}
+                  loading={groupsLoading}
+                  loadingText="Searching…"
+                  noOptionsText={
+                    groupSearch.trim() ? "No group matches that search" : "No groups yet"
+                  }
                   renderOption={(props, option) => {
                     const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
                       key: string;
@@ -198,7 +229,7 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
                     <TextField
                       {...params}
                       hiddenLabel
-                      placeholder="Search group name, code, district…"
+                      placeholder="Search by group code or name…"
                       error={Boolean(fieldState.error)}
                     />
                   )}
