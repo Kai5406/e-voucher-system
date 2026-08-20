@@ -4,8 +4,8 @@ namespace App\Http\Requests\Api\V1;
 
 /**
  * Shared validation rules for StoreGroupRequest / UpdateGroupRequest so the
- * three-office-bearer shape, district FK, and core group attributes can't
- * drift between create + edit. Pure data — no behaviour, no state.
+ * district FK and core group attributes can't drift between create + edit.
+ * Pure data — no behaviour, no state.
  */
 class GroupValidationRules
 {
@@ -25,24 +25,12 @@ class GroupValidationRules
             'district_id' => ['required', 'string', 'exists:districts,id'],
             'epa_id' => ['required', 'string', 'exists:extension_planning_areas,id'],
 
-            // Office-bearers (chairperson + secretary + treasurer) — all
-            // three are required for the group to be properly constituted.
-            // Biometric refs are kept nullable because the capture pipeline
-            // is still TBD; officers should fill them as devices arrive.
-            'chairperson_name' => ['required', 'string', 'max:255'],
-            'chairperson_national_id' => ['required', 'string', 'max:64'],
-            'chairperson_phone' => ['required', 'string', 'max:32'],
-            'chairperson_biometric_ref' => ['nullable', 'string', 'max:128'],
-
-            'secretary_name' => ['required', 'string', 'max:255'],
-            'secretary_national_id' => ['required', 'string', 'max:64'],
-            'secretary_phone' => ['required', 'string', 'max:32'],
-            'secretary_biometric_ref' => ['nullable', 'string', 'max:128'],
-
-            'treasurer_name' => ['required', 'string', 'max:255'],
-            'treasurer_national_id' => ['required', 'string', 'max:64'],
-            'treasurer_phone' => ['required', 'string', 'max:32'],
-            'treasurer_biometric_ref' => ['nullable', 'string', 'max:128'],
+            // Office bearers are deliberately absent. Leadership is a member
+            // with an `office_role` — see the farmers table — not three names
+            // typed onto the group. A group with no treasurer yet is reported
+            // as incomplete rather than refused, because that is how a group is
+            // actually formed: register the members, then designate the bearers
+            // from among them.
 
             'gps_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'gps_lng' => ['nullable', 'numeric', 'between:-180,180'],

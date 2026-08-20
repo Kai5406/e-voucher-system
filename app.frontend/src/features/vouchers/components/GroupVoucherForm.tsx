@@ -1,0 +1,373 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Controller, useForm, type Resolver } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Chip,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import GroupsIcon from "@mui/icons-material/esm/Groups";
+import Inventory2Icon from "@mui/icons-material/esm/Inventory2";
+import ConfirmationNumberIcon from "@mui/icons-material/esm/ConfirmationNumber";
+import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
+import FormField from "../../../components/resource/FormField";
+import { FormSection, FormShell } from "../../../components/form";
+import { groupVoucherSchema, type GroupVoucherFormValues } from "../schema";
+import { listGroups } from "../../groups/api";
+import type { GroupRecord } from "../../groups/types";
+import { listPackages } from "../../packages/api";
+import type { PackageRecord } from "../../packages/types";
+
+interface GroupVoucherFormProps {
+  /** Rendered above this form's own sections — the allocation-mode switch. */
+  leading?: ReactNode;
+  submitLabel: string;
+  onSubmit: (values: GroupVoucherFormValues) => Promise<void>;
+}
+
+const TYPE_LABEL: Record<string, string> = {
+  FERTILIZER: "Fertilizer",
+  SEEDS: "Seeds",
+  COMBO: "Combo",
+};
+const TYPE_COLOR: Record<string, "success" | "warning" | "primary"> = {
+  FERTILIZER: "success",
+  SEEDS: "warning",
+  COMBO: "primary",
+};
+
+export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: GroupVoucherFormProps) {
+  const navigate = useNavigate();
+  const [groups, setGroups] = useState<GroupRecord[]>([]);
+  const [packages, setPackages] = useState<PackageRecord[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const {
+    handleSubmit,
+    control,
+    watch,
+    setError,
+    formState: { isSubmitting, isDirty },
+  } = useForm<GroupVoucherFormValues>({
+    resolver: zodResolver(groupVoucherSchema()) as Resolver<GroupVoucherFormValues>,
+    defaultValues: { group_id: "", package_id: "" },
+  });
+
+  useEffect(() => {
+    void Promise.all([listGroups(), listPackages()])
+      .then(([g, p]) => {
+        setGroups(g);
+        setPackages(p);
+      })
+      .catch(() => {
+        setGroups([]);
+        setPackages([]);
+      });
+  }, []);
+
+  // A suspended group is one nobody should be issuing against. Member-level
+  // readiness is not filtered here — it is reported per farmer by the run.
+  const activeGroups = useMemo(() => groups.filter((g) => g.status === "ACTIVE"), [groups]);
+  const activePackages = useMemo(() => packages.filter((p) => p.is_active), [packages]);
+
+  const groupId = watch("group_id");
+  const packageId = watch("package_id");
+  const selectedGroup = useMemo(
+    () => activeGroups.find((g) => g.id === groupId) ?? null,
+    [activeGroups, groupId],
+  );
+  const selectedPackage = useMemo(
+    () => activePackages.find((p) => p.id === packageId) ?? null,
+    [activePackages, packageId],
+  );
+
+  const submit = async (values: GroupVoucherFormValues) => {
+    setFormError(null);
+    try {
+      await onSubmit(values);
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const data = err.response?.data as
+          | { message?: string; errors?: Record<string, string[]> }
+          | undefined;
+        if (data?.errors) {
+          Object.entries(data.errors).forEach(([field, messages]) => {
+            setError(field as keyof GroupVoucherFormValues, { message: messages[0] });
+          });
+        }
+        setFormError(data?.message ?? "Could not run the group allocation.");
+      } else {
+        setFormError("Unexpected error. Please try again.");
+      }
+    }
+  };
+
+  return (
+    <Box component="form" onSubmit={handleSubmit(submit)}>
+      <FormShell
+        banner={formError ? <Alert severity="error">{formError}</Alert> : null}
+        sidebar={<GroupAllocationPreview group={selectedGroup} pkg={selectedPackage} />}
+        submitLabel={submitLabel}
+        onCancel={() => navigate("/vouchers")}
+        submitting={isSubmitting}
+        submitDisabled={!isDirty}
+        bannerHint={groupId && packageId ? "Ready to run" : "Pick a group and a package"}
+      >
+        {leading}
+
+        <FormSection
+          icon={GroupsIcon}
+          title="Group"
+          description="Every member is considered. Anyone not yet validated, or already holding this entitlement, is skipped and listed by name afterwards."
+        >
+          <Controller
+            control={control}
+            name="group_id"
+            render={({ field, fieldState }) => (
+              <FormField label="Group" hideLabel required error={fieldState.error?.message}>
+                <Autocomplete<GroupRecord, false, false, false>
+                  options={activeGroups}
+                  value={activeGroups.find((g) => g.id === field.value) ?? null}
+                  onChange={(_, value) => field.onChange(value?.id ?? "")}
+                  getOptionLabel={(option) => option.name}
+                  isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                  size="small"
+                  filterOptions={(options, state) => {
+                    const q = state.inputValue.trim().toLowerCase();
+                    if (!q) return options;
+                    return options.filter(
+                      (o) =>
+                        o.name.toLowerCase().includes(q) ||
+                        o.group_code.toLowerCase().includes(q) ||
+                        (o.district?.name ?? "").toLowerCase().includes(q) ||
+                        (o.epa?.name ?? "").toLowerCase().includes(q),
+                    );
+                  }}
+                  renderOption={(props, option) => {
+                    const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
+                      key: string;
+                    };
+                    const members = option.farmers_count ?? 0;
+                    return (
+                      <Box key={key} component="li" {...rest} sx={{ display: "block !important", py: 1 }}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                            {option.name}
+                          </Typography>
+                          <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                            {members} member{members === 1 ? "" : "s"}
+                          </Typography>
+                        </Stack>
+                        <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                          <Box component="span" sx={{ fontFamily: "monospace" }}>
+                            {option.group_code}
+                          </Box>
+                          {option.district?.name && <> · {option.district.name}</>}
+                        </Typography>
+                      </Box>
+                    );
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      hiddenLabel
+                      placeholder="Search group name, code, district…"
+                      error={Boolean(fieldState.error)}
+                    />
+                  )}
+                />
+              </FormField>
+            )}
+          />
+        </FormSection>
+
+        <FormSection
+          icon={Inventory2Icon}
+          title="Package"
+          description="Only active packages are listed. Every member who receives one gets the same package."
+        >
+          <Controller
+            control={control}
+            name="package_id"
+            render={({ field, fieldState }) => (
+              <FormField label="Package" hideLabel required error={fieldState.error?.message}>
+                <Autocomplete<PackageRecord, false, false, false>
+                  options={activePackages}
+                  value={activePackages.find((p) => p.id === field.value) ?? null}
+                  onChange={(_, value) => field.onChange(value?.id ?? "")}
+                  getOptionLabel={(option) => option.name}
+                  isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                  size="small"
+                  renderOption={(props, option) => {
+                    const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
+                      key: string;
+                    };
+                    return (
+                      <Box key={key} component="li" {...rest} sx={{ display: "block !important", py: 1 }}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{option.name}</Typography>
+                          <Chip
+                            size="small"
+                            color={TYPE_COLOR[option.type] ?? "default"}
+                            label={TYPE_LABEL[option.type] ?? option.type}
+                            sx={{ fontSize: 11, height: 20, fontWeight: 600 }}
+                          />
+                        </Stack>
+                        {option.season?.name && (
+                          <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.25 }}>
+                            Season {option.season.name}
+                          </Typography>
+                        )}
+                      </Box>
+                    );
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      hiddenLabel
+                      placeholder="Pick a package…"
+                      error={Boolean(fieldState.error)}
+                    />
+                  )}
+                />
+              </FormField>
+            )}
+          />
+        </FormSection>
+      </FormShell>
+    </Box>
+  );
+}
+
+function GroupAllocationPreview({
+  group,
+  pkg,
+}: {
+  group: GroupRecord | null;
+  pkg: PackageRecord | null;
+}) {
+  const members = group?.farmers_count ?? 0;
+
+  return (
+    <Box
+      sx={{
+        borderRadius: 2,
+        border: 1,
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        overflow: "hidden",
+      }}
+    >
+      <Box
+        sx={{
+          px: 2.5,
+          py: 1.5,
+          borderBottom: 1,
+          borderColor: "divider",
+          bgcolor: "rgba(0,110,182,0.04)",
+        }}
+      >
+        <Stack direction="row" alignItems="center" gap={1}>
+          <ConfirmationNumberIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+          <Typography
+            sx={{
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: 0.6,
+              textTransform: "uppercase",
+              color: "text.secondary",
+            }}
+          >
+            Run preview
+          </Typography>
+        </Stack>
+      </Box>
+      <Box sx={{ p: 2.5 }}>
+        {!group ? (
+          <Typography sx={{ fontSize: 12.5, color: "text.disabled" }}>
+            Pick a group above to see how many members this run will consider.
+          </Typography>
+        ) : (
+          <Stack gap={1.25}>
+            <Box sx={{ lineHeight: 1.3 }}>
+              <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>{group.name}</Typography>
+              <Typography
+                sx={{ fontSize: 11.5, color: "text.secondary", fontFamily: "monospace" }}
+              >
+                {group.group_code}
+              </Typography>
+            </Box>
+            {group.district?.name && (
+              <Stack direction="row" alignItems="center" gap={0.5}>
+                <LocationOnIcon sx={{ fontSize: 14, color: "text.disabled" }} />
+                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                  {group.district.name}
+                  {group.epa?.name ? ` · ${group.epa.name}` : ""}
+                </Typography>
+              </Stack>
+            )}
+            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+              {members} member{members === 1 ? "" : "s"} on the roster
+            </Typography>
+          </Stack>
+        )}
+
+        {pkg && (
+          <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
+            <Typography
+              sx={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                letterSpacing: 0.5,
+                textTransform: "uppercase",
+                color: "text.disabled",
+                mb: 0.75,
+              }}
+            >
+              Package
+            </Typography>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+              <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{pkg.name}</Typography>
+              <Chip
+                size="small"
+                color={TYPE_COLOR[pkg.type] ?? "default"}
+                label={TYPE_LABEL[pkg.type] ?? pkg.type}
+                sx={{ fontSize: 11, height: 20, fontWeight: 600 }}
+              />
+            </Stack>
+            {pkg.season?.name && (
+              <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.25 }}>
+                Season {pkg.season.name}
+              </Typography>
+            )}
+          </Box>
+        )}
+
+        {group && pkg && (
+          <Box
+            sx={{
+              mt: 2,
+              px: 1.5,
+              py: 1,
+              borderRadius: 1.5,
+              bgcolor: "rgba(0,110,182,0.06)",
+              border: 1,
+              borderColor: "rgba(0,110,182,0.15)",
+            }}
+          >
+            <Typography sx={{ fontSize: 12, color: "primary.dark", lineHeight: 1.5 }}>
+              Safe to repeat — a member who already holds this entitlement is skipped, never
+              issued a second voucher.
+            </Typography>
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+}

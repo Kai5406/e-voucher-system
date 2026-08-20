@@ -150,28 +150,6 @@ function testFarmerLocation(): array
 }
 
 /**
- * Standard payload for the three group office-bearers. Keeps test files terse —
- * stakeholder requires all three to be filled, so every group-create test
- * carries this trio. Override individual fields via `array_merge`.
- *
- * @return array<string, string>
- */
-function testGroupLeaders(): array
-{
-    return [
-        'chairperson_name' => 'Mary Banda',
-        'chairperson_national_id' => 'AB12CD34',
-        'chairperson_phone' => '0999000111',
-        'secretary_name' => 'Grace Phiri',
-        'secretary_national_id' => 'EF56GH78',
-        'secretary_phone' => '0999000222',
-        'treasurer_name' => 'James Mhone',
-        'treasurer_national_id' => 'IJ90KL12',
-        'treasurer_phone' => '0999000333',
-    ];
-}
-
-/**
  * Complete a sign-in end to end and return the bearer token.
  *
  * Sign-in is two-step whenever the device is unrecognised, which for a freshly

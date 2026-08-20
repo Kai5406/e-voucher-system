@@ -42,7 +42,7 @@ function groupPayload(array $overrides = []): array
     return array_merge(testLocation(), [
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-    ], testGroupLeaders(), $overrides);
+    ], $overrides);
 }
 
 it('lets an officer list groups', function () {
@@ -69,12 +69,91 @@ it('validates required group fields', function () {
     actingAs(actorWith('admin'), 'sanctum')
         ->postJson('/api/v1/groups', ['type' => 'INVALID'])
         ->assertStatus(422)
-        ->assertJsonValidationErrors([
-            'name', 'type', 'district_id', 'epa_id',
-            'chairperson_name', 'chairperson_national_id', 'chairperson_phone',
-            'secretary_name', 'secretary_national_id', 'secretary_phone',
-            'treasurer_name', 'treasurer_national_id', 'treasurer_phone',
+        ->assertJsonValidationErrors(['name', 'type', 'district_id', 'epa_id'])
+        // Office bearers are not group fields any more — they are members
+        // holding an office — so they must not be demanded at group creation.
+        // A newly formed group has no members yet.
+        ->assertJsonMissingValidationErrors([
+            'chairperson_name', 'secretary_name', 'treasurer_name',
         ]);
+});
+
+it('creates a group with no leadership and reports which offices are vacant', function () {
+    $response = actingAs(actorWith('admin'), 'sanctum')
+        ->postJson('/api/v1/groups', groupPayload())
+        ->assertCreated();
+
+    expect($response->json('data.leadership_complete'))->toBeFalse()
+        ->and($response->json('data.leadership_missing'))
+        ->toBe(['CHAIRPERSON', 'SECRETARY', 'TREASURER'])
+        ->and($response->json('data.office_bearers.CHAIRPERSON'))->toBeNull();
+});
+
+it('reports leadership from the members who hold an office', function () {
+    $admin = actorWith('admin');
+    $group = (new GroupService)->create(groupPayload(), $admin);
+
+    $chair = Farmer::create([
+        'group_id' => $group->id,
+        'farmer_code' => 'F-CHAIR1',
+        'full_name' => 'Mary Banda',
+        'national_id' => 'AB12CD34',
+        'phone' => '0999000111',
+        'gender' => 'F',
+        'age' => 44,
+        'household_size' => 6,
+        'office_role' => 'CHAIRPERSON',
+        'validation_status' => 'VALIDATED',
+    ]);
+    Farmer::create([
+        'group_id' => $group->id,
+        'farmer_code' => 'F-SEC001',
+        'full_name' => 'Grace Phiri',
+        'national_id' => 'EF56GH78',
+        'phone' => '0999000222',
+        'gender' => 'F',
+        'age' => 38,
+        'household_size' => 4,
+        'office_role' => 'SECRETARY',
+        'validation_status' => 'VALIDATED',
+    ]);
+
+    $response = actingAs($admin, 'sanctum')
+        ->getJson("/api/v1/groups/{$group->id}")
+        ->assertOk();
+
+    expect($response->json('data.office_bearers.CHAIRPERSON.farmer_id'))->toBe($chair->id)
+        ->and($response->json('data.office_bearers.CHAIRPERSON.name'))->toBe('Mary Banda')
+        ->and($response->json('data.office_bearers.CHAIRPERSON.phone'))->toBe('0999000111')
+        ->and($response->json('data.office_bearers.TREASURER'))->toBeNull()
+        ->and($response->json('data.leadership_missing'))->toBe(['TREASURER'])
+        ->and($response->json('data.leadership_complete'))->toBeFalse();
+});
+
+it('finds a group by the name of the member who chairs it', function () {
+    $admin = actorWith('admin');
+    $group = (new GroupService)->create(groupPayload(), $admin);
+
+    Farmer::create([
+        'group_id' => $group->id,
+        'farmer_code' => 'F-CHAIR2',
+        'full_name' => 'Chimwemwe Nyirenda',
+        'national_id' => 'LQ77NN22',
+        'phone' => '0993334455',
+        'gender' => 'M',
+        'age' => 51,
+        'household_size' => 5,
+        'office_role' => 'CHAIRPERSON',
+    ]);
+
+    // Searching by a leader's name used to hit a column on the group. It now
+    // has to reach through to the member holding the office.
+    $response = actingAs($admin, 'sanctum')
+        ->getJson('/api/v1/groups?search=Nyirenda')
+        ->assertOk();
+
+    expect($response->json('data'))->toHaveCount(1)
+        ->and($response->json('data.0.id'))->toBe($group->id);
 });
 
 it('starts new groups as PENDING and lets an officer validate them', function () {

@@ -112,7 +112,7 @@ it('blocks deleting a village that has farmers', function () {
     $group = Group::create(array_merge([
         'name' => 'Test Group', 'group_code' => 'G-001', 'type' => 'VSL',
         'district_id' => $district->id, 'epa_id' => testEpa()->id,
-    ], testGroupLeaders()));
+    ]));
     Farmer::create([
         'group_id' => $group->id,
         'farmer_code' => 'F-001',

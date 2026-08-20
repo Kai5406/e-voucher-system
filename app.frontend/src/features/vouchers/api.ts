@@ -1,9 +1,14 @@
 import { api } from "../../lib/api";
 import { downloadFile, todayStamp } from "../../lib/download";
-import type { VoucherRecord } from "./types";
+import type { GroupAllocationReport, VoucherRecord } from "./types";
 
 export interface VoucherPayload {
   farmer_id: string;
+  package_id: string;
+}
+
+export interface GroupVoucherPayload {
+  group_id: string;
   package_id: string;
 }
 
@@ -51,6 +56,18 @@ export async function getVoucher(id: string): Promise<VoucherRecord> {
 
 export async function createVoucher(payload: VoucherPayload): Promise<VoucherRecord> {
   const { data } = await api.post<{ data: VoucherRecord }>("/v1/vouchers", payload);
+  return data.data;
+}
+
+/**
+ * Issue one package to every eligible member of a group. Answers 200 with a
+ * report even when nothing was issued — an ineligible member is skipped and
+ * named rather than failing the run.
+ */
+export async function allocateGroupVouchers(
+  payload: GroupVoucherPayload,
+): Promise<GroupAllocationReport> {
+  const { data } = await api.post<{ data: GroupAllocationReport }>("/v1/vouchers/bulk", payload);
   return data.data;
 }
 

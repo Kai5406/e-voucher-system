@@ -35,7 +35,7 @@ function makeGroup(): Group
     return (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Test Club',
         'type' => 'CLUB',
-    ], testGroupLeaders()));
+    ]));
 }
 
 it('records an audit event when a farmer is validated', function () {

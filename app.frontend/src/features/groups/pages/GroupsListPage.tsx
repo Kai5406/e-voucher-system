@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Box, Button, Chip, Typography } from "@mui/material";
+import { Box, Button, Chip, Tooltip, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
 import GroupsIcon from "@mui/icons-material/esm/Groups";
@@ -16,6 +16,7 @@ import ExportButton from "../../../components/resource/ExportButton";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { deleteGroup, exportGroupsCsv, pageGroups } from "../api";
+import { OFFICE_ROLE_LABEL, OFFICE_ROLE_ORDER } from "../types";
 import type { GroupRecord } from "../types";
 
 const FILTERS: FilterDef[] = [
@@ -175,6 +176,33 @@ export default function GroupsListPage() {
           <Box component="span" sx={{ color: "text.disabled" }}> / {params.row.max_members}</Box>
         </Typography>
       ),
+    },
+    {
+      field: "leadership",
+      headerName: "Leadership",
+      width: 130,
+      sortable: false,
+      renderCell: (params) => {
+        const missing = params.row.leadership_missing ?? [];
+        const held = OFFICE_ROLE_ORDER.length - missing.length;
+        return (
+          <Tooltip
+            title={
+              missing.length === 0
+                ? "Chairperson, secretary and treasurer all designated"
+                : `No ${missing.map((r) => OFFICE_ROLE_LABEL[r].toLowerCase()).join(" or ")} yet`
+            }
+          >
+            <Chip
+              size="small"
+              label={`${held} / ${OFFICE_ROLE_ORDER.length}`}
+              color={missing.length === 0 ? "success" : held === 0 ? "default" : "warning"}
+              variant={missing.length === 0 ? "filled" : "outlined"}
+              sx={{ fontSize: 11, height: 22, fontVariantNumeric: "tabular-nums" }}
+            />
+          </Tooltip>
+        );
+      },
     },
     {
       field: "status",

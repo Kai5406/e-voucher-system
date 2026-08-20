@@ -46,7 +46,7 @@ function notificationCtx(string $phone = '0888123456'): array
     $group = (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-    ], testGroupLeaders()));
+    ]));
 
     $farmer = (new FarmerService)->create(array_merge(testFarmerLocation(), [
         'group_id' => $group->id,

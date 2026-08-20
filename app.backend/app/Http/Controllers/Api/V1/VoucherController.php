@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreGroupVoucherRequest;
 use App\Http\Requests\Api\V1\StoreVoucherRequest;
 use App\Http\Resources\VoucherResource;
 use App\Models\AgroDealer;
+use App\Models\Group;
+use App\Models\Package;
 use App\Models\Redemption;
 use App\Models\Voucher;
 use App\Services\Auditor;
@@ -82,6 +85,48 @@ class VoucherController extends Controller
         $perPage = max(1, min(100, (int) $request->query('per_page', 25)));
 
         return VoucherResource::collection($query->paginate($perPage));
+    }
+
+    /**
+     * Issue one package to every eligible member of a group.
+     *
+     * Answers 200 with a report, not 201 with a resource: the run is expected to
+     * be partial. `skipped` names each farmer it passed over and why, so the
+     * officer can fix those records and run it again — which is safe, because
+     * the eligibility rule makes a second run skip everyone already served.
+     */
+    public function bulkStore(StoreGroupVoucherRequest $request): JsonResponse
+    {
+        /** @var Group $group */
+        $group = Group::query()->findOrFail($request->validated('group_id'));
+        /** @var Package $package */
+        $package = Package::query()->findOrFail($request->validated('package_id'));
+
+        $report = $this->vouchers->allocateToGroup($group, $package, $request->user());
+
+        return response()->json([
+            'data' => [
+                'group' => [
+                    'id' => $group->id,
+                    'name' => $group->name,
+                    'group_code' => $group->group_code,
+                ],
+                'package' => [
+                    'id' => $package->id,
+                    'name' => $package->name,
+                    'type' => $package->type,
+                ],
+                'members' => $report['members'],
+                'issued' => count($report['allocated']),
+                'skipped' => count($report['skipped']),
+                'vouchers' => VoucherResource::collection(
+                    collect($report['allocated'])->map(
+                        fn (Voucher $voucher) => $voucher->load(['farmer', 'package.items', 'group', 'season'])
+                    )
+                ),
+                'skipped_details' => $report['skipped'],
+            ],
+        ]);
     }
 
     public function store(StoreVoucherRequest $request): JsonResponse

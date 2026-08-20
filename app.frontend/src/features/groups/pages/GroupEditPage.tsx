@@ -46,18 +46,6 @@ export default function GroupEditPage() {
           type: group.type,
           district_id: group.district_id ?? "",
           epa_id: group.epa_id ?? "",
-          chairperson_name: group.chairperson.name ?? "",
-          chairperson_national_id: group.chairperson.national_id ?? "",
-          chairperson_phone: group.chairperson.phone ?? "",
-          chairperson_biometric_ref: group.chairperson.biometric_ref ?? "",
-          secretary_name: group.secretary.name ?? "",
-          secretary_national_id: group.secretary.national_id ?? "",
-          secretary_phone: group.secretary.phone ?? "",
-          secretary_biometric_ref: group.secretary.biometric_ref ?? "",
-          treasurer_name: group.treasurer.name ?? "",
-          treasurer_national_id: group.treasurer.national_id ?? "",
-          treasurer_phone: group.treasurer.phone ?? "",
-          treasurer_biometric_ref: group.treasurer.biometric_ref ?? "",
           status: group.status,
         }}
         submitLabel="Save changes"

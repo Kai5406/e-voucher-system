@@ -360,6 +360,12 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                 defaultValue={defaultValues.office_role ?? ""}
                 {...register("office_role")}
                 error={Boolean(errors.office_role)}
+                // "Member" is the empty value, and MUI paints a zero-width
+                // space rather than an option's label whenever the value is
+                // "" — so the box looked blank for every ordinary member while
+                // the three offices displayed fine. displayEmpty is what makes
+                // Select render the empty option's label.
+                SelectProps={{ displayEmpty: true }}
               >
                 <MenuItem value="">Member</MenuItem>
                 <MenuItem value="CHAIRPERSON">Chairperson</MenuItem>

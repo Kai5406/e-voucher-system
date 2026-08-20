@@ -33,7 +33,7 @@ function offlineActor(): User
  */
 function offlineGroup(array $overrides = []): Group
 {
-    return (new GroupService)->create(array_merge(testLocation(), testGroupLeaders(), [
+    return (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
     ], $overrides));
@@ -47,7 +47,7 @@ function offlineGroup(array $overrides = []): Group
  */
 function offlineGroupPayload(string $reference): array
 {
-    return array_merge(testLocation(), testGroupLeaders(), [
+    return array_merge(testLocation(), [
         'client_reference' => $reference,
         'name' => 'Tikondane Club',
         'type' => 'CLUB',

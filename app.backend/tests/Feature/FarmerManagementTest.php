@@ -37,7 +37,7 @@ function seedGroup(array $overrides = []): Group
     return (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-    ], testGroupLeaders(), $overrides));
+    ], $overrides));
 }
 
 /**

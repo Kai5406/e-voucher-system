@@ -47,7 +47,7 @@ function seedExportFixture(): array
         'epa_id' => $epa->id,
         'status' => 'ACTIVE',
         'max_members' => 30,
-    ], testGroupLeaders()));
+    ]));
 
     $farmer = Farmer::create([
         'group_id' => $group->id,

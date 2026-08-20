@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Group;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -34,24 +35,21 @@ class GroupResource extends JsonResource
                 'name' => $this->epa->name,
             ] : null),
 
-            'chairperson' => [
-                'name' => $this->chairperson_name,
-                'national_id' => $this->chairperson_national_id,
-                'phone' => $this->chairperson_phone,
-                'biometric_ref' => $this->chairperson_biometric_ref,
-            ],
-            'secretary' => [
-                'name' => $this->secretary_name,
-                'national_id' => $this->secretary_national_id,
-                'phone' => $this->secretary_phone,
-                'biometric_ref' => $this->secretary_biometric_ref,
-            ],
-            'treasurer' => [
-                'name' => $this->treasurer_name,
-                'national_id' => $this->treasurer_national_id,
-                'phone' => $this->treasurer_phone,
-                'biometric_ref' => $this->treasurer_biometric_ref,
-            ],
+            // Leadership, resolved from the members who hold an office. Keyed
+            // by role so the UI can address a slot directly and render an empty
+            // one as "not designated yet" rather than having to search a list.
+            'office_bearers' => $this->whenLoaded(
+                'officeBearers',
+                fn () => $this->officeBearerSlots(),
+            ),
+            'leadership_missing' => $this->whenLoaded(
+                'officeBearers',
+                fn () => $this->missingOfficeRoles(),
+            ),
+            'leadership_complete' => $this->whenLoaded(
+                'officeBearers',
+                fn () => $this->missingOfficeRoles() === [],
+            ),
 
             'gps_lat' => $this->gps_lat,
             'gps_lng' => $this->gps_lng,
@@ -92,5 +90,40 @@ class GroupResource extends JsonResource
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];
+    }
+
+    /**
+     * One entry per office, present or not.
+     *
+     * @return array<string, array<string, mixed>|null>
+     */
+    private function officeBearerSlots(): array
+    {
+        $held = $this->officeBearers->keyBy('office_role');
+
+        $slots = [];
+        foreach (Group::OFFICE_ROLES as $role) {
+            $farmer = $held->get($role);
+            $slots[$role] = $farmer === null ? null : [
+                'farmer_id' => $farmer->id,
+                'farmer_code' => $farmer->farmer_code,
+                'name' => $farmer->full_name,
+                'national_id' => $farmer->national_id,
+                'phone' => $farmer->phone,
+                'validation_status' => $farmer->validation_status,
+            ];
+        }
+
+        return $slots;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function missingOfficeRoles(): array
+    {
+        $held = $this->officeBearers->pluck('office_role')->all();
+
+        return array_values(array_diff(Group::OFFICE_ROLES, $held));
     }
 }

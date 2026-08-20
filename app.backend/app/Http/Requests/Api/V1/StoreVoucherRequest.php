@@ -3,7 +3,8 @@
 namespace App\Http\Requests\Api\V1;
 
 use App\Models\Farmer;
-use App\Models\Voucher;
+use App\Models\Package;
+use App\Services\VoucherEligibilityService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -27,11 +28,12 @@ class StoreVoucherRequest extends FormRequest
                 Rule::exists('farmers', 'id'),
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $farmer = Farmer::find($value);
-                    if (! $farmer) {
+                    if ($farmer === null) {
                         return;
                     }
-                    if ($farmer->validation_status !== 'VALIDATED') {
-                        $fail('Farmer must be validated before vouchers can be allocated.');
+                    $reason = app(VoucherEligibilityService::class)->unvalidatedReason($farmer);
+                    if ($reason !== null) {
+                        $fail($reason);
                     }
                 },
             ],
@@ -39,18 +41,26 @@ class StoreVoucherRequest extends FormRequest
                 'required',
                 'uuid',
                 Rule::exists('packages', 'id'),
+                // The entitlement clash lands on package_id — the package is
+                // what the user can change — while "farmer not validated" is
+                // reported against farmer_id above. The service repeats both
+                // inside its transaction; these copies exist so a refusal
+                // arrives as a 422 on the right field rather than a 500.
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $farmerId = $this->input('farmer_id');
-                    if (! $farmerId) {
+                    if (! is_string($farmerId) || $farmerId === '') {
                         return;
                     }
-                    $exists = Voucher::query()
-                        ->where('farmer_id', $farmerId)
-                        ->where('package_id', $value)
-                        ->whereNotIn('status', ['CANCELLED'])
-                        ->exists();
-                    if ($exists) {
-                        $fail('This package is already allocated to this farmer.');
+
+                    $farmer = Farmer::find($farmerId);
+                    $package = Package::find($value);
+                    if ($farmer === null || $package === null) {
+                        return;
+                    }
+
+                    $reason = app(VoucherEligibilityService::class)->entitlementReason($farmer, $package);
+                    if ($reason !== null) {
+                        $fail($reason);
                     }
                 },
             ],

@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -20,16 +20,21 @@ import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
 import FormField from "../../../components/resource/FormField";
 import { FormSection, FormShell } from "../../../components/form";
 import { voucherSchema, type VoucherFormValues } from "../schema";
-import { listFarmers } from "../../farmers/api";
+import { getFarmer, pageFarmers } from "../../farmers/api";
 import type { FarmerRecord } from "../../farmers/types";
 import { listPackages } from "../../packages/api";
 import type { PackageRecord } from "../../packages/types";
 
 interface VoucherFormProps {
+  /** Rendered above this form's own sections — the allocation-mode switch. */
+  leading?: ReactNode;
   defaultValues: Partial<VoucherFormValues>;
   submitLabel: string;
   onSubmit: (values: VoucherFormValues) => Promise<void>;
 }
+
+/** Rows per search request. The server clamps `per_page` at 100. */
+const PICKER_PAGE_SIZE = 50;
 
 const TYPE_LABEL: Record<string, string> = {
   FERTILIZER: "Fertilizer",
@@ -52,9 +57,21 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-export default function VoucherForm({ defaultValues, submitLabel, onSubmit }: VoucherFormProps) {
+export default function VoucherForm({
+  leading,
+  defaultValues,
+  submitLabel,
+  onSubmit,
+}: VoucherFormProps) {
   const navigate = useNavigate();
-  const [farmers, setFarmers] = useState<FarmerRecord[]>([]);
+  const [farmerOptions, setFarmerOptions] = useState<FarmerRecord[]>([]);
+  const [farmerSearch, setFarmerSearch] = useState("");
+  const [farmersLoading, setFarmersLoading] = useState(false);
+  // Held apart from the search results. The moment the user types again those
+  // results no longer contain the farmer they picked, and an Autocomplete whose
+  // value is absent from its options renders blank — losing the beneficiary
+  // silently, mid-allocation, is the worst version of this bug.
+  const [pinnedFarmer, setPinnedFarmer] = useState<FarmerRecord | null>(null);
   const [packages, setPackages] = useState<PackageRecord[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -70,28 +87,58 @@ export default function VoucherForm({ defaultValues, submitLabel, onSubmit }: Vo
   });
 
   useEffect(() => {
-    void Promise.all([listFarmers(), listPackages()])
-      .then(([f, p]) => {
-        setFarmers(f);
-        setPackages(p);
-      })
-      .catch(() => {
-        setFarmers([]);
-        setPackages([]);
-      });
+    void listPackages()
+      .then(setPackages)
+      .catch(() => setPackages([]));
   }, []);
 
-  const validatedFarmers = useMemo(
-    () => farmers.filter((f) => f.validation_status === "VALIDATED"),
-    [farmers],
-  );
+  // The farmer register runs to tens of thousands of rows across a national
+  // programme, so it is searched on the server rather than pulled into the
+  // browser and filtered. An empty query returns the first page, which keeps
+  // the picker usable before anyone has typed anything.
+  useEffect(() => {
+    const query = farmerSearch.trim();
+    setFarmersLoading(true);
+
+    const handle = window.setTimeout(() => {
+      void pageFarmers({
+        search: query || undefined,
+        // Sent to the server rather than applied to the page: filtering here
+        // would silently drop matches that fell outside the rows we asked for.
+        validation_status: "VALIDATED",
+        per_page: PICKER_PAGE_SIZE,
+      })
+        .then((res) => setFarmerOptions(res.data))
+        .catch(() => setFarmerOptions([]))
+        .finally(() => setFarmersLoading(false));
+    }, 250);
+
+    return () => window.clearTimeout(handle);
+  }, [farmerSearch]);
+
+  // A caller may hand us a farmer — allocating straight from their record —
+  // and an id alone cannot be displayed.
+  useEffect(() => {
+    const prefilled = defaultValues.farmer_id;
+    if (!prefilled) return;
+    void getFarmer(prefilled)
+      .then(setPinnedFarmer)
+      .catch(() => setPinnedFarmer(null));
+  }, [defaultValues.farmer_id]);
+
+  const farmerChoices = useMemo(() => {
+    if (pinnedFarmer === null || farmerOptions.some((f) => f.id === pinnedFarmer.id)) {
+      return farmerOptions;
+    }
+    return [pinnedFarmer, ...farmerOptions];
+  }, [farmerOptions, pinnedFarmer]);
   const activePackages = useMemo(() => packages.filter((p) => p.is_active), [packages]);
 
   const farmerId = watch("farmer_id");
   const packageId = watch("package_id");
   const selectedFarmer = useMemo(
-    () => validatedFarmers.find((f) => f.id === farmerId) ?? null,
-    [validatedFarmers, farmerId],
+    () => farmerChoices.find((f) => f.id === farmerId) ?? null,
+    [farmerChoices, farmerId],
   );
   const selectedPackage = useMemo(
     () => activePackages.find((p) => p.id === packageId) ?? null,
@@ -132,6 +179,8 @@ export default function VoucherForm({ defaultValues, submitLabel, onSubmit }: Vo
           farmerId && packageId ? "Ready to allocate" : "Pick a farmer and a package"
         }
       >
+        {leading}
+
         <FormSection
           icon={PersonIcon}
           title="Beneficiary"
@@ -143,23 +192,31 @@ export default function VoucherForm({ defaultValues, submitLabel, onSubmit }: Vo
             render={({ field, fieldState }) => (
               <FormField label="Farmer" hideLabel required error={fieldState.error?.message}>
                 <Autocomplete<FarmerRecord, false, false, false>
-                  options={validatedFarmers}
-                  value={validatedFarmers.find((f) => f.id === field.value) ?? null}
-                  onChange={(_, value) => field.onChange(value?.id ?? "")}
+                  options={farmerChoices}
+                  value={farmerChoices.find((f) => f.id === field.value) ?? null}
+                  onChange={(_, value) => {
+                    setPinnedFarmer(value);
+                    field.onChange(value?.id ?? "");
+                  }}
+                  onInputChange={(_, value, reason) => {
+                    // "reset" fires when a selection writes its own label back
+                    // into the box; treating that as a query would send us
+                    // searching for the farmer just chosen.
+                    if (reason === "input") setFarmerSearch(value);
+                  }}
+                  // The server did the matching; narrowing again here would
+                  // hide rows it deliberately returned.
+                  filterOptions={(options) => options}
+                  loading={farmersLoading}
+                  loadingText="Searching…"
+                  noOptionsText={
+                    farmerSearch.trim()
+                      ? "No validated farmer matches that search"
+                      : "No validated farmers yet"
+                  }
                   getOptionLabel={(option) => option.full_name}
                   isOptionEqualToValue={(opt, val) => opt.id === val.id}
                   size="small"
-                  filterOptions={(options, state) => {
-                    const q = state.inputValue.trim().toLowerCase();
-                    if (!q) return options;
-                    return options.filter(
-                      (o) =>
-                        o.full_name.toLowerCase().includes(q) ||
-                        o.national_id.toLowerCase().includes(q) ||
-                        o.farmer_code.toLowerCase().includes(q) ||
-                        (o.group?.name ?? "").toLowerCase().includes(q),
-                    );
-                  }}
                   renderOption={(props, option) => {
                     const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
                       key: string;
@@ -170,6 +227,13 @@ export default function VoucherForm({ defaultValues, submitLabel, onSubmit }: Vo
                           {option.full_name}
                         </Typography>
                         <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                          {/* National ID first: it is what an officer holding a
+                              paper form is reading off, and the one field that
+                              identifies a person beyond doubt. */}
+                          <Box component="span" sx={{ fontFamily: "monospace" }}>
+                            {option.national_id}
+                          </Box>
+                          {" · "}
                           <Box component="span" sx={{ fontFamily: "monospace" }}>
                             {option.farmer_code}
                           </Box>
@@ -182,7 +246,7 @@ export default function VoucherForm({ defaultValues, submitLabel, onSubmit }: Vo
                     <TextField
                       {...params}
                       hiddenLabel
-                      placeholder="Search name, national ID, group…"
+                      placeholder="Search by national ID, name, code or group…"
                       error={Boolean(fieldState.error)}
                     />
                   )}

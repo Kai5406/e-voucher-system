@@ -3,23 +3,36 @@
 namespace App\Services;
 
 use App\Models\Farmer;
+use App\Models\Group;
 use App\Models\Package;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\Sms\VoucherNotifier;
 use App\Support\VoucherFingerprint;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class VoucherService
 {
-    public function __construct(private readonly VoucherNotifier $notifier) {}
+    public function __construct(
+        private readonly VoucherNotifier $notifier,
+        private readonly VoucherEligibilityService $eligibility,
+    ) {}
 
     /**
-     * Issue a voucher to a farmer for a package. Caller (FormRequest) has already
-     * checked the farmer is VALIDATED and that no active voucher exists for this
-     * farmer + package pair.
+     * Issue a voucher to a farmer for a package.
+     *
+     * Eligibility is checked here as well as in the FormRequest, and that is not
+     * belt and braces — it is the only check that counts. The request-layer copy
+     * runs outside any transaction, so two allocations racing each other both
+     * pass it and both insert. This one runs inside, and a partial unique index
+     * on (farmer_id, season_id, package_type) catches the last sliver where two
+     * transactions interleave between the read and the write.
      *
      * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException when the farmer is not entitled to this package
      */
     public function allocate(array $data, ?User $allocator = null): Voucher
     {
@@ -28,6 +41,13 @@ class VoucherService
             $farmer = Farmer::query()->findOrFail($data['farmer_id']);
             /** @var Package $package */
             $package = Package::query()->findOrFail($data['package_id']);
+
+            $refusal = $this->eligibility->refusalFor($farmer, $package);
+            if ($refusal !== null) {
+                // Reported against whichever field is actually at fault, so the
+                // allocation form can put the message where the user can act.
+                throw ValidationException::withMessages([$refusal['field'] => $refusal['message']]);
+            }
 
             $voucher = new Voucher;
             $voucher->voucher_code = $this->generateUniqueVoucherCode();
@@ -77,8 +97,110 @@ class VoucherService
         return $voucher;
     }
 
+    /**
+     * Issue the same package to every eligible member of a group.
+     *
+     * Deliberately **not** one transaction. A twenty-five member group will
+     * routinely contain somebody unvalidated, or somebody who already holds the
+     * entitlement, and an all-or-nothing run would let one such member block the
+     * other twenty-four. So each farmer gets their own transaction and the run
+     * reports, per farmer, exactly who it skipped and why.
+     *
+     * That choice has a consequence worth stating: this method can return having
+     * done part of the job. It is safe to run again — the eligibility rule makes
+     * a re-run skip everyone it already served — and re-running is the intended
+     * way to finish the job once the skipped farmers have been validated.
+     *
+     * Notifications are unchanged: each voucher is announced to its own
+     * beneficiary with its own code, after its own commit, by `allocate()`.
+     *
+     * @return array{allocated: list<Voucher>, skipped: list<array{farmer_id: string, farmer_name: string, farmer_code: string, reason: string}>, members: int}
+     */
+    public function allocateToGroup(Group $group, Package $package, ?User $allocator = null): array
+    {
+        $members = Farmer::query()
+            ->where('group_id', $group->getKey())
+            ->orderBy('full_name')
+            ->get();
+
+        $allocated = [];
+        $skipped = [];
+
+        $skip = function (Farmer $farmer, string $reason) use (&$skipped): void {
+            $skipped[] = [
+                'farmer_id' => (string) $farmer->getKey(),
+                'farmer_name' => (string) $farmer->full_name,
+                'farmer_code' => (string) $farmer->farmer_code,
+                'reason' => $reason,
+            ];
+        };
+
+        foreach ($members as $farmer) {
+            $refusal = $this->eligibility->refusalFor($farmer, $package);
+            if ($refusal !== null) {
+                $skip($farmer, $refusal['message']);
+
+                continue;
+            }
+
+            try {
+                $allocated[] = $this->allocate([
+                    'farmer_id' => $farmer->getKey(),
+                    'package_id' => $package->getKey(),
+                ], $allocator);
+            } catch (ValidationException $e) {
+                // The pre-check said yes and the in-transaction check said no —
+                // something changed underneath us. Report it rather than
+                // aborting the rest of the group.
+                $skip($farmer, collect($e->errors())->flatten()->first() ?? 'Refused.');
+            } catch (UniqueConstraintViolationException) {
+                // Two runs raced and the database arbitrated. The farmer has
+                // their voucher; this run simply was not the one that issued it.
+                $skip($farmer, 'Already holds a voucher for this entitlement.');
+            }
+        }
+
+        Auditor::log(
+            'voucher.group_allocated',
+            $group,
+            [
+                'package_id' => $package->getKey(),
+                'package_name' => $package->name,
+                'package_type' => $package->type,
+                'members' => $members->count(),
+                'issued' => count($allocated),
+                'skipped' => count($skipped),
+            ],
+            $allocator,
+        );
+
+        return [
+            'allocated' => $allocated,
+            'skipped' => $skipped,
+            'members' => $members->count(),
+        ];
+    }
+
+    /**
+     * Withdraw an issued voucher and free the farmer's entitlement.
+     *
+     * Only an ISSUED voucher can be cancelled. Cancelling a REDEEMED one would
+     * hand back an entitlement the beneficiary has already collected against,
+     * letting the same farmer be issued a second voucher for goods they have in
+     * hand. Reversing a redemption is a different act and needs its own trail.
+     *
+     * @throws ValidationException when the voucher is not ISSUED
+     */
     public function cancel(Voucher $voucher): Voucher
     {
+        if ($voucher->status !== 'ISSUED') {
+            throw ValidationException::withMessages([
+                'status' => $voucher->status === 'REDEEMED'
+                    ? 'This voucher has already been redeemed and cannot be cancelled.'
+                    : "This voucher is {$voucher->status} and cannot be cancelled.",
+            ]);
+        }
+
         $voucher->status = 'CANCELLED';
         $voucher->save();
 

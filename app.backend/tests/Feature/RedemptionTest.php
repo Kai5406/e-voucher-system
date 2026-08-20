@@ -59,7 +59,7 @@ function setupRedemptionCtx(): array
         'type' => 'CLUB',
         'district_id' => $district->id,
         'epa_id' => $epa->id,
-    ], testGroupLeaders()));
+    ]));
 
     $farmer = (new FarmerService)->create([
         'group_id' => $group->id,

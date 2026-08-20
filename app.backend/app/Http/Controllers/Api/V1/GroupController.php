@@ -33,7 +33,9 @@ class GroupController extends Controller
     private function filteredQuery(Request $request): Builder
     {
         $query = Group::query()
-            ->with(['district', 'epa'])
+            // Office bearers ride along on every listing: at most three rows
+            // per group, and the leadership badge needs them on every card.
+            ->with(['district', 'epa', 'officeBearers'])
             ->withCount('farmers');
 
         if ($search = $request->query('search')) {
@@ -42,7 +44,9 @@ class GroupController extends Controller
             $query->where(function ($q) use ($like, $op) {
                 $q->where('name', $op, $like)
                     ->orWhere('group_code', $op, $like)
-                    ->orWhere('chairperson_name', $op, $like)
+                    // Finding a group by its chairperson's name still works;
+                    // the name now lives on the member holding the office.
+                    ->orWhereHas('officeBearers', fn ($f) => $f->where('full_name', $op, $like))
                     ->orWhereHas('district', fn ($d) => $d->where('name', $op, $like))
                     ->orWhereHas('epa', fn ($e) => $e->where('name', $op, $like));
             });
@@ -100,6 +104,11 @@ class GroupController extends Controller
         $replay = $request->replay();
         $group = $replay ?? $this->groups->create($request->validated(), $request->user());
 
+        // A brand-new group has no members and therefore no leadership. Loading
+        // the relation anyway is what makes the resource report every office as
+        // vacant rather than omitting the keys and leaving the UI guessing.
+        $group->load(['district', 'epa', 'officeBearers']);
+
         return GroupResource::make($group)
             ->response()
             ->setStatusCode($replay === null ? 201 : 200);
@@ -107,7 +116,7 @@ class GroupController extends Controller
 
     public function show(Group $group): GroupResource
     {
-        $group->load(['district', 'epa'])
+        $group->load(['district', 'epa', 'officeBearers'])
             ->loadCount('farmers')
             ->load(['farmers' => fn ($q) => $q->orderBy('full_name')]);
 
@@ -136,7 +145,7 @@ class GroupController extends Controller
     {
         return GroupResource::make(
             $this->groups->update($group, $request->validated())
-                ->load(['district', 'epa'])
+                ->load(['district', 'epa', 'officeBearers'])
         );
     }
 
@@ -163,7 +172,7 @@ class GroupController extends Controller
             $data['note'] ?? null,
         );
 
-        return GroupResource::make($updated->load(['district', 'epa']));
+        return GroupResource::make($updated->load(['district', 'epa', 'officeBearers']));
     }
 
     /**
@@ -181,12 +190,12 @@ class GroupController extends Controller
             'District code' => fn (Group $g) => $g->district?->code,
             'Vote code' => fn (Group $g) => $g->district?->vote_code,
             'EPA' => fn (Group $g) => $g->epa?->name,
-            'Chairperson' => fn (Group $g) => $g->chairperson_name,
-            'Chairperson phone' => fn (Group $g) => $g->chairperson_phone,
-            'Secretary' => fn (Group $g) => $g->secretary_name,
-            'Secretary phone' => fn (Group $g) => $g->secretary_phone,
-            'Treasurer' => fn (Group $g) => $g->treasurer_name,
-            'Treasurer phone' => fn (Group $g) => $g->treasurer_phone,
+            'Chairperson' => fn (Group $g) => $g->officeBearers->firstWhere('office_role', 'CHAIRPERSON')?->full_name,
+            'Chairperson phone' => fn (Group $g) => $g->officeBearers->firstWhere('office_role', 'CHAIRPERSON')?->phone,
+            'Secretary' => fn (Group $g) => $g->officeBearers->firstWhere('office_role', 'SECRETARY')?->full_name,
+            'Secretary phone' => fn (Group $g) => $g->officeBearers->firstWhere('office_role', 'SECRETARY')?->phone,
+            'Treasurer' => fn (Group $g) => $g->officeBearers->firstWhere('office_role', 'TREASURER')?->full_name,
+            'Treasurer phone' => fn (Group $g) => $g->officeBearers->firstWhere('office_role', 'TREASURER')?->phone,
             'Status' => fn (Group $g) => $g->status,
             'Validation' => fn (Group $g) => $g->validation_status,
             'Members' => fn (Group $g) => $g->farmers_count,

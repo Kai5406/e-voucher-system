@@ -7,22 +7,6 @@ export interface GroupPayload {
   type: "CLUB" | "COOP";
   district_id: string;
   epa_id: string;
-
-  chairperson_name: string;
-  chairperson_national_id: string;
-  chairperson_phone: string;
-  chairperson_biometric_ref?: string | null;
-
-  secretary_name: string;
-  secretary_national_id: string;
-  secretary_phone: string;
-  secretary_biometric_ref?: string | null;
-
-  treasurer_name: string;
-  treasurer_national_id: string;
-  treasurer_phone: string;
-  treasurer_biometric_ref?: string | null;
-
   status?: "ACTIVE" | "SUSPENDED";
 }
 

@@ -3,25 +3,13 @@ import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import {
-  Alert,
-  Box,
-  Chip,
-  Stack,
-  TextField,
-  Typography,
-  type SvgIconProps,
-} from "@mui/material";
-import type { ComponentType } from "react";
+import { Alert, Box, Chip, Stack, TextField, Typography } from "@mui/material";
 import GroupsIcon from "@mui/icons-material/esm/Groups";
 import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
 import HandshakeIcon from "@mui/icons-material/esm/Handshake";
 import EmojiPeopleIcon from "@mui/icons-material/esm/EmojiPeople";
 import PowerSettingsNewIcon from "@mui/icons-material/esm/PowerSettingsNew";
 import PauseCircleIcon from "@mui/icons-material/esm/PauseCircle";
-import AssignmentIndIcon from "@mui/icons-material/esm/AssignmentInd";
-import EditNoteIcon from "@mui/icons-material/esm/EditNote";
-import AccountBalanceWalletIcon from "@mui/icons-material/esm/AccountBalanceWallet";
 import FormField from "../../../components/resource/FormField";
 import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
 import { useDistricts } from "../../districts/useDistricts";
@@ -34,34 +22,6 @@ interface GroupFormProps {
   submitLabel: string;
   onSubmit: (values: GroupFormValues) => Promise<void>;
 }
-
-type OfficeRole = "chairperson" | "secretary" | "treasurer";
-
-const OFFICE_BEARERS: Array<{
-  role: OfficeRole;
-  title: string;
-  description: string;
-  icon: ComponentType<SvgIconProps>;
-}> = [
-  {
-    role: "chairperson",
-    title: "Chairperson",
-    description: "Elected leader who represents the group in dealings with extension officers.",
-    icon: AssignmentIndIcon,
-  },
-  {
-    role: "secretary",
-    title: "Secretary",
-    description: "Keeps the group's records, attendance, and meeting minutes.",
-    icon: EditNoteIcon,
-  },
-  {
-    role: "treasurer",
-    title: "Treasurer",
-    description: "Manages contributions and any group savings or revolving funds.",
-    icon: AccountBalanceWalletIcon,
-  },
-];
 
 export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }: GroupFormProps) {
   const navigate = useNavigate();
@@ -83,9 +43,6 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
       type: "CLUB",
       district_id: "",
       epa_id: "",
-      chairperson_name: "", chairperson_national_id: "", chairperson_phone: "", chairperson_biometric_ref: "",
-      secretary_name: "", secretary_national_id: "", secretary_phone: "", secretary_biometric_ref: "",
-      treasurer_name: "", treasurer_national_id: "", treasurer_phone: "", treasurer_biometric_ref: "",
       status: "ACTIVE",
       ...defaultValues,
     },
@@ -95,9 +52,6 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
   const type = watch("type");
   const districtId = watch("district_id");
   const epaId = watch("epa_id");
-  const chairName = watch("chairperson_name");
-  const secretaryName = watch("secretary_name");
-  const treasurerName = watch("treasurer_name");
 
   const selectedDistrict = districts.find((d) => d.id === districtId) ?? null;
 
@@ -132,9 +86,6 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
             type={type}
             district={selectedDistrict ? `${selectedDistrict.name} · ${selectedDistrict.code}` : ""}
             voteCode={selectedDistrict?.vote_code ?? null}
-            chairperson={chairName}
-            secretary={secretaryName}
-            treasurer={treasurerName}
           />
         }
         submitLabel={submitLabel}
@@ -216,72 +167,6 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
             }}
           />
         </FormSection>
-
-        {OFFICE_BEARERS.map(({ role, title, description, icon }) => (
-          <FormSection key={role} icon={icon} title={title} description={description}>
-            <FieldGrid cols={2}>
-              <Box sx={{ gridColumn: { md: "1 / -1" } }}>
-                <FormField
-                  label="Full name"
-                  required
-                  error={errors[`${role}_name` as const]?.message}
-                >
-                  <TextField
-                    hiddenLabel
-                    fullWidth
-                    placeholder="e.g. Mary Banda"
-                    {...register(`${role}_name` as const)}
-                    error={Boolean(errors[`${role}_name` as const])}
-                  />
-                </FormField>
-              </Box>
-              <FormField
-                label="National ID"
-                required
-                error={errors[`${role}_national_id` as const]?.message}
-              >
-                <TextField
-                  hiddenLabel
-                  fullWidth
-                  placeholder="e.g. AB12CD34"
-                  InputProps={{ sx: { fontFamily: "monospace" } }}
-                  {...register(`${role}_national_id` as const)}
-                  error={Boolean(errors[`${role}_national_id` as const])}
-                />
-              </FormField>
-              <FormField
-                label="Phone"
-                required
-                error={errors[`${role}_phone` as const]?.message}
-              >
-                <TextField
-                  hiddenLabel
-                  fullWidth
-                  placeholder="e.g. 0999000111"
-                  InputProps={{ sx: { fontFamily: "monospace" } }}
-                  {...register(`${role}_phone` as const)}
-                  error={Boolean(errors[`${role}_phone` as const])}
-                />
-              </FormField>
-              <Box sx={{ gridColumn: { md: "1 / -1" } }}>
-                <FormField
-                  label="Biometric reference"
-                  hint="Optional today — capture pipeline still being chosen."
-                  error={errors[`${role}_biometric_ref` as const]?.message}
-                >
-                  <TextField
-                    hiddenLabel
-                    fullWidth
-                    placeholder="Identifier from biometric device (optional)"
-                    InputProps={{ sx: { fontFamily: "monospace" } }}
-                    {...register(`${role}_biometric_ref` as const)}
-                    error={Boolean(errors[`${role}_biometric_ref` as const])}
-                  />
-                </FormField>
-              </Box>
-            </FieldGrid>
-          </FormSection>
-        ))}
       </FormShell>
     </Box>
   );
@@ -292,11 +177,8 @@ function GroupFormSidebar(props: {
   type: string;
   district: string;
   voteCode: string | null;
-  chairperson: string;
-  secretary: string;
-  treasurer: string;
 }) {
-  const { name, type, district, voteCode, chairperson, secretary, treasurer } = props;
+  const { name, type, district, voteCode } = props;
   const typeLabel = type === "COOP" ? "Cooperative" : "Club";
 
   return (
@@ -372,43 +254,13 @@ function GroupFormSidebar(props: {
           </Stack>
 
           <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
-            <Typography
-              sx={{
-                fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5,
-                textTransform: "uppercase", color: "text.disabled", mb: 0.75,
-              }}
-            >
-              Office-bearers
+            <Typography sx={{ fontSize: 11.5, color: "text.secondary", lineHeight: 1.5 }}>
+              Chairperson, secretary and treasurer are designated from the group's own
+              members — register the members first, then tag each one's role.
             </Typography>
-            <Stack gap={0.75}>
-              <BearerLine label="Chairperson" name={chairperson} />
-              <BearerLine label="Secretary" name={secretary} />
-              <BearerLine label="Treasurer" name={treasurer} />
-            </Stack>
           </Box>
         </Box>
       </Box>
     </>
-  );
-}
-
-function BearerLine({ label, name }: { label: string; name: string }) {
-  return (
-    <Stack direction="row" justifyContent="space-between" alignItems="baseline" gap={1}>
-      <Typography sx={{ fontSize: 11.5, color: "text.secondary", fontWeight: 600 }}>
-        {label}
-      </Typography>
-      <Typography
-        sx={{
-          fontSize: 12.5,
-          fontWeight: 600,
-          color: name ? "text.primary" : "text.disabled",
-          fontStyle: name ? "normal" : "italic",
-          textAlign: "right",
-        }}
-      >
-        {name || "—"}
-      </Typography>
-    </Stack>
   );
 }

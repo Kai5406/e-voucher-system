@@ -98,66 +98,46 @@ class DemoDataSeeder extends Seeder
         $pickedLocations = $this->pickDemoLocations($districtByCode);
 
         $groupService = new GroupService;
-        // Each row: [name, type, district code,
-        //            chair (n/id/phone), secretary (n/id/phone), treasurer (n/id/phone)]
+        // Each row: [name, type, district code]. Office bearers are not here —
+        // leadership is a member holding an `office_role`, designated in the
+        // farmer specs below. Groups 3 to 5 are deliberately left short of a
+        // full slate so the "leadership incomplete" state has something to show.
         $groupSpecs = [
-            ['Chimwemwe Club', 'CLUB', 'LLW',
-                'Mary Banda', 'AB12CD34', '0999000111',
-                'Grace Phiri', 'AB12CD35', '0999000112',
-                'James Mhone', 'AB12CD36', '0999000113'],
-            ['Tiyeni Cooperative', 'COOP', 'LLE',
-                'Peter Phiri', 'MN56OP78', '0888123456',
-                'Sarah Nkhoma', 'MN56OP79', '0888123457',
-                'Daniel Banda', 'MN56OP80', '0888123458'],
-            ['Mphunzitsi Club', 'CLUB', 'DAW',
-                'James Chirwa', 'PL98YT76', '0998765432',
-                'Ruth Tembo', 'PL98YT77', '0998765433',
-                'Samuel Phiri', 'PL98YT78', '0998765434'],
-            ['Pamodzi Cooperative', 'COOP', 'BLK',
-                'Esther Nkhoma', 'XR45TT11', '0992223344',
-                'Margaret Banda', 'XR45TT12', '0992223345',
-                'Joseph Phiri', 'XR45TT13', '0992223346'],
-            ['Kufunda Club', 'CLUB', 'MZN',
-                'Chimwemwe Nyirenda', 'LQ77NN22', '0993334455',
-                'Janet Mwale', 'LQ77NN23', '0993334456',
-                'Stephen Chirwa', 'LQ77NN24', '0993334457'],
+            ['Chimwemwe Club', 'CLUB', 'LLW'],
+            ['Tiyeni Cooperative', 'COOP', 'LLE'],
+            ['Mphunzitsi Club', 'CLUB', 'DAW'],
+            ['Pamodzi Cooperative', 'COOP', 'BLK'],
+            ['Kufunda Club', 'CLUB', 'MZN'],
         ];
         $groups = [];
-        foreach ($groupSpecs as [
-            $name, $type, $districtCode,
-            $chairName, $chairNid, $chairPhone,
-            $secName, $secNid, $secPhone,
-            $treasName, $treasNid, $treasPhone,
-        ]) {
+        foreach ($groupSpecs as [$name, $type, $districtCode]) {
             $existing = Group::where('name', $name)->first();
             $loc = $pickedLocations[$districtCode] ?? [];
             $groups[] = $existing ?? $groupService->create([
                 'name' => $name, 'type' => $type,
                 'district_id' => $districtByCode->get($districtCode),
                 'epa_id' => $loc['epa_id'] ?? null,
-                'chairperson_name' => $chairName, 'chairperson_national_id' => $chairNid, 'chairperson_phone' => $chairPhone,
-                'secretary_name' => $secName, 'secretary_national_id' => $secNid, 'secretary_phone' => $secPhone,
-                'treasurer_name' => $treasName, 'treasurer_national_id' => $treasNid, 'treasurer_phone' => $treasPhone,
             ], $admin);
         }
 
         $farmerService = new FarmerService;
+        // [name, national id, phone, gender, age, household, validation, group, office]
         $farmerSpecs = [
-            ['John Phiri', 'ZX12CV34', '0888100001', 'M', 34, 5, 'VALIDATED', 0],
-            ['Mary Banda', 'ZX12CV35', '0888100002', 'F', 41, 7, 'VALIDATED', 0],
-            ['Joseph Mwale', 'ZX12CV36', '0888100003', 'M', 29, 4, 'PENDING', 0],
-            ['Agnes Phiri', 'ZX12CV37', '0888100004', 'F', 38, 6, 'VALIDATED', 1],
-            ['Henry Banda', 'ZX12CV38', '0888100005', 'M', 52, 8, 'VALIDATED', 1],
-            ['Patricia Mhone', 'ZX12CV39', '0888100006', 'F', 45, 5, 'REJECTED', 1],
-            ['Daniel Chirwa', 'ZX12CV40', '0888100007', 'M', 31, 3, 'VALIDATED', 2],
-            ['Linda Nyasulu', 'ZX12CV41', '0888100008', 'F', 28, 4, 'PENDING', 2],
-            ['Esther Kachali', 'ZX12CV42', '0888100009', 'F', 47, 9, 'VALIDATED', 3],
-            ['Robert Nkhoma', 'ZX12CV43', '0888100010', 'M', 36, 5, 'VALIDATED', 3],
-            ['Florence Gondwe', 'ZX12CV44', '0888100011', 'F', 33, 4, 'VALIDATED', 4],
-            ['Wilson Nyirenda', 'ZX12CV45', '0888100012', 'M', 55, 7, 'VALIDATED', 4],
+            ['John Phiri', 'ZX12CV34', '0888100001', 'M', 34, 5, 'VALIDATED', 0, 'CHAIRPERSON'],
+            ['Mary Banda', 'ZX12CV35', '0888100002', 'F', 41, 7, 'VALIDATED', 0, 'SECRETARY'],
+            ['Joseph Mwale', 'ZX12CV36', '0888100003', 'M', 29, 4, 'PENDING', 0, 'TREASURER'],
+            ['Agnes Phiri', 'ZX12CV37', '0888100004', 'F', 38, 6, 'VALIDATED', 1, 'CHAIRPERSON'],
+            ['Henry Banda', 'ZX12CV38', '0888100005', 'M', 52, 8, 'VALIDATED', 1, 'SECRETARY'],
+            ['Patricia Mhone', 'ZX12CV39', '0888100006', 'F', 45, 5, 'REJECTED', 1, 'TREASURER'],
+            ['Daniel Chirwa', 'ZX12CV40', '0888100007', 'M', 31, 3, 'VALIDATED', 2, 'CHAIRPERSON'],
+            ['Linda Nyasulu', 'ZX12CV41', '0888100008', 'F', 28, 4, 'PENDING', 2, 'SECRETARY'],
+            ['Esther Kachali', 'ZX12CV42', '0888100009', 'F', 47, 9, 'VALIDATED', 3, 'CHAIRPERSON'],
+            ['Robert Nkhoma', 'ZX12CV43', '0888100010', 'M', 36, 5, 'VALIDATED', 3, null],
+            ['Florence Gondwe', 'ZX12CV44', '0888100011', 'F', 33, 4, 'VALIDATED', 4, 'CHAIRPERSON'],
+            ['Wilson Nyirenda', 'ZX12CV45', '0888100012', 'M', 55, 7, 'VALIDATED', 4, 'TREASURER'],
         ];
         $farmers = [];
-        foreach ($farmerSpecs as [$n, $nid, $ph, $g, $age, $hh, $vs, $gi]) {
+        foreach ($farmerSpecs as [$n, $nid, $ph, $g, $age, $hh, $vs, $gi, $office]) {
             $existing = Farmer::where('national_id', $nid)->first();
             // Pull the group's district code back so we can hand the
             // farmer the same admin chain we picked above.
@@ -171,7 +151,7 @@ class DemoDataSeeder extends Seeder
                 'village_id' => $loc['village_id'] ?? null,
                 'section_id' => $loc['section_id'] ?? null,
                 'phone' => $ph, 'gender' => $g, 'age' => $age, 'household_size' => $hh,
-                'validation_status' => $vs,
+                'validation_status' => $vs, 'office_role' => $office,
             ], $officer);
         }
 

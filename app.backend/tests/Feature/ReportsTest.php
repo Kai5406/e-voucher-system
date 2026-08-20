@@ -42,25 +42,19 @@ function seedReportFixture(): array
 
     $epa = testEpa();
 
-    $groupA = (new GroupService)->create(array_merge([
+    $groupA = (new GroupService)->create([
         'name' => 'Lilongwe Club',
         'type' => 'CLUB',
         'district_id' => $lilongwe->id,
         'epa_id' => $epa->id,
-    ], testGroupLeaders()));
+    ]);
 
-    $groupB = (new GroupService)->create(array_merge([
+    $groupB = (new GroupService)->create([
         'name' => 'Mzimba Coop',
         'type' => 'COOP',
         'district_id' => $mzimba->id,
         'epa_id' => $epa->id,
-    ], testGroupLeaders(), [
-        // Unique IDs so the leaders don't collide with groupA (national_id is unique-ish
-        // in real life, but our seeder helper uses fixed strings — bump them here).
-        'chairperson_national_id' => 'BB12CD34',
-        'secretary_national_id' => 'BB56GH78',
-        'treasurer_national_id' => 'BB90KL12',
-    ]));
+    ]);
 
     $farmer1 = Farmer::create([
         'farmer_code' => 'F-001', 'group_id' => $groupA->id, 'full_name' => 'F1',

@@ -247,6 +247,12 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('vouchers', [VoucherController::class, 'store'])
             ->middleware('permission:vouchers.allocate');
+        // Whole-group allocation. Same permission as a single issue — it is the
+        // same act repeated, and the response reports per farmer what it did.
+        // Registered before the parameterised routes so `bulk` is not swallowed
+        // as a model binding.
+        Route::post('vouchers/bulk', [VoucherController::class, 'bulkStore'])
+            ->middleware('permission:vouchers.allocate');
         Route::post('vouchers/{voucher}/cancel', [VoucherController::class, 'cancel'])
             ->middleware('permission:vouchers.cancel');
         Route::delete('vouchers/{voucher}', [VoucherController::class, 'destroy'])

@@ -43,7 +43,7 @@ function seedPdfReportFixture(): void
         'type' => 'CLUB',
         'district_id' => $district->id,
         'epa_id' => $epa->id,
-    ], testGroupLeaders()));
+    ]));
 
     $farmer = Farmer::create([
         'group_id' => $group->id,

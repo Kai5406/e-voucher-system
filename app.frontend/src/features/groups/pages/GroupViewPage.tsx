@@ -39,8 +39,10 @@ import { changeFarmerValidation } from "../../farmers/api";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { getGroup, validateGroup } from "../api";
+import { OFFICE_ROLE_LABEL, OFFICE_ROLE_ORDER } from "../types";
 import type {
   GroupOfficeBearer,
+  GroupOfficeRole,
   GroupRecord,
   GroupRosterMember,
 } from "../types";
@@ -72,12 +74,6 @@ const ALLOCATION_LABEL: Record<AllocationStatus, string> = {
   FULL: "Full allocation",
   PARTIAL: "Partial",
   NONE: "No vouchers",
-};
-
-const OFFICE_ROLE_LABEL: Record<NonNullable<GroupRosterMember["office_role"]>, string> = {
-  CHAIRPERSON: "Chairperson",
-  SECRETARY: "Secretary",
-  TREASURER: "Treasurer",
 };
 
 function initials(name: string): string {
@@ -145,12 +141,7 @@ export default function GroupViewPage() {
     () =>
       (group?.farmers ?? [])
         .map((m) => m.office_role)
-        .filter((r): r is "CHAIRPERSON" | "SECRETARY" | "TREASURER" => r != null),
-    [group],
-  );
-
-  const memberOfficers = useMemo(
-    () => (group?.farmers ?? []).filter((m) => m.office_role != null),
+        .filter((r): r is GroupOfficeRole => r != null),
     [group],
   );
 
@@ -279,13 +270,10 @@ export default function GroupViewPage() {
         {/* Left rail: group identity + office-bearers */}
         <Stack spacing={2}>
           <IdentityCard group={group} />
-          {memberOfficers.length > 0 && (
-            <MemberOfficersCard
-              officers={memberOfficers}
-              onOpenFarmer={(id) => navigate(`/farmers/${id}`)}
-            />
-          )}
-          <OfficeBearersCard group={group} />
+          <OfficeBearersCard
+            group={group}
+            onOpenFarmer={(farmerId) => navigate(`/farmers/${farmerId}`)}
+          />
         </Stack>
 
         {/* Right: member accordion */}
@@ -606,99 +594,22 @@ function IdentityCard({ group }: { group: GroupRecord }) {
 }
 
 /* ─────────────────────────────────────────────────────────────────────── */
-/*  Member office-bearers card (members who hold roles)                    */
-/* ─────────────────────────────────────────────────────────────────────── */
-
-function MemberOfficersCard({
-  officers,
-  onOpenFarmer,
-}: {
-  officers: GroupRosterMember[];
-  onOpenFarmer: (id: string) => void;
-}) {
-  // Render in canonical CHAIRPERSON → SECRETARY → TREASURER order.
-  const order: Array<NonNullable<GroupRosterMember["office_role"]>> = [
-    "CHAIRPERSON",
-    "SECRETARY",
-    "TREASURER",
-  ];
-  const byRole = new Map(officers.map((m) => [m.office_role, m]));
-
-  return (
-    <Box
-      sx={{
-        borderRadius: 2,
-        border: 1,
-        borderColor: "rgba(249,168,37,0.40)",
-        bgcolor: "background.paper",
-        overflow: "hidden",
-      }}
-    >
-      <Box
-        sx={{
-          px: 2, py: 1.5,
-          borderBottom: 1, borderColor: "divider",
-          bgcolor: "rgba(249,168,37,0.10)",
-          display: "flex", alignItems: "center", gap: 1,
-        }}
-      >
-        <StarIcon sx={{ fontSize: 14, color: "#b67900" }} />
-        <Typography
-          sx={{
-            fontSize: 10.5, fontWeight: 700, letterSpacing: 0.6,
-            textTransform: "uppercase", color: "#8d6e00",
-          }}
-        >
-          Member roles
-        </Typography>
-      </Box>
-      <Stack divider={<Divider />}>
-        {order
-          .filter((role) => byRole.has(role))
-          .map((role) => {
-            const m = byRole.get(role)!;
-            return (
-              <Box
-                key={m.id}
-                role="button"
-                onClick={() => onOpenFarmer(m.id)}
-                sx={{
-                  px: 2, py: 1.5, cursor: "pointer",
-                  "&:hover": { bgcolor: "rgba(0,110,182,0.04)" },
-                }}
-              >
-                <Typography
-                  sx={{
-                    fontSize: 10, fontWeight: 700, letterSpacing: 0.5,
-                    textTransform: "uppercase", color: "text.disabled",
-                  }}
-                >
-                  {OFFICE_ROLE_LABEL[role]}
-                </Typography>
-                <Typography sx={{ fontSize: 13.5, fontWeight: 600, mt: 0.25 }}>
-                  {m.full_name}
-                </Typography>
-                <Typography
-                  sx={{
-                    fontSize: 11, color: "text.secondary",
-                    fontFamily: "monospace", mt: 0.125,
-                  }}
-                >
-                  {m.farmer_code} · {m.phone}
-                </Typography>
-              </Box>
-            );
-          })}
-      </Stack>
-    </Box>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────────────── */
 /*  Office-bearers card (left rail)                                        */
 /* ─────────────────────────────────────────────────────────────────────── */
 
-function OfficeBearersCard({ group }: { group: GroupRecord }) {
+/**
+ * Every office gets a row, held or not. A vacancy is the thing an officer has
+ * to act on, so hiding empty slots would hide the only actionable state.
+ */
+function OfficeBearersCard({
+  group,
+  onOpenFarmer,
+}: {
+  group: GroupRecord;
+  onOpenFarmer: (farmerId: string) => void;
+}) {
+  const vacancies = group.leadership_missing.length;
+
   return (
     <Box
       sx={{
@@ -709,7 +620,14 @@ function OfficeBearersCard({ group }: { group: GroupRecord }) {
         overflow: "hidden",
       }}
     >
-      <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "rgba(0,110,182,0.04)" }}>
+      <Box
+        sx={{
+          px: 2, py: 1.5,
+          borderBottom: 1, borderColor: "divider",
+          bgcolor: "rgba(0,110,182,0.04)",
+          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1,
+        }}
+      >
         <Typography
           sx={{
             fontSize: 10.5,
@@ -721,58 +639,78 @@ function OfficeBearersCard({ group }: { group: GroupRecord }) {
         >
           Office-bearers
         </Typography>
+        {vacancies > 0 && (
+          <Chip
+            size="small"
+            color="warning"
+            label={`${vacancies} vacant`}
+            sx={{ fontSize: 10, height: 18, fontWeight: 700 }}
+          />
+        )}
       </Box>
-      <Stack spacing={0} sx={{ p: 0 }}>
-        <CompactBearer label="Chairperson" bearer={group.chairperson} />
-        <Divider />
-        <CompactBearer label="Secretary" bearer={group.secretary} />
-        <Divider />
-        <CompactBearer label="Treasurer" bearer={group.treasurer} />
+      <Stack divider={<Divider />}>
+        {OFFICE_ROLE_ORDER.map((role) => (
+          <CompactBearer
+            key={role}
+            label={OFFICE_ROLE_LABEL[role]}
+            bearer={group.office_bearers[role]}
+            onOpen={onOpenFarmer}
+          />
+        ))}
       </Stack>
     </Box>
   );
 }
 
-function CompactBearer({ label, bearer }: { label: string; bearer: GroupOfficeBearer }) {
-  const missing = !bearer.name;
+function CompactBearer({
+  label,
+  bearer,
+  onOpen,
+}: {
+  label: string;
+  bearer: GroupOfficeBearer | null;
+  onOpen: (farmerId: string) => void;
+}) {
   return (
-    <Box sx={{ px: 2, py: 1.5 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.25 }}>
-        <Typography
-          sx={{
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: 0.5,
-            textTransform: "uppercase",
-            color: "text.disabled",
-          }}
-        >
-          {label}
-        </Typography>
-        {bearer.biometric_ref && (
-          <Tooltip title="Biometric reference on file">
-            <FingerprintIcon sx={{ fontSize: 14, color: "primary.main" }} />
-          </Tooltip>
-        )}
-      </Stack>
-      {missing ? (
-        <Typography sx={{ fontSize: 12, color: "text.disabled", fontStyle: "italic" }}>
-          Not on record
+    <Box
+      role={bearer ? "button" : undefined}
+      onClick={bearer ? () => onOpen(bearer.farmer_id) : undefined}
+      sx={{
+        px: 2,
+        py: 1.5,
+        ...(bearer && {
+          cursor: "pointer",
+          "&:hover": { bgcolor: "rgba(0,110,182,0.04)" },
+        }),
+      }}
+    >
+      <Typography
+        sx={{
+          fontSize: 10,
+          fontWeight: 700,
+          letterSpacing: 0.5,
+          textTransform: "uppercase",
+          color: "text.disabled",
+        }}
+      >
+        {label}
+      </Typography>
+      {bearer === null ? (
+        <Typography sx={{ fontSize: 12, color: "text.disabled", fontStyle: "italic", mt: 0.25 }}>
+          Not designated yet
         </Typography>
       ) : (
-        <Box>
-          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{bearer.name}</Typography>
-          {bearer.phone && (
-            <Typography
-              sx={{
-                fontSize: 11, color: "text.secondary",
-                fontFamily: "monospace", mt: 0.25,
-              }}
-            >
-              {bearer.phone}
-            </Typography>
-          )}
-        </Box>
+        <>
+          <Typography sx={{ fontSize: 13.5, fontWeight: 600, mt: 0.25 }}>{bearer.name}</Typography>
+          <Typography
+            sx={{
+              fontSize: 11, color: "text.secondary",
+              fontFamily: "monospace", mt: 0.125,
+            }}
+          >
+            {bearer.farmer_code} · {bearer.phone}
+          </Typography>
+        </>
       )}
     </Box>
   );

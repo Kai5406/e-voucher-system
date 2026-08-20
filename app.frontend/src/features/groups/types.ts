@@ -7,7 +7,17 @@ export interface GroupLocationRef {
 }
 
 export type GroupType = "CLUB" | "COOP";
+export type GroupOfficeRole = "CHAIRPERSON" | "SECRETARY" | "TREASURER";
 export type GroupStatus = "ACTIVE" | "SUSPENDED";
+
+/** The order a group's constitution lists its offices in. */
+export const OFFICE_ROLE_ORDER: GroupOfficeRole[] = ["CHAIRPERSON", "SECRETARY", "TREASURER"];
+
+export const OFFICE_ROLE_LABEL: Record<GroupOfficeRole, string> = {
+  CHAIRPERSON: "Chairperson",
+  SECRETARY: "Secretary",
+  TREASURER: "Treasurer",
+};
 export type GroupValidationStatus = "PENDING" | "VALIDATED";
 
 export interface GroupRosterMember {
@@ -23,21 +33,23 @@ export interface GroupRosterMember {
   disability_status: "NONE" | "PHYSICAL" | "VISUAL" | "HEARING";
   biometric_ref: string | null;
   /** Member-level designation as a group office-bearer. */
-  office_role: "CHAIRPERSON" | "SECRETARY" | "TREASURER" | null;
+  office_role: GroupOfficeRole | null;
   validation_status: "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED";
   allocation_status: "FULL" | "PARTIAL" | "NONE";
 }
 
 /**
- * Group office-bearer (chairperson / secretary / treasurer). All four fields
- * land on the wire as `<role>_<field>` columns; the resource layer rolls
- * them back into this object for ergonomic UI access.
+ * The member who holds one of the group's offices. Leadership lives on the
+ * farmer, so a bearer is always a real roster member — the office itself is
+ * the thing that can be empty, which is why the slot map holds nulls.
  */
 export interface GroupOfficeBearer {
-  name: string | null;
-  national_id: string | null;
-  phone: string | null;
-  biometric_ref: string | null;
+  farmer_id: string;
+  farmer_code: string;
+  name: string;
+  national_id: string;
+  phone: string;
+  validation_status: GroupRosterMember["validation_status"];
 }
 
 export interface GroupRecord {
@@ -49,9 +61,10 @@ export interface GroupRecord {
   district: DistrictRecord | null;
   epa_id: string | null;
   epa: GroupLocationRef | null;
-  chairperson: GroupOfficeBearer;
-  secretary: GroupOfficeBearer;
-  treasurer: GroupOfficeBearer;
+  office_bearers: Record<GroupOfficeRole, GroupOfficeBearer | null>;
+  /** Offices with nobody in them yet. Empty once leadership is complete. */
+  leadership_missing: GroupOfficeRole[];
+  leadership_complete: boolean;
   gps_lat: number | null;
   gps_lng: number | null;
   status: GroupStatus;

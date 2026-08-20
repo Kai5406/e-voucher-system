@@ -16,18 +16,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'type',
     'district_id',
     'epa_id',
-    'chairperson_name',
-    'chairperson_national_id',
-    'chairperson_phone',
-    'chairperson_biometric_ref',
-    'secretary_name',
-    'secretary_national_id',
-    'secretary_phone',
-    'secretary_biometric_ref',
-    'treasurer_name',
-    'treasurer_national_id',
-    'treasurer_phone',
-    'treasurer_biometric_ref',
     'gps_lat',
     'gps_lng',
     'status',
@@ -41,6 +29,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Group extends Model
 {
     use HasFactory, HasUuids;
+
+    /**
+     * The offices a group has, in the order they are shown.
+     *
+     * One farmer per role per group — enforced at the request layer so a role
+     * can be moved between members without a swap dance in the database.
+     *
+     * @var list<string>
+     */
+    public const OFFICE_ROLES = ['CHAIRPERSON', 'SECRETARY', 'TREASURER'];
 
     /**
      * @return array<string, string>
@@ -73,6 +71,18 @@ class Group extends Model
     public function validatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'validated_by_id');
+    }
+
+    /**
+     * The members who hold an office — at most three, one per role.
+     *
+     * Its own relation rather than a filter over `farmers` so a group listing
+     * can eager-load leadership without dragging every member of every group
+     * into memory to find the three that matter.
+     */
+    public function officeBearers(): HasMany
+    {
+        return $this->hasMany(Farmer::class)->whereNotNull('office_role');
     }
 
     public function farmers(): HasMany

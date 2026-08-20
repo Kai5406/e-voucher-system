@@ -52,7 +52,7 @@ function setupVoucherCtx(string $packageType = 'FERTILIZER'): array
     $group = (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-    ], testGroupLeaders()));
+    ]));
 
     $farmer = (new FarmerService)->create([
         'group_id' => $group->id,

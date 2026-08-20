@@ -540,6 +540,11 @@ export default function FarmerCreateDrawer({
                     inputRef={field.ref}
                     error={Boolean(errors.office_role)}
                     disabled={isFull}
+                    // Without this, picking "Member" leaves the closed select
+                    // blank: MUI only renders an option's label for an empty
+                    // value when displayEmpty is set. The three offices have
+                    // non-empty values, which is why only they showed.
+                    SelectProps={{ displayEmpty: true }}
                   >
                     <MenuItem value="">Member</MenuItem>
                     <MenuItem value="CHAIRPERSON" disabled={takenRoles.includes("CHAIRPERSON")}>

@@ -48,7 +48,7 @@ function fingerprintCtx(): array
     $group = (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Chimwemwe Club',
         'type' => 'CLUB',
-    ], testGroupLeaders()));
+    ]));
 
     $farmer = (new FarmerService)->create(array_merge(testFarmerLocation(), [
         'group_id' => $group->id,
@@ -116,11 +116,15 @@ it('detects a genuine fingerprint copied onto a different voucher', function () 
     Queue::fake();
     $first = issueVoucher();
 
+    // A different entitlement axis, because a farmer may not hold the same one
+    // twice — see VoucherEligibilityService and the partial unique index. What
+    // this test is about is unchanged: a second, genuine voucher row that the
+    // first one's payload does not belong to.
     $second = Voucher::create([
         'voucher_code' => 'V-OTHER1',
         'season_id' => $first->season_id,
         'package_id' => $first->package_id,
-        'package_type' => $first->package_type,
+        'package_type' => $first->package_type === 'SEEDS' ? 'FERTILIZER' : 'SEEDS',
         'farmer_id' => $first->farmer_id,
         'group_id' => $first->group_id,
         'status' => 'ISSUED',
@@ -166,7 +170,7 @@ it('falls back to the package name when a package has no items', function () {
 
     $group = (new GroupService)->create(array_merge(testLocation(), [
         'name' => 'Chimwemwe Club', 'type' => 'CLUB',
-    ], testGroupLeaders()));
+    ]));
 
     $farmer = (new FarmerService)->create(array_merge(testFarmerLocation(), [
         'group_id' => $group->id,

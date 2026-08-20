@@ -46,42 +46,33 @@ it('breakdowns endpoint resolves district names through the reference FK', funct
     $lilongwe = testDistrict(); // LLW Lilongwe West
     $balaka = testDistrict('BLK', 'Balaka', '901');
 
-    Group::create(array_merge([
+    Group::create([
         'group_code' => 'GR-LLW1',
         'name' => 'LLW Club',
         'type' => 'CLUB',
         'district_id' => $lilongwe->id,
         'status' => 'ACTIVE',
         'max_members' => 25,
-    ], testGroupLeaders()));
+    ]);
 
-    Group::create(array_merge([
+    Group::create([
         'group_code' => 'GR-BLK1',
         'name' => 'BLK Coop',
         'type' => 'COOP',
         'district_id' => $balaka->id,
         'status' => 'ACTIVE',
         'max_members' => 25,
-    ], testGroupLeaders(), [
-        // Bump chairperson ID so the second group's bearers don't collide.
-        'chairperson_national_id' => 'BB12CD34',
-        'secretary_national_id' => 'BB56GH78',
-        'treasurer_national_id' => 'BB90KL12',
-    ]));
+    ]);
 
     // One group without a resolved district (legacy / unrecognised backfill).
-    Group::create(array_merge([
+    Group::create([
         'group_code' => 'GR-NULL',
         'name' => 'Orphan',
         'type' => 'CLUB',
         'district_id' => null,
         'status' => 'ACTIVE',
         'max_members' => 25,
-    ], testGroupLeaders(), [
-        'chairperson_national_id' => 'CC12CD34',
-        'secretary_national_id' => 'CC56GH78',
-        'treasurer_national_id' => 'CC90KL12',
-    ]));
+    ]);
 
     // Farmer rows so validation_status + allocation_status keys are populated.
     $llGroup = Group::where('group_code', 'GR-LLW1')->first();
