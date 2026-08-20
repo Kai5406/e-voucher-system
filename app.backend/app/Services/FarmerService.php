@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Farmer;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -14,21 +15,41 @@ class FarmerService
      */
     public function create(array $data, ?User $registeredBy = null): Farmer
     {
-        return DB::transaction(function () use ($data, $registeredBy): Farmer {
-            $farmer = new Farmer;
-            $farmer->fill($data);
-            $farmer->farmer_code = $this->generateUniqueFarmerCode();
-            $farmer->validation_status = $data['validation_status'] ?? 'PENDING';
-            $farmer->disability_status = $data['disability_status'] ?? 'NONE';
-            if ($registeredBy !== null) {
-                $farmer->registered_by_id = $registeredBy->getKey();
+        $reference = $data['client_reference'] ?? null;
+
+        try {
+            return DB::transaction(function () use ($data, $registeredBy): Farmer {
+                $farmer = new Farmer;
+                $farmer->fill($data);
+                $farmer->farmer_code = $this->generateUniqueFarmerCode();
+                $farmer->validation_status = $data['validation_status'] ?? 'PENDING';
+                $farmer->disability_status = $data['disability_status'] ?? 'NONE';
+                if ($registeredBy !== null) {
+                    $farmer->registered_by_id = $registeredBy->getKey();
+                }
+                $farmer->save();
+
+                Auditor::log('farmer.registered', $farmer, ['group_id' => $farmer->group_id], $registeredBy);
+
+                return $farmer;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Two retries of the same offline capture raced past the replay
+            // check in StoreFarmerRequest and both tried to insert. The unique
+            // index on client_reference is the tie-break: one won, so hand back
+            // the row it created rather than failing a client that is doing
+            // exactly what we told it to do. Any other unique violation is a
+            // real conflict and still surfaces.
+            $existing = $reference === null
+                ? null
+                : Farmer::query()->where('client_reference', $reference)->first();
+
+            if ($existing === null) {
+                throw $e;
             }
-            $farmer->save();
 
-            Auditor::log('farmer.registered', $farmer, ['group_id' => $farmer->group_id], $registeredBy);
-
-            return $farmer;
-        });
+            return $existing;
+        }
     }
 
     /**

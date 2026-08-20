@@ -109,11 +109,15 @@ class FarmerController extends Controller
 
     public function store(StoreFarmerRequest $request): JsonResponse
     {
-        $farmer = $this->farmers->create($request->validated(), $request->user());
+        // A retry of an offline capture that already landed gets the original
+        // farmer back, with 200 rather than 201 so the device can tell the
+        // difference between "created" and "you already had this".
+        $replay = $request->replay();
+        $farmer = $replay ?? $this->farmers->create($request->validated(), $request->user());
 
         return FarmerResource::make($farmer->load(['group.district', 'group.epa', 'traditionalAuthority', 'groupVillageHead', 'village', 'section.extensionPlanningArea']))
             ->response()
-            ->setStatusCode(201);
+            ->setStatusCode($replay === null ? 201 : 200);
     }
 
     public function show(Farmer $farmer): FarmerResource

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\ReplaysClientReference;
 use App\Models\Farmer;
 use App\Models\Group;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -10,6 +11,8 @@ use Illuminate\Validation\Rule;
 
 class StoreFarmerRequest extends FormRequest
 {
+    use ReplaysClientReference;
+
     /**
      * Authorization is handled by `permission:farmers.update` route middleware.
      */
@@ -18,17 +21,32 @@ class StoreFarmerRequest extends FormRequest
         return true;
     }
 
+    protected function replayModel(): string
+    {
+        return Farmer::class;
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
+        // A retry of a capture that already landed must not be rejected by the
+        // very row its first attempt created. Every rule below that looks at
+        // existing farmers exempts it.
+        $replay = $this->replay();
+
         return [
+            'client_reference' => $this->clientReferenceRule(),
+
             'group_id' => [
                 'required',
                 'uuid',
                 Rule::exists('groups', 'id'),
-                function (string $attribute, mixed $value, \Closure $fail): void {
+                function (string $attribute, mixed $value, \Closure $fail) use ($replay): void {
+                    if ($replay !== null) {
+                        return;
+                    }
                     $group = Group::find($value);
                     if (! $group) {
                         return;
@@ -48,7 +66,12 @@ class StoreFarmerRequest extends FormRequest
             'section_id' => ['nullable', 'uuid', 'exists:sections,id'],
 
             'full_name' => ['required', 'string', 'max:255'],
-            'national_id' => ['required', 'string', 'max:64', Rule::unique('farmers', 'national_id')],
+            'national_id' => [
+                'required',
+                'string',
+                'max:64',
+                Rule::unique('farmers', 'national_id')->ignore($this->replayKey()),
+            ],
             'phone' => ['required', 'string', 'max:32'],
             'gender' => ['required', 'string', 'in:M,F'],
             'age' => ['required', 'integer', 'min:0', 'max:120'],
@@ -64,8 +87,8 @@ class StoreFarmerRequest extends FormRequest
                 // Only one farmer per role per group. We check it here at
                 // request validation so the error lands cleanly on the field
                 // instead of bubbling up as a 500 from a DB unique violation.
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    if (! $value) {
+                function (string $attribute, mixed $value, \Closure $fail) use ($replay): void {
+                    if (! $value || $replay !== null) {
                         return;
                     }
                     $groupId = $this->input('group_id');

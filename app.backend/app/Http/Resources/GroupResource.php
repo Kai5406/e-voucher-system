@@ -15,6 +15,7 @@ class GroupResource extends JsonResource
         return [
             'id' => $this->id,
             'group_code' => $this->group_code,
+            'client_reference' => $this->client_reference,
             'name' => $this->name,
             'type' => $this->type,
 

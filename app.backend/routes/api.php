@@ -96,6 +96,13 @@ Route::prefix('v1')->group(function () {
             Route::get('villages', [LocationLookupController::class, 'villages']);
             Route::get('sections', [LocationLookupController::class, 'sections']);
             Route::get('sections-for-village', [LocationLookupController::class, 'sectionsForVillage']);
+
+            // Bulk mirror for the field apps: the whole tree in one response,
+            // `?since=` for deltas, ETagged so an up-to-date device gets a 304.
+            // Throttled because a full build is ~16k rows — a device loops on
+            // this only when it is genuinely behind, never in normal use.
+            Route::get('sync', [LocationLookupController::class, 'sync'])
+                ->middleware('throttle:20,1');
         });
 
         // ── Admin units CRUD ───────────────────────────────────────────

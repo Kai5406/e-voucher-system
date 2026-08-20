@@ -15,6 +15,9 @@ class FarmerResource extends JsonResource
         return [
             'id' => $this->id,
             'farmer_code' => $this->farmer_code,
+            // Echoed so an offline client can match the row back to the
+            // capture in its own outbox without keeping a second index.
+            'client_reference' => $this->client_reference,
             'group_id' => $this->group_id,
             'group' => $this->whenLoaded('group', fn () => [
                 'id' => $this->group->id,

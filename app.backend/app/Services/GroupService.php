@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Group;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -14,22 +15,40 @@ class GroupService
      */
     public function create(array $data, ?User $registeredBy = null): Group
     {
-        return DB::transaction(function () use ($data, $registeredBy): Group {
-            $group = new Group;
-            $group->fill($data);
-            $group->group_code = $this->generateUniqueGroupCode();
-            $group->status = $data['status'] ?? 'ACTIVE';
-            $group->max_members = $data['max_members'] ?? 25;
-            $group->validation_status = 'PENDING';
-            if ($registeredBy !== null) {
-                $group->registered_by_id = $registeredBy->getKey();
+        $reference = $data['client_reference'] ?? null;
+
+        try {
+            return DB::transaction(function () use ($data, $registeredBy): Group {
+                $group = new Group;
+                $group->fill($data);
+                $group->group_code = $this->generateUniqueGroupCode();
+                $group->status = $data['status'] ?? 'ACTIVE';
+                $group->max_members = $data['max_members'] ?? 25;
+                $group->validation_status = 'PENDING';
+                if ($registeredBy !== null) {
+                    $group->registered_by_id = $registeredBy->getKey();
+                }
+                $group->save();
+
+                Auditor::log('group.created', $group, ['name' => $group->name], $registeredBy);
+
+                return $group;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Two retries of the same offline capture raced past the replay
+            // check in StoreGroupRequest. The unique index on client_reference
+            // decided which one wins; return the winner's row instead of
+            // failing the loser. See FarmerService::create.
+            $existing = $reference === null
+                ? null
+                : Group::query()->where('client_reference', $reference)->first();
+
+            if ($existing === null) {
+                throw $e;
             }
-            $group->save();
 
-            Auditor::log('group.created', $group, ['name' => $group->name], $registeredBy);
-
-            return $group;
-        });
+            return $existing;
+        }
     }
 
     /**

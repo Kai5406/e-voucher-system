@@ -31,8 +31,12 @@ class SecurityHeaders
         // Nothing here is a browsing context, so every powerful feature is off.
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
 
-        // Streamed downloads (CSV, PDF) already set their own cache policy.
-        if (! $response->headers->has('Cache-Control')) {
+        // Symfony computes a Cache-Control value for every response it builds
+        // — `no-cache, private` when the application sets none — so asking
+        // `has()` here always answers yes and never actually applied no-store.
+        // Test for the directive that matters instead. Streamed downloads
+        // (CSV, PDF) already declare no-store and are left alone.
+        if (! $response->headers->hasCacheControlDirective('no-store')) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 

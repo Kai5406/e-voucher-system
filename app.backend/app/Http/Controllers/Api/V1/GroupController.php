@@ -95,11 +95,14 @@ class GroupController extends Controller
 
     public function store(StoreGroupRequest $request): JsonResponse
     {
-        $group = $this->groups->create($request->validated(), $request->user());
+        // See FarmerController::store — a replayed offline capture answers 200
+        // with the row the first attempt created.
+        $replay = $request->replay();
+        $group = $replay ?? $this->groups->create($request->validated(), $request->user());
 
         return GroupResource::make($group)
             ->response()
-            ->setStatusCode(201);
+            ->setStatusCode($replay === null ? 201 : 200);
     }
 
     public function show(Group $group): GroupResource

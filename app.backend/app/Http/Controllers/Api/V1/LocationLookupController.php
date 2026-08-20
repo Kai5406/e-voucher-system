@@ -10,6 +10,8 @@ use App\Models\Region;
 use App\Models\Section;
 use App\Models\TraditionalAuthority;
 use App\Models\Village;
+use App\Services\ReferenceDataSyncService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -125,5 +127,49 @@ class LocationLookupController extends Controller
                 ->orderBy('name')
                 ->get(['sections.id', 'sections.epa_id', 'sections.code', 'sections.name']),
         ]);
+    }
+
+    /**
+     * The whole admin-unit tree in one response, for offline mirrors.
+     *
+     * The cascade endpoints above answer "what is under this parent" — right
+     * for a dropdown, hopeless for a phone that must hold all 10k villages
+     * before it walks into an EPA with no signal. This is the bulk form.
+     *
+     * `?district_id=` narrows it to one district's branch, which is what a
+     * field officer actually needs and a fraction of the bytes. `?since=`
+     * narrows it to rows touched after that instant — hand back the `cursor`
+     * from the previous response. The payload is ETagged, so a poll that finds
+     * nothing new costs a 304 and no body at all.
+     *
+     * Deletions cannot appear in a delta (no soft deletes on these tables), so
+     * `totals` carries the full row count of every table on every response.
+     * A client whose own counts disagree drops `since` and re-syncs.
+     */
+    public function sync(Request $request, ReferenceDataSyncService $sync): JsonResponse
+    {
+        $request->validate([
+            'since' => ['nullable', 'date'],
+            'district_id' => ['nullable', 'uuid', 'exists:districts,id'],
+        ]);
+
+        $raw = trim((string) $request->query('since', ''));
+        $since = $raw === '' ? null : CarbonImmutable::parse($raw)->utc();
+
+        $districtId = trim((string) $request->query('district_id', ''));
+        $districtId = $districtId === '' ? null : $districtId;
+
+        $etag = $sync->fingerprint($since, $districtId);
+
+        // Ask the cheap question first. The fingerprint is a handful of counts
+        // and max(updated_at)s; building the payload is thousands of rows. A
+        // device that is already current never pays for the second one.
+        $probe = new JsonResponse(null);
+        $probe->setEtag($etag);
+        if ($probe->isNotModified($request)) {
+            return $probe;
+        }
+
+        return (new JsonResponse($sync->build($since, $districtId)))->setEtag($etag);
     }
 }
