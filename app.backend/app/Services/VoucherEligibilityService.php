@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Farmer;
+use App\Models\Group;
 use App\Models\Package;
 use App\Models\Voucher;
 
@@ -62,13 +63,50 @@ class VoucherEligibilityService
     }
 
     /**
+     * Why this group cannot receive a run at all.
+     *
+     * Categorically different from the per-farmer refusals below. Those are
+     * reported against individual members and the run carries on — some members
+     * not being ready is the normal case, and blocking the other twenty-four
+     * over one of them would be useless. A group that has not been cleared is
+     * the opposite: it refuses the whole call, because validation is the step
+     * where somebody confirms this membership actually exists. Issuing against
+     * an unvalidated roster puts vouchers into a list nobody has checked.
+     */
+    public function groupRefusalFor(Group $group): ?string
+    {
+        if ($group->validation_status !== 'VALIDATED') {
+            return 'This group has not been validated yet. A group must be validated before '
+                .'vouchers can be allocated to its members.';
+        }
+
+        if ($group->status !== 'ACTIVE') {
+            return 'This group is suspended. Reactivate it before allocating vouchers.';
+        }
+
+        return null;
+    }
+
+    /**
      * The farmer is not in a state to receive anything at all.
+     *
+     * Each status gets its own sentence because each implies a different next
+     * move: a pending farmer needs somebody to validate them, a rejected one
+     * needs the rejection revisited, and a deregistered one is out of the
+     * programme entirely. "Farmer must be validated" covered all three and
+     * helped with none of them.
      */
     public function unvalidatedReason(Farmer $farmer): ?string
     {
-        return $farmer->validation_status === 'VALIDATED'
-            ? null
-            : 'Farmer must be validated before vouchers can be allocated.';
+        return match ($farmer->validation_status) {
+            'VALIDATED' => null,
+            'REJECTED' => 'This farmer\'s registration was rejected, so no voucher can be issued. '
+                .'Revisit the validation decision first if that was a mistake.',
+            'DEREGISTERED' => 'This farmer has been deregistered from the programme and cannot '
+                .'receive a voucher.',
+            default => 'This farmer has not been validated yet. Validate the registration before '
+                .'allocating a voucher.',
+        };
     }
 
     /**

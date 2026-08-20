@@ -18,6 +18,7 @@ use App\Support\PermissionsCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\actingAs;
 
@@ -37,6 +38,13 @@ beforeEach(function () {
         'type' => 'CLUB',
         'max_members' => 100,
     ]));
+
+    // A run refuses an unvalidated group outright, so the shared fixture is a
+    // cleared one. The refusal has its own tests at the bottom of this file.
+    $this->group->forceFill([
+        'validation_status' => 'VALIDATED',
+        'validated_at' => now(),
+    ])->save();
 
     $this->package = (new PackageService)->create([
         'season_id' => Season::query()->where('is_active', true)->value('id'),
@@ -210,4 +218,52 @@ it('records the group allocation as one deliberate act in the audit trail', func
         ->and($event->meta['skipped'])->toBe(1)
         ->and($event->meta['members'])->toBe(2)
         ->and($event->meta['package_type'])->toBe('FERTILIZER');
+});
+
+it('refuses a run against a group nobody has validated', function () {
+    // Validation is the step where somebody confirms this membership actually
+    // exists. Issuing against an unchecked roster is how a group of names
+    // invented at a desk turns into a stack of real vouchers.
+    $this->group->forceFill(['validation_status' => 'PENDING', 'validated_at' => null])->save();
+    member($this->group, 'Ellen Nkhoma');
+
+    allocateToGroup($this->group, $this->package)
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('group_id');
+
+    expect(Voucher::count())->toBe(0)
+        ->and(OutboxMessage::count())->toBe(0);
+});
+
+it('refuses a run against a suspended group', function () {
+    $this->group->forceFill(['status' => 'SUSPENDED'])->save();
+    member($this->group, 'Ellen Nkhoma');
+
+    allocateToGroup($this->group, $this->package)
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('group_id');
+
+    expect(Voucher::count())->toBe(0);
+});
+
+it('names validation as the thing to fix, not just "invalid"', function () {
+    // The officer can go and validate the group. They cannot act on "the given
+    // data was invalid", which is what they would get without this message.
+    $this->group->forceFill(['validation_status' => 'PENDING'])->save();
+
+    $response = allocateToGroup($this->group, $this->package)->assertStatus(422);
+
+    expect($response->json('errors.group_id.0'))->toContain('validated');
+});
+
+it('refuses at the service too, not only at the request', function () {
+    // A command or a future endpoint calling the service directly must not be
+    // able to sidestep the gate.
+    $this->group->forceFill(['validation_status' => 'PENDING'])->save();
+    member($this->group, 'Ellen Nkhoma');
+
+    expect(fn () => app(VoucherService::class)->allocateToGroup($this->group, $this->package))
+        ->toThrow(ValidationException::class);
+
+    expect(Voucher::count())->toBe(0);
 });

@@ -71,16 +71,25 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
       });
   }, []);
 
-  // A suspended group is one nobody should be issuing against. Member-level
-  // readiness is not filtered here — it is reported per farmer by the run.
-  const activeGroups = useMemo(() => groups.filter((g) => g.status === "ACTIVE"), [groups]);
+  // Groups that cannot receive a run stay in the list, disabled, with the
+  // reason attached. Filtering them out instead would leave an officer hunting
+  // for a group that looks like it has been deleted — the reason is the useful
+  // part, because validating the group is a thing they can go and do.
+  // Member-level readiness is NOT considered here; that is reported per farmer
+  // by the run itself.
+  const groupBlocker = (group: GroupRecord): string | null => {
+    if (group.validation_status !== "VALIDATED") return "Not validated yet";
+    if (group.status !== "ACTIVE") return "Suspended";
+    return null;
+  };
+  const selectableGroups = useMemo(() => groups, [groups]);
   const activePackages = useMemo(() => packages.filter((p) => p.is_active), [packages]);
 
   const groupId = watch("group_id");
   const packageId = watch("package_id");
   const selectedGroup = useMemo(
-    () => activeGroups.find((g) => g.id === groupId) ?? null,
-    [activeGroups, groupId],
+    () => selectableGroups.find((g) => g.id === groupId) ?? null,
+    [selectableGroups, groupId],
   );
   const selectedPackage = useMemo(
     () => activePackages.find((p) => p.id === packageId) ?? null,
@@ -124,7 +133,7 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
         <FormSection
           icon={GroupsIcon}
           title="Group"
-          description="Every member is considered. Anyone not yet validated, or already holding this entitlement, is skipped and listed by name afterwards."
+          description="The group must be validated first. Every member is then considered — anyone not yet validated, or already holding this entitlement, is skipped and listed by name afterwards."
         >
           <Controller
             control={control}
@@ -132,10 +141,11 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
             render={({ field, fieldState }) => (
               <FormField label="Group" hideLabel required error={fieldState.error?.message}>
                 <Autocomplete<GroupRecord, false, false, false>
-                  options={activeGroups}
-                  value={activeGroups.find((g) => g.id === field.value) ?? null}
+                  options={selectableGroups}
+                  value={selectableGroups.find((g) => g.id === field.value) ?? null}
                   onChange={(_, value) => field.onChange(value?.id ?? "")}
                   getOptionLabel={(option) => option.name}
+                  getOptionDisabled={(option) => groupBlocker(option) !== null}
                   isOptionEqualToValue={(opt, val) => opt.id === val.id}
                   size="small"
                   filterOptions={(options, state) => {
@@ -154,15 +164,26 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
                       key: string;
                     };
                     const members = option.farmers_count ?? 0;
+                    const blocker = groupBlocker(option);
                     return (
                       <Box key={key} component="li" {...rest} sx={{ display: "block !important", py: 1 }}>
                         <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
                           <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
                             {option.name}
                           </Typography>
-                          <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                            {members} member{members === 1 ? "" : "s"}
-                          </Typography>
+                          {blocker ? (
+                            <Chip
+                              size="small"
+                              label={blocker}
+                              color="warning"
+                              variant="outlined"
+                              sx={{ fontSize: 10.5, height: 19 }}
+                            />
+                          ) : (
+                            <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                              {members} member{members === 1 ? "" : "s"}
+                            </Typography>
+                          )}
                         </Stack>
                         <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
                           <Box component="span" sx={{ fontFamily: "monospace" }}>

@@ -101,11 +101,13 @@ export default function VoucherForm({
     setFarmersLoading(true);
 
     const handle = window.setTimeout(() => {
+      // Deliberately NOT filtered to validated farmers. An officer who
+      // searches a national ID and is told "no match" cannot tell a farmer who
+      // is not registered from one whose validation is still pending — and the
+      // second is a thing they can go and resolve. The ineligible ones come
+      // back, shown with their status and unselectable.
       void pageFarmers({
         search: query || undefined,
-        // Sent to the server rather than applied to the page: filtering here
-        // would silently drop matches that fell outside the rows we asked for.
-        validation_status: "VALIDATED",
         per_page: PICKER_PAGE_SIZE,
       })
         .then((res) => setFarmerOptions(res.data))
@@ -140,6 +142,20 @@ export default function VoucherForm({
     () => farmerChoices.find((f) => f.id === farmerId) ?? null,
     [farmerChoices, farmerId],
   );
+
+  /** Why this farmer cannot be issued a voucher, or null when they can. */
+  const farmerBlocker = (farmer: FarmerRecord): string | null => {
+    switch (farmer.validation_status) {
+      case "VALIDATED":
+        return null;
+      case "REJECTED":
+        return "Rejected";
+      case "DEREGISTERED":
+        return "Deregistered";
+      default:
+        return "Not validated yet";
+    }
+  };
   const selectedPackage = useMemo(
     () => activePackages.find((p) => p.id === packageId) ?? null,
     [activePackages, packageId],
@@ -184,7 +200,7 @@ export default function VoucherForm({
         <FormSection
           icon={PersonIcon}
           title="Beneficiary"
-          description="Only validated farmers can receive a voucher. Search by name, national ID, code, or group."
+          description="Search by national ID, name, code or group. Farmers who are not validated are listed with their status and cannot be selected."
         >
           <Controller
             control={control}
@@ -207,12 +223,13 @@ export default function VoucherForm({
                   // The server did the matching; narrowing again here would
                   // hide rows it deliberately returned.
                   filterOptions={(options) => options}
+                  getOptionDisabled={(option) => farmerBlocker(option) !== null}
                   loading={farmersLoading}
                   loadingText="Searching…"
                   noOptionsText={
                     farmerSearch.trim()
-                      ? "No validated farmer matches that search"
-                      : "No validated farmers yet"
+                      ? "No farmer matches that search"
+                      : "No farmers registered yet"
                   }
                   getOptionLabel={(option) => option.full_name}
                   isOptionEqualToValue={(opt, val) => opt.id === val.id}
@@ -221,11 +238,23 @@ export default function VoucherForm({
                     const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
                       key: string;
                     };
+                    const blocker = farmerBlocker(option);
                     return (
                       <Box key={key} component="li" {...rest} sx={{ display: "block !important", py: 1 }}>
-                        <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
-                          {option.full_name}
-                        </Typography>
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+                          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                            {option.full_name}
+                          </Typography>
+                          {blocker && (
+                            <Chip
+                              size="small"
+                              label={blocker}
+                              color="warning"
+                              variant="outlined"
+                              sx={{ fontSize: 10.5, height: 19 }}
+                            />
+                          )}
+                        </Stack>
                         <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
                           {/* National ID first: it is what an officer holding a
                               paper form is reading off, and the one field that

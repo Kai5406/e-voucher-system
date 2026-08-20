@@ -118,6 +118,14 @@ class VoucherService
      */
     public function allocateToGroup(Group $group, Package $package, ?User $allocator = null): array
     {
+        // Re-checked here and not only in the FormRequest: this is the rule that
+        // decides whether a whole roster gets vouchers, and a service called
+        // from a command or a future endpoint must not be able to sidestep it.
+        $refusal = $this->eligibility->groupRefusalFor($group);
+        if ($refusal !== null) {
+            throw ValidationException::withMessages(['group_id' => $refusal]);
+        }
+
         $members = Farmer::query()
             ->where('group_id', $group->getKey())
             ->orderBy('full_name')

@@ -274,3 +274,72 @@ it('lets the database arbitrate two allocations that race', function () {
         'issued_at' => now(),
     ]))->toThrow(UniqueConstraintViolationException::class);
 });
+
+/**
+ * A farmer at a given point in the validation workflow.
+ */
+function farmerWithStatus(Group $group, string $status): Farmer
+{
+    return (new FarmerService)->create([
+        'group_id' => $group->id,
+        'full_name' => 'Ellen Nkhoma',
+        'national_id' => 'NID-'.uniqid(),
+        'phone' => '0888123456',
+        'gender' => 'F',
+        'age' => 41,
+        'household_size' => 4,
+        'validation_status' => $status,
+    ]);
+}
+
+it('refuses an individual allocation at every stage short of validated', function (string $status) {
+    $farmer = farmerWithStatus($this->group, $status);
+    $package = packageOfType('FERTILIZER');
+
+    actingAs(entitlementAdmin(), 'sanctum')
+        ->postJson('/api/v1/vouchers', [
+            'farmer_id' => $farmer->id,
+            'package_id' => $package->id,
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('farmer_id');
+
+    expect(Voucher::count())->toBe(0);
+})->with(['PENDING', 'REJECTED', 'DEREGISTERED']);
+
+it('tells a rejected farmer apart from one nobody has got to yet', function () {
+    // Both are refusals, but they are not the same problem: one needs somebody
+    // to do the validation, the other needs the rejection revisited. A single
+    // "must be validated" for both sends the officer to the wrong place.
+    $package = packageOfType('FERTILIZER');
+
+    $pendingMessage = actingAs(entitlementAdmin(), 'sanctum')
+        ->postJson('/api/v1/vouchers', [
+            'farmer_id' => farmerWithStatus($this->group, 'PENDING')->id,
+            'package_id' => $package->id,
+        ])->json('errors.farmer_id.0');
+
+    $rejectedMessage = actingAs(entitlementAdmin(), 'sanctum')
+        ->postJson('/api/v1/vouchers', [
+            'farmer_id' => farmerWithStatus($this->group, 'REJECTED')->id,
+            'package_id' => $package->id,
+        ])->json('errors.farmer_id.0');
+
+    expect($pendingMessage)->toContain('not been validated')
+        ->and($rejectedMessage)->toContain('rejected')
+        ->and($rejectedMessage)->not->toBe($pendingMessage);
+});
+
+it('refuses at the service too, not only at the request', function () {
+    // The controller is not the only caller — the group run goes straight to
+    // the service, and so would any future import.
+    $farmer = farmerWithStatus($this->group, 'REJECTED');
+    $package = packageOfType('FERTILIZER');
+
+    expect(fn () => app(VoucherService::class)->allocate([
+        'farmer_id' => $farmer->id,
+        'package_id' => $package->id,
+    ]))->toThrow(ValidationException::class);
+
+    expect(Voucher::count())->toBe(0);
+});
