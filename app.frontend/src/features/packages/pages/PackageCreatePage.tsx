@@ -13,6 +13,7 @@ export default function PackageCreatePage() {
       name: values.name,
       type: values.type,
       is_active: values.is_active,
+      allows_partial_redemption: values.allows_partial_redemption,
       items: values.items.map((item, index) => ({ ...item, order: index })),
     });
     navigate("/packages");

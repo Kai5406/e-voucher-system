@@ -56,19 +56,69 @@ class MessageTemplateService
      * Falls back to English, then to any row for the code. A missing
      * translation must never stop a beneficiary being told their voucher was
      * redeemed — it just tells them in English.
+     *
+     * A translation that is switched off is treated as missing, not as
+     * silence: only the English row can mute a trigger. Otherwise an admin
+     * parking a half-typed Chichewa draft would stop every Chichewa farmer
+     * being told anything at all.
      */
     public function resolve(string $code, ?string $language = null): ?MessageTemplate
     {
-        $language ??= SmsLanguage::fallback()->value;
+        $fallback = SmsLanguage::fallback()->value;
+        $language ??= $fallback;
 
         $query = fn (string $lang) => MessageTemplate::query()
             ->where('code', $code)
-            ->where('language', $lang)
-            ->first();
+            ->where('language', $lang);
 
-        return $query($language)
-            ?? $query(SmsLanguage::fallback()->value)
+        $translation = $language === $fallback ? null : $query($language)->where('is_active', true)->first();
+
+        return $translation
+            ?? $query($fallback)->first()
             ?? MessageTemplate::query()->where('code', $code)->first();
+    }
+
+    /**
+     * Start a translation of a trigger. The row is created with the English
+     * wording so the translator has the placeholders in front of them, and
+     * it is switched OFF: until someone types the translation and turns it
+     * on, that language keeps getting English.
+     */
+    public function createTranslation(string $code, SmsLanguage $language, ?User $actor = null): MessageTemplate
+    {
+        if ($this->catalog->get($code) === null) {
+            throw ValidationException::withMessages(['code' => 'That is not a message trigger.']);
+        }
+
+        if ($language === SmsLanguage::fallback()) {
+            throw ValidationException::withMessages([
+                'language' => 'English is the base wording of every trigger, not a translation. Use "Sync triggers" to create it.',
+            ]);
+        }
+
+        if (MessageTemplate::query()->where('code', $code)->where('language', $language->value)->exists()) {
+            throw ValidationException::withMessages([
+                'language' => 'This trigger already has a '.$language->label().' translation. Edit that one.',
+            ]);
+        }
+
+        $base = $this->resolve($code);
+
+        $template = MessageTemplate::create([
+            'code' => $code,
+            'language' => $language->value,
+            'body' => $base?->body ?? $this->catalog->defaultBodyFor($code),
+            'subject' => $base?->subject ?? ($this->catalog->get($code)['default_subject'] ?? null),
+            'is_active' => false,
+            'updated_by_id' => $actor?->getKey(),
+        ]);
+
+        Auditor::log('message_template.translation_started', $template, [
+            'code' => $code,
+            'language' => $language->value,
+        ], $actor);
+
+        return $template;
     }
 
     /**
@@ -81,9 +131,9 @@ class MessageTemplateService
      */
     public function renderTrigger(string $code, array $variables = [], ?string $language = null): ?string
     {
-        $template = $this->resolve($code, $language);
+        $base = $this->resolve($code);
 
-        if ($template === null) {
+        if ($base === null) {
             // No row yet — a trigger added since the last sync, or a fresh
             // install. Fall back to the catalog's shipped wording rather than
             // dropping the message: a beneficiary going untold because an admin
@@ -95,12 +145,13 @@ class MessageTemplateService
         }
 
         // An explicitly deactivated trigger means "do not send" — the one case
-        // where silence is the intended behaviour.
-        if (! $template->is_active) {
+        // where silence is the intended behaviour. The switch is the English
+        // row: off there is off in every language.
+        if (! $base->is_active) {
             return null;
         }
 
-        return $this->render($template->body, $variables);
+        return $this->render($this->resolve($code, $language)->body, $variables);
     }
 
     /**

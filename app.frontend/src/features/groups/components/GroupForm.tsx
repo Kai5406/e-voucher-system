@@ -3,11 +3,14 @@ import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { Alert, Box, Chip, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import GroupsIcon from "@mui/icons-material/esm/Groups";
 import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
 import HandshakeIcon from "@mui/icons-material/esm/Handshake";
 import EmojiPeopleIcon from "@mui/icons-material/esm/EmojiPeople";
+import { GROUP_TYPE_LABELS } from "../types";
+import type { GroupType } from "../types";
+import AccountTreeIcon from "@mui/icons-material/esm/AccountTree";
 import PowerSettingsNewIcon from "@mui/icons-material/esm/PowerSettingsNew";
 import PauseCircleIcon from "@mui/icons-material/esm/PauseCircle";
 import FormField from "../../../components/resource/FormField";
@@ -15,6 +18,7 @@ import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../comp
 import { useDistricts } from "../../districts/useDistricts";
 import DistrictEpaPicker from "../../locations/components/DistrictEpaPicker";
 import { groupSchema, type GroupFormValues } from "../schema";
+import { SMS_LANGUAGE_LABELS, SMS_LANGUAGES } from "../../notifications/types";
 
 interface GroupFormProps {
   mode: "create" | "edit";
@@ -41,6 +45,7 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
     defaultValues: {
       name: "",
       type: "CLUB",
+      language: "ny",
       district_id: "",
       epa_id: "",
       status: "ACTIVE",
@@ -122,12 +127,34 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
                   onChange={field.onChange}
                   error={errors.type?.message}
                   options={[
-                    { value: "CLUB", label: "Club", icon: EmojiPeopleIcon },
-                    { value: "COOP", label: "Cooperative", icon: HandshakeIcon },
+                    { value: "CLUB", label: GROUP_TYPE_LABELS.CLUB, icon: EmojiPeopleIcon },
+                    { value: "COOP", label: GROUP_TYPE_LABELS.COOP, icon: HandshakeIcon },
+                    { value: "ASSOCIATION", label: GROUP_TYPE_LABELS.ASSOCIATION, icon: AccountTreeIcon },
                   ]}
                 />
               )}
             />
+            <FormField
+              label="SMS language"
+              required
+              hint="Every member is texted in this language unless they choose their own on their record. A message with no translation yet goes out in English."
+              error={errors.language?.message}
+            >
+              <TextField
+                select
+                hiddenLabel
+                fullWidth
+                defaultValue={defaultValues?.language ?? "ny"}
+                {...register("language")}
+                error={Boolean(errors.language)}
+              >
+                {SMS_LANGUAGES.map((code) => (
+                  <MenuItem key={code} value={code}>
+                    {SMS_LANGUAGE_LABELS[code]}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </FormField>
             <Controller
               name="status"
               control={control}
@@ -174,12 +201,12 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
 
 function GroupFormSidebar(props: {
   name: string;
-  type: string;
+  type: GroupType;
   district: string;
   voteCode: string | null;
 }) {
   const { name, type, district, voteCode } = props;
-  const typeLabel = type === "COOP" ? "Cooperative" : "Club";
+  const typeLabel = GROUP_TYPE_LABELS[type];
 
   return (
     <>

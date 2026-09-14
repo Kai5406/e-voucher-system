@@ -103,6 +103,57 @@ export default function RedemptionsListPage() {
       ),
     },
     {
+      // One row per input: this column is the transaction itself.
+      field: "input_name",
+      headerName: "Input",
+      flex: 1.2,
+      minWidth: 180,
+      sortable: false,
+      renderCell: (params) => (
+        <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+          <Typography sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3 }}>
+            {params.row.input_name}{" "}
+            <Box component="span" sx={{ fontWeight: 400, color: "text.secondary" }}>
+              {params.row.quantity}
+              {params.row.unit}
+            </Box>
+          </Typography>
+          <Typography
+            sx={{
+              fontSize: 11.5,
+              color: params.row.completes_voucher ? "success.main" : "text.secondary",
+              lineHeight: 1.3,
+            }}
+          >
+            {params.row.completes_voucher ? "Last input — voucher complete" : "One of the package's inputs"}
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      field: "collected_by",
+      headerName: "Collected by",
+      flex: 1,
+      minWidth: 160,
+      sortable: false,
+      renderCell: (params) =>
+        params.row.collected_by === "GROUP_LEADER" ? (
+          <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+            <Typography sx={{ fontSize: 13, lineHeight: 1.3 }}>
+              {params.row.collector?.full_name ?? "Group leader"}
+            </Typography>
+            <Typography sx={{ fontSize: 11.5, color: "text.secondary", lineHeight: 1.3 }}>
+              {params.row.collector?.office_role
+                ? params.row.collector.office_role.charAt(0) + params.row.collector.office_role.slice(1).toLowerCase()
+                : "Office bearer"}{" "}
+              · on the farmer's behalf
+            </Typography>
+          </Box>
+        ) : (
+          <Typography sx={{ fontSize: 13, color: "text.secondary" }}>The farmer</Typography>
+        ),
+    },
+    {
       field: "redeemed_by",
       headerName: "Confirmed by",
       flex: 1,

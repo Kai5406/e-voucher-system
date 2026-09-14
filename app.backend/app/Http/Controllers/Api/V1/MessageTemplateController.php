@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\SmsLanguage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\PreviewMessageTemplateRequest;
+use App\Http\Requests\Api\V1\StoreMessageTemplateRequest;
 use App\Http\Requests\Api\V1\UpdateMessageTemplateRequest;
 use App\Http\Resources\MessageTemplateResource;
 use App\Models\MessageTemplate;
@@ -93,6 +94,23 @@ class MessageTemplateController extends Controller
                 'placeholder_syntax' => '{variable_name}',
             ],
         ]);
+    }
+
+    /**
+     * Start a translation: a new (code, language) row, prefilled with the
+     * English wording and switched off until the translator is done.
+     */
+    public function store(StoreMessageTemplateRequest $request): JsonResponse
+    {
+        $template = $this->templates->createTranslation(
+            $request->validated('code'),
+            SmsLanguage::from($request->validated('language')),
+            $request->user(),
+        );
+
+        return MessageTemplateResource::make($template->load('updatedBy'))
+            ->response()
+            ->setStatusCode(201);
     }
 
     public function show(MessageTemplate $messageTemplate): MessageTemplateResource

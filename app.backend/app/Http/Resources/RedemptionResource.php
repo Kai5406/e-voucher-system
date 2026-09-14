@@ -5,6 +5,11 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * One input handed over — the transaction a list row, a CSV line and a
+ * dealer's ledger all count. A voucher collected in full has as many of
+ * these as its package has items.
+ */
 class RedemptionResource extends JsonResource
 {
     /**
@@ -15,8 +20,25 @@ class RedemptionResource extends JsonResource
         return [
             'id' => $this->id,
             'voucher_id' => $this->voucher_id,
+            'package_item_id' => $this->package_item_id,
+            // Snapshot at the time of collection, not a lookup: the record
+            // keeps saying what went out even if the package is renamed.
+            'input_name' => $this->input_name,
+            'unit' => $this->unit,
+            'quantity' => $this->quantity,
+            'label' => $this->label(),
             'agro_dealer_id' => $this->agro_dealer_id,
             'redeemed_by_user_id' => $this->redeemed_by_user_id,
+            'collected_by' => $this->collected_by,
+            'collected_by_farmer_id' => $this->collected_by_farmer_id,
+            'completes_voucher' => (bool) $this->completes_voucher,
+            'client_reference' => $this->client_reference,
+            'collector' => $this->whenLoaded('collector', fn () => $this->collector ? [
+                'id' => $this->collector->id,
+                'full_name' => $this->collector->full_name,
+                'farmer_code' => $this->collector->farmer_code,
+                'office_role' => $this->collector->office_role,
+            ] : null),
             'channel' => $this->channel,
             'gps_lat' => $this->gps_lat,
             'gps_lng' => $this->gps_lng,
@@ -28,6 +50,17 @@ class RedemptionResource extends JsonResource
                 'package_type' => $this->voucher->package_type,
                 'status' => $this->voucher->status,
                 'farmer_id' => $this->voucher->farmer_id,
+                'farmer' => $this->voucher->relationLoaded('farmer') && $this->voucher->farmer ? [
+                    'id' => $this->voucher->farmer->id,
+                    'full_name' => $this->voucher->farmer->full_name,
+                    'farmer_code' => $this->voucher->farmer->farmer_code,
+                    'group' => $this->voucher->farmer->relationLoaded('group') && $this->voucher->farmer->group ? [
+                        'id' => $this->voucher->farmer->group->id,
+                        'name' => $this->voucher->farmer->group->name,
+                        'district' => $this->voucher->farmer->group->district?->name,
+                        'epa' => $this->voucher->farmer->group->epa?->name,
+                    ] : null,
+                ] : null,
             ]),
             'agro_dealer' => $this->whenLoaded('agroDealer', fn () => [
                 'id' => $this->agroDealer->id,

@@ -11,6 +11,8 @@ export interface FarmerPayload {
   full_name: string;
   national_id: string;
   phone: string;
+  /** null = as the group. */
+  language?: "en" | "ny" | "tum" | null;
   gender: "M" | "F";
   age: number;
   household_size: number;

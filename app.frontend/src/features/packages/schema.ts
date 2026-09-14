@@ -11,6 +11,8 @@ export interface PackageFormValues {
   name: string;
   type: "FERTILIZER" | "SEEDS" | "COMBO";
   is_active: boolean;
+  /** Off: collected in one visit. On: any subset of what is outstanding, over several visits. */
+  allows_partial_redemption: boolean;
   items: PackageItemValues[];
 }
 
@@ -20,6 +22,7 @@ export function packageSchema() {
     name: z.string().min(1, "Name is required").max(120),
     type: z.enum(["FERTILIZER", "SEEDS", "COMBO"]),
     is_active: z.boolean(),
+    allows_partial_redemption: z.boolean(),
     items: z
       .array(
         z.object({

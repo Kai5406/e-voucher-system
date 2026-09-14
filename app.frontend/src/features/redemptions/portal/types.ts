@@ -4,7 +4,7 @@
  * evolve without dragging the older list page along.
  */
 
-export type LookupVoucherStatus = "ISSUED" | "REDEEMED" | "CANCELLED" | "EXPIRED";
+export type LookupVoucherStatus = "ISSUED" | "PARTIALLY_REDEEMED" | "REDEEMED" | "CANCELLED" | "EXPIRED";
 export type LookupPackageType = "FERTILIZER" | "SEEDS" | "COMBO";
 export type LookupValidationStatus = "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED";
 
@@ -33,17 +33,38 @@ export interface LookupFarmer {
 }
 
 export interface LookupPackageItem {
+  id: string;
   input_name: string;
   unit: string;
   quantity: number;
+  /** Already handed over on an earlier visit. */
+  collected: boolean;
+  collected_at: string | null;
+  collected_at_shop: string | null;
+  collected_by: CollectedBy | null;
+  collector: { full_name: string; office_role: string | null } | null;
 }
 
 export interface LookupPackage {
   id: string;
   name: string;
   type: LookupPackageType;
+  /** Off: the whole package in one visit. On: any subset of what is outstanding. */
+  allows_partial_redemption: boolean;
   items: LookupPackageItem[];
+  outstanding_count: number;
 }
+
+/** An office bearer of the farmer's group who may collect on their behalf. */
+export interface LookupGroupLeader {
+  id: string;
+  full_name: string;
+  farmer_code: string;
+  office_role: "CHAIRPERSON" | "SECRETARY" | "TREASURER";
+  national_id: string;
+}
+
+export type CollectedBy = "FARMER" | "GROUP_LEADER";
 
 export interface LookupSeason {
   id: string;
@@ -52,9 +73,18 @@ export interface LookupSeason {
   is_active: boolean;
 }
 
+/** One input handed over — one transaction. */
 export interface LookupRedemption {
+  id: string;
+  package_item_id: string;
+  input_name: string;
+  unit: string;
+  quantity: number;
   redeemed_at: string | null;
   channel: "WEB" | "USSD" | "APP";
+  completes_voucher: boolean;
+  collected_by: CollectedBy;
+  collector: { id: string; full_name: string; office_role: string | null } | null;
   dealer: { shop_name: string; shop_code: string; district: string } | null;
 }
 
@@ -86,7 +116,11 @@ export interface LookupResult {
   farmer: LookupFarmer | null;
   package: LookupPackage | null;
   season: LookupSeason | null;
+  /** The most recent transaction. */
   redemption: LookupRedemption | null;
+  /** Every input handed over, oldest first — one entry per input. */
+  redemptions: LookupRedemption[];
+  group_leaders: LookupGroupLeader[];
   dealer_match: LookupDealerMatch | null;
   gates: LookupGates;
   ready_to_redeem: boolean;
@@ -107,7 +141,10 @@ export interface DealerDashboard {
    */
   unlinked: boolean;
   today: {
+    /** Inputs handed over today — one per transaction. */
     count: number;
+    /** Distinct vouchers served today. */
+    vouchers: number;
     by_package_type: Partial<Record<LookupPackageType, number>>;
   };
   recent: {
@@ -116,5 +153,8 @@ export interface DealerDashboard {
     voucher_code: string | null;
     package_type: LookupPackageType | null;
     farmer_name: string | null;
+    /** "NPK 50kg" */
+    input: string;
+    completes_voucher: boolean;
   }[];
 }

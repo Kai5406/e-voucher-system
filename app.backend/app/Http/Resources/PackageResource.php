@@ -23,6 +23,15 @@ class PackageResource extends JsonResource
             'name' => $this->name,
             'type' => $this->type,
             'is_active' => $this->is_active,
+            'allows_partial_redemption' => (bool) $this->allows_partial_redemption,
+            // Once a voucher exists the items are frozen — the form greys them
+            // out rather than letting an edit be refused on save.
+            'has_vouchers' => $this->when(
+                $this->relationLoaded('vouchers') || array_key_exists('vouchers_count', $this->getAttributes()),
+                fn () => array_key_exists('vouchers_count', $this->getAttributes())
+                    ? (int) $this->vouchers_count > 0
+                    : $this->vouchers->isNotEmpty(),
+            ),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item) => [
                 'id' => $item->id,
                 'input_name' => $item->input_name,

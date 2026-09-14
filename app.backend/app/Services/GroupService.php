@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SmsLanguage;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -24,6 +25,7 @@ class GroupService
                 $group->group_code = $this->generateUniqueGroupCode();
                 $group->status = $data['status'] ?? 'ACTIVE';
                 $group->max_members = $data['max_members'] ?? 25;
+                $group->language = $data['language'] ?? SmsLanguage::defaultForBeneficiaries();
                 $group->validation_status = 'PENDING';
                 if ($registeredBy !== null) {
                     $group->registered_by_id = $registeredBy->getKey();

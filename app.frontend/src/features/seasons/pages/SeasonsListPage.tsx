@@ -23,6 +23,7 @@ export default function SeasonsListPage() {
   const [search, setSearch] = useState("");
   const [toDelete, setToDelete] = useState<SeasonRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,10 +45,17 @@ export default function SeasonsListPage() {
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       await deleteSeason(toDelete.id);
       setToDelete(null);
       await load();
+    } catch (err: unknown) {
+      // The server refuses to delete a season with packages or vouchers and
+      // says exactly what is attached. Show that, not a generic failure.
+      const data = (err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } })
+        ?.response?.data;
+      setDeleteError(data?.errors?.season?.[0] ?? data?.message ?? "Could not delete this season.");
     } finally {
       setDeleting(false);
     }
@@ -180,11 +188,14 @@ export default function SeasonsListPage() {
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="Delete season"
-        message={`Delete ${toDelete?.name ?? "this season"}? Packages and vouchers attached to it will also be deleted.`}
+        message={deleteError ?? `Delete ${toDelete?.name ?? "this season"}? Only a season with no packages or vouchers can be deleted — retire a used season by marking it inactive.`}
         confirmLabel="Delete"
         loading={deleting}
         onConfirm={confirmDelete}
-        onClose={() => setToDelete(null)}
+        onClose={() => {
+          setToDelete(null);
+          setDeleteError(null);
+        }}
       />
     </>
   );

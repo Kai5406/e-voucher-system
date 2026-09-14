@@ -15,7 +15,7 @@ export interface AgroDealerRecord {
   shop_name: string;
   owner_name: string;
   district_id: string | null;
-  district: DistrictRecord | null;
+  district: (DistrictRecord & { region?: { id: string; name: string } | null }) | null;
   epa_id: string | null;
   epa: DealerLocationRef | null;
   gps_lat: number | null;

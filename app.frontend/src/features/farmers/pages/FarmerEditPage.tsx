@@ -28,6 +28,7 @@ export default function FarmerEditPage() {
     await updateFarmer(id, {
       ...values,
       office_role: values.office_role || null,
+      language: values.language || null,
       biometric_ref: values.biometric_ref || null,
       ta_id: values.ta_id || null,
       gvh_id: values.gvh_id || null,
@@ -65,6 +66,7 @@ export default function FarmerEditPage() {
           disability_status: farmer.disability_status,
           biometric_ref: farmer.biometric_ref ?? "",
           office_role: farmer.office_role ?? "",
+          language: farmer.language ?? "",
           validation_status: farmer.validation_status,
         }}
         submitLabel="Save changes"

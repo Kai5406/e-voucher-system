@@ -11,6 +11,8 @@ export interface FarmerFormValues {
   full_name: string;
   national_id: string;
   phone: string;
+  /** "" = as the group. */
+  language: "" | "en" | "ny" | "tum";
   gender: "M" | "F";
   age: number;
   household_size: number;
@@ -30,8 +32,15 @@ export function farmerSchema() {
     village_id: z.string(),
     section_id: z.string(),
     full_name: z.string().min(1, "Full name is required").max(255),
-    national_id: z.string().min(1, "National ID is required").max(64),
+    national_id: z
+      .string()
+      .trim()
+      .toUpperCase()
+      // The NRB card: exactly eight letters or digits. The server enforces the
+      // same rule (App\Rules\NationalId); catching it here saves a round trip.
+      .regex(/^[A-Z0-9]{8}$/, "National ID must be exactly 8 letters or numbers"),
     phone: z.string().min(1, "Phone is required").max(32),
+    language: z.enum(["", "en", "ny", "tum"]),
     gender: z.enum(["M", "F"]),
     age: z.number().int().min(0, "Age is required").max(120),
     household_size: z.number().int().min(1, "Household size is required").max(50),

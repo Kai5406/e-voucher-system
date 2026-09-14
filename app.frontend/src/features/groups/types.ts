@@ -1,4 +1,5 @@
 import type { DistrictRecord } from "../districts/types";
+import type { SmsLanguage } from "../notifications/types";
 
 export interface GroupLocationRef {
   id: string;
@@ -6,7 +7,14 @@ export interface GroupLocationRef {
   name: string;
 }
 
-export type GroupType = "CLUB" | "COOP";
+export type GroupType = "CLUB" | "COOP" | "ASSOCIATION";
+
+/** Display names for the three shapes a Farmer Organisation takes. */
+export const GROUP_TYPE_LABELS: Record<GroupType, string> = {
+  CLUB: "Club",
+  COOP: "Cooperative",
+  ASSOCIATION: "Association",
+};
 export type GroupOfficeRole = "CHAIRPERSON" | "SECRETARY" | "TREASURER";
 export type GroupStatus = "ACTIVE" | "SUSPENDED";
 
@@ -68,6 +76,9 @@ export interface GroupRecord {
   gps_lat: number | null;
   gps_lng: number | null;
   status: GroupStatus;
+  /** What members are texted in unless they have chosen their own. */
+  language: SmsLanguage;
+  language_label: string;
   max_members: number;
   validation_status: GroupValidationStatus;
   validated_at: string | null;

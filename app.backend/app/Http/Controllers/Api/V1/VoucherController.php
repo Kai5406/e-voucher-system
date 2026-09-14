@@ -140,7 +140,10 @@ class VoucherController extends Controller
 
     public function show(Voucher $voucher): VoucherResource
     {
-        return VoucherResource::make($voucher->load(['farmer', 'package', 'group', 'season']));
+        return VoucherResource::make($voucher->load([
+            'farmer', 'package', 'group', 'season',
+            'redemptions.collector', 'redemptions.agroDealer',
+        ]));
     }
 
     /**
@@ -167,7 +170,8 @@ class VoucherController extends Controller
                 'farmer.section',
                 'package.items',
                 'season',
-                'redemption.agroDealer.district',
+                'redemptions.agroDealer.district',
+                'redemptions.collector',
             ])
             ->where('voucher_code', $code)
             ->first();
@@ -178,14 +182,32 @@ class VoucherController extends Controller
         $group = $farmer?->group;
         $package = $voucher->package;
         $season = $voucher->season;
-        $redemption = $voucher->redemption;
+        $redemptions = $voucher->redemptions;
+        $latest = $redemptions->last();
+
+        // Per item: the transaction that collected it, or nothing while it is
+        // still outstanding. This is the list the dealer works from, so it is
+        // computed here once rather than left for every client to derive.
+        $collectedAt = $redemptions->keyBy('package_item_id');
+
+        // The group's office bearers, for the "collected by a group leader"
+        // path. Only validated ones: an unvalidated leader is refused at
+        // redemption, so offering them here would only set up a refusal.
+        $leaders = $group && $farmer
+            ? $group->farmers()
+                ->whereNotNull('office_role')
+                ->where('validation_status', 'VALIDATED')
+                ->where('id', '!=', $farmer->id)
+                ->orderBy('office_role')
+                ->get(['id', 'full_name', 'farmer_code', 'office_role', 'national_id'])
+            : collect();
 
         $now = now();
         $expired = $voucher->expires_at !== null && $voucher->expires_at->isPast();
 
         $gates = [
             'farmer_validated' => $farmer?->validation_status === 'VALIDATED',
-            'voucher_active' => $voucher->status === 'ISSUED',
+            'voucher_active' => $voucher->isOpen(),
             'season_active' => (bool) $season?->is_active,
             'not_expired' => ! $expired,
         ];
@@ -252,32 +274,79 @@ class VoucherController extends Controller
                     'id' => $package->id,
                     'name' => $package->name,
                     'type' => $package->type,
-                    'items' => $package->items->map(fn ($item) => [
-                        'input_name' => $item->input_name,
-                        'unit' => $item->unit,
-                        'quantity' => $item->quantity,
-                    ])->values()->all(),
+                    'allows_partial_redemption' => (bool) $package->allows_partial_redemption,
+                    'items' => $package->items->map(function ($item) use ($collectedAt) {
+                        $row = $collectedAt->get($item->id);
+
+                        return [
+                            'id' => $item->id,
+                            'input_name' => $item->input_name,
+                            'unit' => $item->unit,
+                            'quantity' => $item->quantity,
+                            'collected' => $row !== null,
+                            'collected_at' => $row?->redeemed_at,
+                            'collected_at_shop' => $row?->agroDealer?->shop_name,
+                            'collected_by' => $row?->collected_by,
+                            'collector' => $row?->collector ? [
+                                'full_name' => $row->collector->full_name,
+                                'office_role' => $row->collector->office_role,
+                            ] : null,
+                        ];
+                    })->values()->all(),
+                    'outstanding_count' => $package->items->reject(fn ($i) => $collectedAt->has($i->id))->count(),
                 ] : null,
+                'group_leaders' => $leaders->map(fn ($leader) => [
+                    'id' => $leader->id,
+                    'full_name' => $leader->full_name,
+                    'farmer_code' => $leader->farmer_code,
+                    'office_role' => $leader->office_role,
+                    'national_id' => $leader->national_id,
+                ])->values()->all(),
                 'season' => $season ? [
                     'id' => $season->id,
                     'name' => $season->name,
                     'year' => $season->year,
                     'is_active' => (bool) $season->is_active,
                 ] : null,
-                'redemption' => $redemption ? [
-                    'redeemed_at' => $redemption->redeemed_at,
-                    'channel' => $redemption->channel,
-                    'dealer' => $redemption->agroDealer ? [
-                        'shop_name' => $redemption->agroDealer->shop_name,
-                        'shop_code' => $redemption->agroDealer->shop_code,
-                        'district' => $redemption->agroDealer->district?->name,
-                    ] : null,
-                ] : null,
+                // The most recent transaction keeps the original shape; the
+                // full history — one entry per input — sits beside it.
+                'redemption' => $latest ? $this->transaction($latest) : null,
+                'redemptions' => $redemptions->map(fn (Redemption $row) => $this->transaction($row))->values()->all(),
                 'dealer_match' => $dealerMatch,
                 'gates' => $gates,
                 'ready_to_redeem' => ! in_array(false, $gates, true),
             ],
         ]);
+    }
+
+    /**
+     * One input handed over, as the lookup and the slip show it.
+     *
+     * @return array<string, mixed>
+     */
+    private function transaction(Redemption $row): array
+    {
+        return [
+            'id' => $row->id,
+            'package_item_id' => $row->package_item_id,
+            'input_name' => $row->input_name,
+            'unit' => $row->unit,
+            'quantity' => $row->quantity,
+            'redeemed_at' => $row->redeemed_at,
+            'channel' => $row->channel,
+            'completes_voucher' => (bool) $row->completes_voucher,
+            'collected_by' => $row->collected_by,
+            'collector' => $row->collector ? [
+                'id' => $row->collector->id,
+                'full_name' => $row->collector->full_name,
+                'office_role' => $row->collector->office_role,
+            ] : null,
+            'dealer' => $row->agroDealer ? [
+                'shop_name' => $row->agroDealer->shop_name,
+                'shop_code' => $row->agroDealer->shop_code,
+                'district' => $row->agroDealer->district?->name,
+            ] : null,
+        ];
     }
 
     /**
@@ -301,17 +370,20 @@ class VoucherController extends Controller
                 'data' => [
                     'dealer' => null,
                     'unlinked' => $user !== null,
-                    'today' => ['count' => 0, 'by_package_type' => []],
+                    'today' => ['count' => 0, 'vouchers' => 0, 'by_package_type' => []],
                     'recent' => [],
                 ],
             ]);
         }
 
+        // Every row is one input handed over, so "today" is counted twice:
+        // transactions (what the ledger reconciles) and vouchers served.
         $startOfDay = now()->startOfDay();
-        $countToday = (int) Redemption::query()
+        $today = Redemption::query()
             ->where('agro_dealer_id', $dealer->id)
-            ->where('redeemed_at', '>=', $startOfDay)
-            ->count();
+            ->where('redeemed_at', '>=', $startOfDay);
+        $countToday = (int) (clone $today)->count();
+        $vouchersToday = (int) (clone $today)->distinct()->count('voucher_id');
 
         $byType = Redemption::query()
             ->where('redemptions.agro_dealer_id', $dealer->id)
@@ -335,6 +407,8 @@ class VoucherController extends Controller
                 'voucher_code' => $r->voucher?->voucher_code,
                 'package_type' => $r->voucher?->package_type,
                 'farmer_name' => $r->voucher?->farmer?->full_name,
+                'input' => $r->label(),
+                'completes_voucher' => (bool) $r->completes_voucher,
             ])
             ->values();
 
@@ -350,6 +424,7 @@ class VoucherController extends Controller
                 'unlinked' => false,
                 'today' => [
                     'count' => $countToday,
+                    'vouchers' => $vouchersToday,
                     'by_package_type' => $byType,
                 ],
                 'recent' => $recent,

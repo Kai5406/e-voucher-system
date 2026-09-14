@@ -98,6 +98,7 @@ export default function RecentRedemptionsCard({ recent }: RecentRedemptionsCardP
                   }}
                 >
                   {r.farmer_name ?? "—"}
+                  {r.input ? ` · ${r.input}` : ""}
                 </Typography>
               </Box>
               <Stack direction="row" alignItems="center" gap={1}>

@@ -2,6 +2,8 @@ export type Gender = "M" | "F";
 export type DisabilityStatus = "NONE" | "PHYSICAL" | "VISUAL" | "HEARING";
 export type ValidationStatus = "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED";
 export type AllocationStatus = "FULL" | "PARTIAL" | "NONE";
+import type { SmsLanguage } from "../notifications/types";
+
 /** Optional group-level office tagged on a farmer. Only one farmer per group per role. */
 export type OfficeRole = "CHAIRPERSON" | "SECRETARY" | "TREASURER";
 
@@ -9,6 +11,8 @@ export interface FarmerGroupRef {
   id: string;
   name: string;
   group_code: string;
+  language?: SmsLanguage | null;
+  language_label?: string | null;
   district?: {
     id: string;
     code: string;
@@ -40,6 +44,11 @@ export interface FarmerRecord {
   full_name: string;
   national_id: string;
   phone: string;
+  /** The farmer's own choice; null means "as the group". */
+  language: SmsLanguage | null;
+  /** What they are actually texted in — own, else group's, else English. */
+  sms_language: SmsLanguage;
+  sms_language_label: string;
   gender: Gender;
   age: number;
   household_size: number;

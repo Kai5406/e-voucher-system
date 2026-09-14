@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['season_id', 'name', 'type', 'is_active'])]
+#[Fillable(['season_id', 'name', 'type', 'is_active', 'allows_partial_redemption'])]
 class Package extends Model
 {
     use HasFactory, HasUuids;
@@ -21,6 +21,7 @@ class Package extends Model
     {
         return [
             'is_active' => 'boolean',
+            'allows_partial_redemption' => 'boolean',
         ];
     }
 
@@ -32,5 +33,10 @@ class Package extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PackageItem::class)->orderBy('order');
+    }
+
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
     }
 }

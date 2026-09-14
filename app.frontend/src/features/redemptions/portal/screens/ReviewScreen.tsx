@@ -1,9 +1,18 @@
-﻿import {
+import { useEffect, useMemo, useState } from "react";
+import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
+  FormControl,
+  FormControlLabel,
+  InputLabel,
+  MenuItem,
+  Radio,
+  RadioGroup,
+  Select,
   Stack,
   Typography,
 } from "@mui/material";
@@ -12,7 +21,14 @@ import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
 import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
 import WarningAmberIcon from "@mui/icons-material/esm/WarningAmber";
 import GateChecklist from "../components/GateChecklist";
-import type { LookupResult } from "../types";
+import type { CollectedBy, LookupResult } from "../types";
+
+export interface RedemptionChoice {
+  /** Package item ids to hand over now; undefined = everything outstanding. */
+  items?: string[];
+  collected_by: CollectedBy;
+  collected_by_farmer_id?: string;
+}
 
 function initials(name: string): string {
   return name
@@ -57,6 +73,12 @@ const STATUS_TONE: Record<
     fg: "#004f88",
     border: "rgba(0,110,182,0.25)",
   },
+  PARTIALLY_REDEEMED: {
+    label: "Partly collected — more to hand over",
+    bg: "rgba(0,110,182,0.08)",
+    fg: "#004f88",
+    border: "rgba(0,110,182,0.25)",
+  },
   REDEEMED: {
     label: "Already redeemed",
     bg: "rgba(245,124,0,0.08)",
@@ -80,10 +102,16 @@ const STATUS_TONE: Record<
 interface ReviewScreenProps {
   result: LookupResult;
   onBack: () => void;
-  onConfirm: () => void;
+  onConfirm: (choice: RedemptionChoice) => void;
   busy: boolean;
   error: string | null;
 }
+
+const OFFICE_LABEL: Record<string, string> = {
+  CHAIRPERSON: "Chairperson",
+  SECRETARY: "Secretary",
+  TREASURER: "Treasurer",
+};
 
 export default function ReviewScreen({
   result,
@@ -92,12 +120,53 @@ export default function ReviewScreen({
   busy,
   error,
 }: ReviewScreenProps) {
-  const { voucher, farmer, package: pkg, season, redemption, dealer_match, gates, ready_to_redeem } =
-    result;
+  const {
+    voucher,
+    farmer,
+    package: pkg,
+    season,
+    redemption,
+    redemptions,
+    group_leaders: leaders,
+    dealer_match,
+    gates,
+    ready_to_redeem,
+  } = result;
 
   const tone = STATUS_TONE[voucher.status] ?? STATUS_TONE.ISSUED;
-  const districtMismatch =
-    dealer_match && !dealer_match.matches && voucher.status === "ISSUED";
+  const open = voucher.status === "ISSUED" || voucher.status === "PARTIALLY_REDEEMED";
+  const districtMismatch = dealer_match && !dealer_match.matches && open;
+
+  // What is being handed over on this visit. Everything outstanding is
+  // ticked by default — the common case — and a package that does not allow
+  // partial collection cannot be un-ticked, only looked at.
+  const outstanding = useMemo(
+    () => (pkg?.items ?? []).filter((i) => !i.collected).map((i) => i.id),
+    [pkg],
+  );
+  const partial = Boolean(pkg?.allows_partial_redemption);
+  const [selected, setSelected] = useState<string[]>(outstanding);
+  useEffect(() => setSelected(outstanding), [outstanding]);
+
+  const toggle = (id: string) =>
+    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+
+  // Who is standing at the counter. A leader collecting for a member is the
+  // fallback when the farmer cannot be verified in person, and it goes on
+  // the record — which is why it is a choice here and not a note.
+  const [collectedBy, setCollectedBy] = useState<CollectedBy>("FARMER");
+  const [leaderId, setLeaderId] = useState<string>("");
+
+  const nothingChosen = selected.length === 0;
+  const leaderMissing = collectedBy === "GROUP_LEADER" && !leaderId;
+  const allOutstanding = selected.length === outstanding.length;
+
+  const confirm = () =>
+    onConfirm({
+      items: allOutstanding ? undefined : selected,
+      collected_by: collectedBy,
+      collected_by_farmer_id: collectedBy === "GROUP_LEADER" ? leaderId : undefined,
+    });
 
   return (
     <Stack spacing={2.5}>
@@ -310,36 +379,76 @@ export default function ReviewScreen({
                 </Typography>
               ) : (
                 <Stack spacing={0.75}>
-                  {pkg.items.map((item, i) => (
-                    <Stack
-                      key={i}
-                      direction="row"
-                      alignItems="center"
-                      justifyContent="space-between"
-                      sx={{
-                        px: 1.5,
-                        py: 1,
-                        borderRadius: 1.5,
-                        bgcolor: "rgba(0,110,182,0.04)",
-                        border: 1,
-                        borderColor: "rgba(0,110,182,0.10)",
-                      }}
-                    >
-                      <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
-                        {item.input_name}
-                      </Typography>
-                      <Typography
+                  {open && (
+                    <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                      {partial
+                        ? "This package can be collected over more than one visit. Untick anything the farmer is not taking today."
+                        : "This package is collected in one visit. Everything below is handed over now."}
+                    </Typography>
+                  )}
+                  {pkg.items.map((item) => {
+                    const ticked = selected.includes(item.id);
+                    const disabled = item.collected || !open || !partial;
+                    return (
+                      <Stack
+                        key={item.id}
+                        direction="row"
+                        alignItems="center"
                         sx={{
-                          fontSize: 13.5,
-                          fontWeight: 800,
-                          color: "primary.dark",
-                          fontVariantNumeric: "tabular-nums",
+                          px: 1,
+                          py: 0.5,
+                          borderRadius: 1.5,
+                          bgcolor: item.collected ? "rgba(28,43,31,0.04)" : "rgba(0,110,182,0.04)",
+                          border: 1,
+                          borderColor: item.collected ? "rgba(28,43,31,0.10)" : "rgba(0,110,182,0.10)",
+                          opacity: item.collected ? 0.7 : 1,
                         }}
                       >
-                        {item.quantity} {item.unit}
-                      </Typography>
-                    </Stack>
-                  ))}
+                        {open && (
+                          <Checkbox
+                            size="small"
+                            checked={item.collected ? false : ticked}
+                            disabled={disabled}
+                            onChange={() => toggle(item.id)}
+                            inputProps={{ "aria-label": `Hand over ${item.input_name}` }}
+                          />
+                        )}
+                        <Box sx={{ flex: 1, py: 0.5 }}>
+                          <Typography
+                            sx={{
+                              fontSize: 13.5,
+                              fontWeight: 600,
+                              textDecoration: item.collected ? "line-through" : "none",
+                            }}
+                          >
+                            {item.input_name}
+                          </Typography>
+                          {item.collected && (
+                            <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                              Collected {formatDate(item.collected_at)}
+                              {item.collected_at_shop ? ` at ${item.collected_at_shop}` : ""}
+                            </Typography>
+                          )}
+                        </Box>
+                        <Typography
+                          sx={{
+                            fontSize: 13.5,
+                            fontWeight: 800,
+                            color: item.collected ? "text.disabled" : "primary.dark",
+                            fontVariantNumeric: "tabular-nums",
+                            pr: 1,
+                          }}
+                        >
+                          {item.quantity} {item.unit}
+                        </Typography>
+                      </Stack>
+                    );
+                  })}
+                  {open && partial && nothingChosen && (
+                    <Typography sx={{ fontSize: 12.5, color: "error.main" }}>
+                      Tick at least one input to hand over.
+                    </Typography>
+                  )}
                 </Stack>
               )}
             </Stack>
@@ -385,23 +494,108 @@ export default function ReviewScreen({
             <strong>{dealer_match!.dealer_district}</strong>. Verify identity before redeeming.
           </Alert>
         )}
-        {voucher.status === "REDEEMED" && redemption && (
+        {redemptions.length > 0 && (
+          <Alert severity={voucher.status === "REDEEMED" ? "info" : "warning"} sx={{ mt: 2, fontSize: 13 }}>
+            <Typography sx={{ fontSize: 13, fontWeight: 700, mb: 0.5 }}>
+              {voucher.status === "REDEEMED"
+                ? "Fully redeemed."
+                : `${redemptions.length} of ${pkg?.items.length ?? redemptions.length} inputs collected so far.`}
+            </Typography>
+            {/* One line per input handed over — each is its own transaction. */}
+            <Stack spacing={0.25}>
+              {redemptions.map((row) => (
+                <Typography key={row.id} sx={{ fontSize: 12.5 }}>
+                  <strong>{`${row.input_name} ${row.quantity}${row.unit}`}</strong>
+                  {" — "}
+                  {formatDate(row.redeemed_at)}
+                  {row.dealer ? ` at ${row.dealer.shop_name}` : ""}
+                  {row.collected_by === "GROUP_LEADER" && row.collector
+                    ? ` · collected by ${row.collector.full_name}${
+                        row.collector.office_role ? ` (${OFFICE_LABEL[row.collector.office_role] ?? row.collector.office_role})` : ""
+                      }`
+                    : ""}
+                </Typography>
+              ))}
+            </Stack>
+          </Alert>
+        )}
+        {!redemptions.length && voucher.status === "REDEEMED" && redemption && (
           <Alert severity="info" sx={{ mt: 2, fontSize: 13 }}>
-            Already redeemed on <strong>{formatDate(redemption.redeemed_at)}</strong>
-            {redemption.dealer && (
-              <>
-                {" "}
-                at <strong>{redemption.dealer.shop_name}</strong> (
-                <Box component="span" sx={{ fontFamily: "monospace" }}>
-                  {redemption.dealer.shop_code}
-                </Box>
-                )
-              </>
-            )}
-            .
+            Already redeemed on <strong>{formatDate(redemption.redeemed_at)}</strong>.
           </Alert>
         )}
       </Box>
+
+      {/* Who is collecting */}
+      {open && (
+        <Box
+          sx={{
+            borderRadius: 2,
+            border: 1,
+            borderColor: "divider",
+            bgcolor: "background.paper",
+            p: 2.5,
+          }}
+        >
+          <Typography
+            sx={{
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: 0.6,
+              textTransform: "uppercase",
+              color: "text.secondary",
+              mb: 1,
+            }}
+          >
+            Who is collecting
+          </Typography>
+          <RadioGroup
+            row
+            value={collectedBy}
+            onChange={(_, v) => setCollectedBy(v as CollectedBy)}
+          >
+            <FormControlLabel
+              value="FARMER"
+              control={<Radio size="small" />}
+              label={<Typography sx={{ fontSize: 13.5 }}>{farmer?.full_name ?? "The farmer"} in person</Typography>}
+            />
+            <FormControlLabel
+              value="GROUP_LEADER"
+              control={<Radio size="small" />}
+              disabled={leaders.length === 0}
+              label={<Typography sx={{ fontSize: 13.5 }}>A leader of their group</Typography>}
+            />
+          </RadioGroup>
+          {leaders.length === 0 && (
+            <Typography sx={{ fontSize: 12.5, color: "text.secondary", mt: 0.5 }}>
+              This group has no validated office bearers on record, so only the farmer can collect.
+            </Typography>
+          )}
+          {collectedBy === "GROUP_LEADER" && (
+            <Stack spacing={1} sx={{ mt: 1.5 }}>
+              <FormControl size="small" fullWidth>
+                <InputLabel id="collector-label">Group leader</InputLabel>
+                <Select
+                  labelId="collector-label"
+                  label="Group leader"
+                  value={leaderId}
+                  onChange={(e) => setLeaderId(String(e.target.value))}
+                >
+                  {leaders.map((l) => (
+                    <MenuItem key={l.id} value={l.id}>
+                      {l.full_name} — {OFFICE_LABEL[l.office_role] ?? l.office_role} · ID {l.national_id}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <Alert severity="warning" sx={{ fontSize: 12.5 }}>
+                Check the leader's own ID card. The farmer will be texted the leader's name, so a
+                collection they did not send anyone for can be reported.
+              </Alert>
+            </Stack>
+          )}
+        </Box>
+      )}
 
       {error && <Alert severity="error">{error}</Alert>}
 
@@ -427,11 +621,15 @@ export default function ReviewScreen({
           size="large"
           color="primary"
           startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <CheckCircleIcon />}
-          disabled={!ready_to_redeem || busy}
-          onClick={onConfirm}
+          disabled={!ready_to_redeem || busy || nothingChosen || leaderMissing}
+          onClick={confirm}
           sx={{ fontWeight: 700, fontSize: 14, py: 1.25, minWidth: 220 }}
         >
-          {busy ? "Redeeming…" : "Confirm redemption"}
+          {busy
+            ? "Redeeming…"
+            : allOutstanding
+              ? "Confirm redemption"
+              : `Hand over ${selected.length} of ${outstanding.length}`}
         </Button>
       </Stack>
     </Stack>

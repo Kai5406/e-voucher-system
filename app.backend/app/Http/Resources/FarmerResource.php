@@ -23,6 +23,8 @@ class FarmerResource extends JsonResource
                 'id' => $this->group->id,
                 'name' => $this->group->name,
                 'group_code' => $this->group->group_code,
+                'language' => $this->group->language?->value,
+                'language_label' => $this->group->language?->label(),
                 'district' => $this->group->relationLoaded('district') && $this->group->district ? [
                     'id' => $this->group->district->id,
                     'code' => $this->group->district->code,
@@ -68,6 +70,11 @@ class FarmerResource extends JsonResource
             'full_name' => $this->full_name,
             'national_id' => $this->national_id,
             'phone' => $this->phone,
+            // `language` is the farmer's own choice (null = as the group);
+            // `sms_language` is what they are actually texted in.
+            'language' => $this->language?->value,
+            'sms_language' => $this->smsLanguage()->value,
+            'sms_language_label' => $this->smsLanguage()->label(),
             'gender' => $this->gender,
             'age' => $this->age,
             'household_size' => $this->household_size,

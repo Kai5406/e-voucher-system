@@ -305,6 +305,7 @@ Route::prefix('v1')->group(function () {
             Route::get('message-templates/{messageTemplate}', [MessageTemplateController::class, 'show']);
         });
         Route::middleware('permission:notifications.templates')->group(function () {
+            Route::post('message-templates', [MessageTemplateController::class, 'store']);
             Route::post('message-templates/preview', [MessageTemplateController::class, 'preview']);
             Route::post('message-templates/sync', [MessageTemplateController::class, 'sync']);
             Route::put('message-templates/{messageTemplate}', [MessageTemplateController::class, 'update']);

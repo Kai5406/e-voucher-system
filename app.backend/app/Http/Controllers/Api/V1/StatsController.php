@@ -19,8 +19,9 @@ class StatsController extends Controller
      */
     public function index(): JsonResponse
     {
-        $issued = (int) Voucher::query()->whereIn('status', ['ISSUED', 'REDEEMED'])->count();
+        $issued = (int) Voucher::query()->whereIn('status', ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED'])->count();
         $redeemed = (int) Voucher::query()->where('status', 'REDEEMED')->count();
+        $partial = (int) Voucher::query()->where('status', 'PARTIALLY_REDEEMED')->count();
 
         return response()->json([
             'data' => [
@@ -28,6 +29,7 @@ class StatsController extends Controller
                 'total_groups' => (int) Group::query()->count(),
                 'vouchers_issued' => $issued,
                 'vouchers_redeemed' => $redeemed,
+                'vouchers_partially_redeemed' => $partial,
                 'redemption_rate' => $issued === 0 ? 0 : (int) round(($redeemed / $issued) * 100),
             ],
         ]);
@@ -46,7 +48,7 @@ class StatsController extends Controller
             ->all();
 
         $voucherTypes = Voucher::query()
-            ->whereIn('status', ['ISSUED', 'REDEEMED'])
+            ->whereIn('status', ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED'])
             ->selectRaw('package_type, COUNT(*) as count')
             ->groupBy('package_type')
             ->pluck('count', 'package_type')

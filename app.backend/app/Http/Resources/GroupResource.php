@@ -19,6 +19,9 @@ class GroupResource extends JsonResource
             'client_reference' => $this->client_reference,
             'name' => $this->name,
             'type' => $this->type,
+            // What members are texted in unless they have their own.
+            'language' => $this->language?->value,
+            'language_label' => $this->language?->label(),
 
             'district_id' => $this->district_id,
             'district' => $this->whenLoaded('district', fn () => $this->district ? [

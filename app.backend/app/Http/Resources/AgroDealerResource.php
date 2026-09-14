@@ -23,6 +23,11 @@ class AgroDealerResource extends JsonResource
                 'code' => $this->district->code,
                 'vote_code' => $this->district->vote_code,
                 'name' => $this->district->name,
+                // The region rides along so a dealer's place can be read at a
+                // glance without a second lookup: "Balaka, Southern".
+                'region' => $this->district->relationLoaded('region') && $this->district->region
+                    ? ['id' => $this->district->region->id, 'name' => $this->district->region->name]
+                    : null,
             ] : null),
             'epa_id' => $this->epa_id,
             'epa' => $this->whenLoaded('epa', fn () => $this->epa ? [

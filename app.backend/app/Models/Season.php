@@ -30,4 +30,9 @@ class Season extends Model
     {
         return $this->hasMany(Package::class);
     }
+
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
+    }
 }

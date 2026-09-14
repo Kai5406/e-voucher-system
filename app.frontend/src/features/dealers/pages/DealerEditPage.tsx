@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import PageHeader from "../../../components/resource/PageHeader";
 import DealerForm from "../components/DealerForm";
-import { getDealer, updateDealer } from "../api";
+import { coordinateOrNull, getDealer, updateDealer } from "../api";
 import type { DealerFormValues } from "../schema";
 import type { AgroDealerRecord } from "../types";
 
@@ -27,6 +27,8 @@ export default function DealerEditPage() {
       device_type: values.device_type,
       accreditation_status: values.accreditation_status,
       user_id: values.user_id || null,
+      gps_lat: coordinateOrNull(values.gps_lat),
+      gps_lng: coordinateOrNull(values.gps_lng),
     });
     navigate(`/agro-dealers/${id}`);
   };
@@ -50,6 +52,8 @@ export default function DealerEditPage() {
           device_type: dealer.device_type,
           accreditation_status: dealer.accreditation_status,
           user_id: dealer.user_id ?? "",
+          gps_lat: dealer.gps_lat == null ? "" : String(dealer.gps_lat),
+          gps_lng: dealer.gps_lng == null ? "" : String(dealer.gps_lng),
         }}
         submitLabel="Save changes"
         onSubmit={submit}

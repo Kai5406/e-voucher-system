@@ -6,6 +6,7 @@ export interface PackagePayload {
   name: string;
   type: "FERTILIZER" | "SEEDS" | "COMBO";
   is_active?: boolean;
+  allows_partial_redemption?: boolean;
   items: Array<{ input_name: string; unit: string; quantity: number; order?: number }>;
 }
 

@@ -23,6 +23,9 @@ class StorePackageRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'type' => ['required', 'string', 'in:FERTILIZER,SEEDS,COMBO'],
             'is_active' => ['nullable', 'boolean'],
+            // Off means the whole package is collected in one visit; on lets a
+            // farmer take one input now and the rest later.
+            'allows_partial_redemption' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.input_name' => ['required', 'string', 'max:120'],
             'items.*.unit' => ['nullable', 'string', 'max:20'],

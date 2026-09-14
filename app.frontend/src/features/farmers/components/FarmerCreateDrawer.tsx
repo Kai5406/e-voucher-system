@@ -113,6 +113,7 @@ export default function FarmerCreateDrawer({
         ...values,
         biometric_ref: values.biometric_ref || null,
         office_role: values.office_role || null,
+        language: values.language || null,
         ta_id: values.ta_id || null,
         gvh_id: values.gvh_id || null,
         village_id: values.village_id || null,
@@ -620,6 +621,7 @@ function blankValues(groupId: string): FarmerFormValues {
     disability_status: "NONE",
     biometric_ref: "",
     office_role: "",
+    language: "",
     validation_status: "PENDING",
   };
 }

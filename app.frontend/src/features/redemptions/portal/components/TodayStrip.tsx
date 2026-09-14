@@ -6,7 +6,10 @@ import ReceiptLongIcon from "@mui/icons-material/esm/ReceiptLong";
 import type { LookupPackageType } from "../types";
 
 interface TodayStripProps {
+  /** Inputs handed over today — every one is its own transaction. */
   count: number;
+  /** Distinct vouchers those inputs were on. */
+  vouchers?: number;
   byType: Partial<Record<LookupPackageType, number>>;
   district?: string;
 }
@@ -21,7 +24,7 @@ const TYPE_META: Record<LookupPackageType, { label: string; icon: typeof GrainIc
  * Above-the-fold ribbon shown on the portal idle screen — today's count
  * up front, package-type breakdown beside it. Quiet, glanceable.
  */
-export default function TodayStrip({ count, byType, district }: TodayStripProps) {
+export default function TodayStrip({ count, vouchers, byType, district }: TodayStripProps) {
   const types = (Object.entries(byType) as [LookupPackageType, number][]).filter(([, v]) => v > 0);
 
   return (
@@ -71,7 +74,13 @@ export default function TodayStrip({ count, byType, district }: TodayStripProps)
             {count}
           </Typography>
           <Typography sx={{ fontSize: 11.5, opacity: 0.85, mt: 0.25, letterSpacing: 0.3 }}>
-            {count === 1 ? "redemption today" : "redemptions today"}
+            {count === 1 ? "input handed over today" : "inputs handed over today"}
+            {vouchers !== undefined && count > 0 && (
+              <Box component="span" sx={{ opacity: 0.7 }}>
+                {" "}
+                · {vouchers} {vouchers === 1 ? "voucher" : "vouchers"}
+              </Box>
+            )}
             {district && (
               <Box component="span" sx={{ opacity: 0.7 }}>
                 {" "}

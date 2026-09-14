@@ -32,6 +32,17 @@ enum SmsLanguage: string
         return self::ENGLISH;
     }
 
+    /**
+     * What a newly registered group is texted in until an officer says
+     * otherwise. Chichewa reaches most beneficiaries; groups in the north are
+     * switched to Tumbuka at registration. Mirrored as a literal default in
+     * the groups migration.
+     */
+    public static function defaultForBeneficiaries(): self
+    {
+        return self::CHICHEWA;
+    }
+
     /** @return list<string> */
     public static function values(): array
     {

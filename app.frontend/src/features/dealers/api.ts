@@ -10,6 +10,14 @@ export interface DealerPayload {
   device_type: "SMARTPHONE" | "USSD";
   accreditation_status?: "PENDING" | "ACCREDITED" | "REVOKED";
   user_id?: string | null;
+  gps_lat?: number | null;
+  gps_lng?: number | null;
+}
+
+/** "" → null, otherwise the number — what the API wants for an optional coordinate. */
+export function coordinateOrNull(value: string): number | null {
+  const trimmed = value.trim();
+  return trimmed === "" ? null : Number(trimmed);
 }
 
 export async function listDealers(): Promise<AgroDealerRecord[]> {

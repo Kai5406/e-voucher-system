@@ -27,9 +27,9 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-const STATUS_LABEL: Record<VoucherStatus, string> = { ISSUED: "Issued", REDEEMED: "Redeemed", CANCELLED: "Cancelled", EXPIRED: "Expired" };
+const STATUS_LABEL: Record<VoucherStatus, string> = { ISSUED: "Issued", PARTIALLY_REDEEMED: "Partly collected", REDEEMED: "Redeemed", CANCELLED: "Cancelled", EXPIRED: "Expired" };
 const STATUS_COLOR: Record<VoucherStatus, "default" | "primary" | "success" | "warning" | "error"> = {
-  ISSUED: "primary", REDEEMED: "success", CANCELLED: "default", EXPIRED: "warning",
+  ISSUED: "primary", PARTIALLY_REDEEMED: "warning", REDEEMED: "success", CANCELLED: "default", EXPIRED: "warning",
 };
 const TYPE_LABEL: Record<VoucherPackageType, string> = { FERTILIZER: "Fertilizer", SEEDS: "Seeds", COMBO: "Combo" };
 
@@ -84,6 +84,39 @@ export default function VoucherViewPage() {
                 <Field label="Redeemed"><Typography>{voucher.redeemed_at ? new Date(voucher.redeemed_at).toLocaleString() : "—"}</Typography></Field>
               </Stack>
             </Box>
+            {(voucher.redemptions?.length ?? 0) > 0 && (
+              <>
+                <Divider />
+                <Box>
+                  <SectionTitle>Inputs collected</SectionTitle>
+                  {/* One card per input: each hand-over is its own transaction. */}
+                  <Stack spacing={1.5}>
+                    {voucher.redemptions!.map((row) => (
+                      <Box key={row.id} sx={{ p: 1.5, borderRadius: 1.5, border: 1, borderColor: "divider" }}>
+                        <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                          {row.input_name} {row.quantity}
+                          {row.unit}
+                        </Typography>
+                        <Typography sx={{ fontSize: 13, mt: 0.25 }}>
+                          {row.redeemed_at ? new Date(row.redeemed_at).toLocaleString() : "—"}
+                          {row.dealer ? ` · ${row.dealer.shop_name}` : ""}
+                        </Typography>
+                        <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.25 }}>
+                          {row.completes_voucher ? "Last input — voucher complete" : "Collected"}
+                          {row.collected_by === "GROUP_LEADER"
+                            ? ` · by ${row.collector?.full_name ?? "a group leader"}${
+                                row.collector?.office_role
+                                  ? ` (${row.collector.office_role.charAt(0)}${row.collector.office_role.slice(1).toLowerCase()})`
+                                  : ""
+                              }`
+                            : " · by the farmer"}
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Stack>
+                </Box>
+              </>
+            )}
             <Divider />
             <Box>
               <SectionTitle>Beneficiary</SectionTitle>

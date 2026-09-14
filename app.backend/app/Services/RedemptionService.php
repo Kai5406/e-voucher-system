@@ -4,13 +4,33 @@ namespace App\Services;
 
 use App\Models\AgroDealer;
 use App\Models\AuditEvent;
+use App\Models\Farmer;
+use App\Models\PackageItem;
 use App\Models\Redemption;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\Sms\VoucherNotifier;
+use App\Support\Redemptions\HandOver;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Hands over inputs against a voucher.
+ *
+ * The unit of redemption is the package item — a bag, not a kilogram — and
+ * every item is its own transaction: one Redemption row each, even when the
+ * whole package goes out in one visit. A package configured to allow it can
+ * be collected over several visits, one or more items at a time; one that is
+ * not must be collected whole. Either way the same item can never be handed
+ * over twice, and the database holds that rule as well as this class does.
+ *
+ * Who collected is recorded on every row. The programme's fallback when a
+ * farmer cannot be verified in person is for an office bearer of their group
+ * to collect on their behalf, and that is only acceptable as a matter of
+ * record: which leader, of which group, for which member.
+ */
 class RedemptionService
 {
     public const UNLINKED_DEALER_MESSAGE =
@@ -20,52 +40,328 @@ class RedemptionService
     public function __construct(private readonly VoucherNotifier $notifier) {}
 
     /**
-     * Redeem a voucher at an agro-dealer. Transactional: the redemption row
-     * is created and the voucher flips to REDEEMED with `redeemed_at` set.
+     * Redeem a voucher, or part of one, at an agro-dealer.
      *
-     * @param  array<string, mixed>  $data  voucher_id, agro_dealer_id?, channel?, notes?, gps_lat/lng?
+     * @param  array<string, mixed>  $data  voucher_id, items? (package_item ids; omitted = everything
+     *                                      outstanding), collected_by?, collected_by_farmer_id?,
+     *                                      client_reference?, agro_dealer_id?, channel?, notes?, gps_lat/lng?
      */
-    public function redeem(array $data, ?User $redeemedBy = null): Redemption
+    public function redeem(array $data, ?User $redeemedBy = null): HandOver
     {
+        // A retry of a request whose answer was lost on the way back must come
+        // back as that request, not hand the goods over again.
+        $replay = $this->replayOf($data);
+        if ($replay !== null) {
+            return $replay;
+        }
+
         $dealer = $this->resolveDealer($data, $redeemedBy);
 
-        $redemption = DB::transaction(function () use ($data, $dealer, $redeemedBy): Redemption {
-            /** @var Voucher $voucher */
-            $voucher = Voucher::query()->lockForUpdate()->findOrFail($data['voucher_id']);
-
-            if ($voucher->status !== 'ISSUED') {
-                throw ValidationException::withMessages([
-                    'voucher_id' => 'Only ISSUED vouchers can be redeemed (current status: '.$voucher->status.').',
-                ]);
+        try {
+            /** @var Collection<int, Redemption> $rows */
+            $rows = DB::transaction(fn (): Collection => $this->handOver($data, $dealer, $redeemedBy));
+        } catch (UniqueConstraintViolationException $e) {
+            // Two requests for the same hand-over raced past the checks above.
+            // Either it is the same client retrying — return the original — or
+            // it is the same bag twice, which the row lock should have caught
+            // but the index is the last word on.
+            $replay = $this->replayOf($data);
+            if ($replay !== null) {
+                return $replay;
             }
 
-            $now = now();
-
-            $redemption = Redemption::create([
-                'voucher_id' => $voucher->id,
-                'agro_dealer_id' => $dealer->id,
-                'redeemed_by_user_id' => $redeemedBy?->getKey(),
-                'channel' => $data['channel'] ?? 'WEB',
-                'gps_lat' => $data['gps_lat'] ?? null,
-                'gps_lng' => $data['gps_lng'] ?? null,
-                'notes' => $data['notes'] ?? null,
-                'redeemed_at' => $now,
+            throw ValidationException::withMessages([
+                'items' => 'One of these inputs was collected a moment ago. Look the voucher up again.',
             ]);
+        }
 
-            $voucher->status = 'REDEEMED';
-            $voucher->redeemed_at = $now;
-            $voucher->save();
-
-            return $redemption;
-        });
+        $result = $this->result($rows);
 
         // Fired after commit, and outside the lock: this alert is the
         // beneficiary's only chance to notice a redemption they did not
         // authorise, so it must reflect a redemption that actually happened —
-        // and it must not hold the row lock open while a carrier is slow.
-        $this->notifier->voucherRedeemed($redemption);
+        // and it must not hold the row lock open while a carrier is slow. One
+        // message per request, naming every input in it: a farmer collecting
+        // three bags should not get three texts.
+        if ($result->completesVoucher()) {
+            $this->notifier->voucherRedeemed($result);
+        } else {
+            $this->notifier->voucherPartiallyRedeemed($result);
+        }
 
-        return $redemption;
+        return $result;
+    }
+
+    /**
+     * The inputs still owed on a voucher, in package order.
+     *
+     * @return Collection<int, PackageItem>
+     */
+    public function outstandingItems(Voucher $voucher): Collection
+    {
+        $collected = $voucher->redemptions()->pluck('package_item_id')->all();
+
+        return $voucher->package->items
+            ->reject(fn (PackageItem $item): bool => in_array($item->id, $collected, true))
+            ->values();
+    }
+
+    /**
+     * Everything inside the row lock. Returns the rows written, one per
+     * input; throws a ValidationException that names the field and the
+     * reason otherwise.
+     *
+     * @param  array<string, mixed>  $data
+     * @return Collection<int, Redemption>
+     */
+    private function handOver(array $data, AgroDealer $dealer, ?User $redeemedBy): Collection
+    {
+        /** @var Voucher $voucher */
+        $voucher = Voucher::query()
+            ->with(['package.items', 'farmer'])
+            ->lockForUpdate()
+            ->findOrFail($data['voucher_id']);
+
+        if (! $voucher->isOpen()) {
+            throw ValidationException::withMessages([
+                'voucher_id' => match ($voucher->status) {
+                    Voucher::STATUS_REDEEMED => 'This voucher has already been fully redeemed.',
+                    Voucher::STATUS_CANCELLED => 'This voucher was cancelled and cannot be redeemed.',
+                    Voucher::STATUS_EXPIRED => 'This voucher has expired.',
+                    default => 'Only ISSUED vouchers can be redeemed (current status: '.$voucher->status.').',
+                },
+            ]);
+        }
+
+        $package = $voucher->package;
+        $collected = $voucher->redemptions()->with('agroDealer')->get()->keyBy('package_item_id');
+        $outstanding = $package->items->reject(fn (PackageItem $i): bool => $collected->has($i->id))->values();
+
+        $requested = $this->requestedItems($data, $package->items, $collected, $outstanding);
+
+        if (! $package->allows_partial_redemption && $requested->count() !== $outstanding->count()) {
+            throw ValidationException::withMessages([
+                'items' => 'This package must be collected in full: '.$this->describe($outstanding).'.',
+            ]);
+        }
+
+        [$collectedBy, $collector] = $this->resolveCollector($data, $voucher);
+
+        $completes = $requested->count() === $outstanding->count();
+        $now = now();
+        $last = $requested->count() - 1;
+
+        // One row per input, in package order. Only the last row of the
+        // completing request carries `completes_voucher`, so that flag counts
+        // vouchers completed, not bags in the final visit.
+        $rows = $requested->map(fn (PackageItem $item, int $i): Redemption => Redemption::create([
+            'voucher_id' => $voucher->id,
+            'package_item_id' => $item->id,
+            'input_name' => $item->input_name,
+            'unit' => $item->unit,
+            'quantity' => $item->quantity,
+            'agro_dealer_id' => $dealer->id,
+            'redeemed_by_user_id' => $redeemedBy?->getKey(),
+            'collected_by' => $collectedBy,
+            'collected_by_farmer_id' => $collector?->id,
+            'completes_voucher' => $completes && $i === $last,
+            'client_reference' => $data['client_reference'] ?? null,
+            'channel' => $data['channel'] ?? 'WEB',
+            'gps_lat' => $data['gps_lat'] ?? null,
+            'gps_lng' => $data['gps_lng'] ?? null,
+            'notes' => $data['notes'] ?? null,
+            'redeemed_at' => $now,
+        ]));
+
+        if ($completes) {
+            $voucher->status = Voucher::STATUS_REDEEMED;
+            $voucher->redeemed_at = $now;
+        } else {
+            $voucher->status = Voucher::STATUS_PARTIALLY_REDEEMED;
+        }
+        $voucher->save();
+
+        return $rows;
+    }
+
+    /**
+     * Which package items this visit hands over.
+     *
+     * Omitted means everything still outstanding — the common case, and the
+     * only case for a package that does not allow partial redemption. Named
+     * items must belong to the package and must not have been collected
+     * before; the refusal for the latter says where and when they were, since
+     * "already collected" alone sends a dealer arguing with a farmer who is
+     * holding an empty voucher.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  Collection<int, PackageItem>  $packageItems
+     * @param  Collection<string, Redemption>  $collected  keyed by package_item_id
+     * @param  Collection<int, PackageItem>  $outstanding
+     * @return Collection<int, PackageItem>
+     */
+    private function requestedItems(array $data, Collection $packageItems, Collection $collected, Collection $outstanding): Collection
+    {
+        if ($outstanding->isEmpty()) {
+            // Cannot normally happen — a voucher with nothing outstanding is
+            // REDEEMED — but a package edited under a live voucher could get
+            // here, and "nothing to collect" is the honest answer.
+            throw ValidationException::withMessages([
+                'items' => 'Every input on this voucher has already been collected.',
+            ]);
+        }
+
+        $ids = $data['items'] ?? null;
+        if ($ids === null || $ids === []) {
+            return $outstanding;
+        }
+
+        $byId = $packageItems->keyBy('id');
+        $requested = collect();
+
+        foreach (array_unique($ids) as $id) {
+            $item = $byId->get($id);
+            if ($item === null) {
+                throw ValidationException::withMessages([
+                    'items' => 'One of the selected inputs is not part of this voucher\'s package.',
+                ]);
+            }
+
+            if ($collected->has($id)) {
+                $earlier = $collected->get($id);
+                throw ValidationException::withMessages([
+                    'items' => sprintf(
+                        '%s was already collected on %s at %s.',
+                        $this->label($item),
+                        $earlier?->redeemed_at?->format('d/m/Y') ?? 'an earlier visit',
+                        $earlier?->agroDealer?->shop_name ?? 'another shop',
+                    ),
+                ]);
+            }
+
+            $requested->push($item);
+        }
+
+        // Keep package order so the slip and the SMS read the way the package
+        // was configured, whatever order the checkboxes were ticked in.
+        return $packageItems->filter(fn (PackageItem $i): bool => $requested->contains('id', $i->id))->values();
+    }
+
+    /**
+     * Who is physically collecting, and — when it is a group leader — who.
+     *
+     * A leader may only collect for a member of their own group, must hold an
+     * office there, and must be a validated beneficiary themselves. Each of
+     * those is a separate refusal, because each is a different thing for the
+     * dealer to check with the person in front of them.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{0: string, 1: ?Farmer}
+     */
+    private function resolveCollector(array $data, Voucher $voucher): array
+    {
+        $collectedBy = $data['collected_by'] ?? Redemption::COLLECTED_BY_FARMER;
+
+        if ($collectedBy === Redemption::COLLECTED_BY_FARMER) {
+            return [$collectedBy, null];
+        }
+
+        $leaderId = $data['collected_by_farmer_id'] ?? null;
+        if (! $leaderId) {
+            throw ValidationException::withMessages([
+                'collected_by_farmer_id' => 'Say which group leader is collecting.',
+            ]);
+        }
+
+        /** @var ?Farmer $leader */
+        $leader = Farmer::query()->find($leaderId);
+        if ($leader === null) {
+            throw ValidationException::withMessages([
+                'collected_by_farmer_id' => 'That group leader could not be found.',
+            ]);
+        }
+
+        if ($leader->id === $voucher->farmer_id) {
+            throw ValidationException::withMessages([
+                'collected_by_farmer_id' => 'This is the beneficiary themselves — record the collection as by the farmer.',
+            ]);
+        }
+
+        if ($leader->group_id !== $voucher->group_id) {
+            throw ValidationException::withMessages([
+                'collected_by_farmer_id' => sprintf(
+                    '%s is not in %s\'s group and cannot collect for them.',
+                    $leader->full_name,
+                    $voucher->farmer?->full_name ?? 'this farmer',
+                ),
+            ]);
+        }
+
+        if ($leader->office_role === null) {
+            throw ValidationException::withMessages([
+                'collected_by_farmer_id' => $leader->full_name.' is a member of the group but holds no office. '
+                    .'Only the chairperson, secretary or treasurer may collect for a member.',
+            ]);
+        }
+
+        if ($leader->validation_status !== 'VALIDATED') {
+            throw ValidationException::withMessages([
+                'collected_by_farmer_id' => $leader->full_name.' has not been validated and cannot collect for a member.',
+            ]);
+        }
+
+        return [$collectedBy, $leader];
+    }
+
+    /**
+     * The rows an earlier request with this `client_reference` wrote against
+     * this voucher, or null if there are none. The reference is scoped to the
+     * voucher: it is a retry key, not a global id.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function replayOf(array $data): ?HandOver
+    {
+        $reference = $data['client_reference'] ?? null;
+        if ($reference === null || $reference === '') {
+            return null;
+        }
+
+        $rows = Redemption::query()
+            ->where('voucher_id', $data['voucher_id'])
+            ->where('client_reference', $reference)
+            ->orderBy('id')
+            ->get();
+
+        return $rows->isEmpty() ? null : $this->result($rows, replayed: true);
+    }
+
+    /**
+     * @param  Collection<int, Redemption>  $rows
+     */
+    private function result(Collection $rows, bool $replayed = false): HandOver
+    {
+        $rows->load(['voucher.farmer', 'voucher.package.items', 'agroDealer', 'redeemedBy', 'collector']);
+
+        /** @var Voucher $voucher */
+        $voucher = $rows->first()->voucher;
+
+        return new HandOver($voucher, $rows->values(), $this->outstandingItems($voucher), $replayed);
+    }
+
+    /**
+     * @param  Collection<int, PackageItem>  $items
+     */
+    private function describe(Collection $items): string
+    {
+        return $items->map(fn (PackageItem $i): string => $this->label($i))->join(', ');
+    }
+
+    private function label(PackageItem $item): string
+    {
+        $qty = rtrim(rtrim(number_format($item->quantity, 2, '.', ''), '0'), '.');
+
+        return trim($item->input_name.' '.$qty.($item->unit ?? ''));
     }
 
     /**

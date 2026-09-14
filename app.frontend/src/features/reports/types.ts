@@ -57,13 +57,16 @@ export interface DealerScorecardRow {
   shop_code: string;
   district: string;
   accreditation_status: string;
+  /** Inputs handed over — one per transaction. */
   redemptions: number;
+  /** Distinct vouchers served. */
+  vouchers: number;
   first_redemption: string | null;
   last_redemption: string | null;
 }
 
 export interface DealerScorecardReport {
-  totals: { dealers: number; redemptions: number };
+  totals: { dealers: number; redemptions: number; vouchers: number };
   top: DealerScorecardRow | null;
   rows: DealerScorecardRow[];
 }

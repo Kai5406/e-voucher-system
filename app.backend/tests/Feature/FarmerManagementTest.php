@@ -89,14 +89,54 @@ it('rejects a duplicate national id', function () {
         ->assertJsonValidationErrors(['national_id']);
 });
 
+it('accepts only an eight-character alphanumeric national ID', function () {
+    // The NRB format: eight characters, letters and digits. Anything else is
+    // a typo the console and the handset should both catch before it becomes
+    // a beneficiary nobody can match to a real card.
+    $group = seedGroup();
+    $admin = farmerActor('admin');
+
+    foreach (['', 'AB12CD3', 'AB12CD345', 'AB12-D34', 'AB12 D34'] as $bad) {
+        actingAs($admin, 'sanctum')
+            ->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => $bad]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['national_id']);
+    }
+
+    actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => 'AB12CD34']))
+        ->assertCreated();
+});
+
+it('stores the national ID upper-cased so case cannot make two of one person', function () {
+    $group = seedGroup();
+    $admin = farmerActor('admin');
+
+    $created = actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => 'ab12cd34']))
+        ->assertCreated()
+        ->json('data');
+
+    expect($created['national_id'])->toBe('AB12CD34');
+
+    // The same card typed in the other case is the same farmer, and is refused.
+    actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/farmers', farmerPayload($group->id, [
+            'national_id' => 'AB12cd34',
+            'full_name' => 'Somebody Else',
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['national_id']);
+});
+
 it('enforces group capacity', function () {
     $group = seedGroup(['max_members' => 2]);
     $admin = farmerActor('admin');
 
-    actingAs($admin, 'sanctum')->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => 'A1']))->assertCreated();
-    actingAs($admin, 'sanctum')->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => 'A2']))->assertCreated();
+    actingAs($admin, 'sanctum')->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => 'AA000001']))->assertCreated();
+    actingAs($admin, 'sanctum')->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => 'AA000002']))->assertCreated();
     actingAs($admin, 'sanctum')
-        ->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => 'A3']))
+        ->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => 'AA000003']))
         ->assertStatus(422)
         ->assertJsonValidationErrors(['group_id']);
 });
@@ -120,7 +160,7 @@ it('rejects assigning the same office role to two members of the same group', fu
 
     actingAs($admin, 'sanctum')
         ->postJson('/api/v1/farmers', farmerPayload($group->id, [
-            'national_id' => 'CH-01',
+            'national_id' => 'CH000001',
             'full_name' => 'Mary Chair',
             'office_role' => 'CHAIRPERSON',
         ]))
@@ -129,7 +169,7 @@ it('rejects assigning the same office role to two members of the same group', fu
 
     actingAs($admin, 'sanctum')
         ->postJson('/api/v1/farmers', farmerPayload($group->id, [
-            'national_id' => 'CH-02',
+            'national_id' => 'CH000002',
             'full_name' => 'James Wannabe',
             'office_role' => 'CHAIRPERSON',
         ]))
@@ -144,14 +184,14 @@ it('lets the same role exist in different groups', function () {
 
     actingAs($admin, 'sanctum')
         ->postJson('/api/v1/farmers', farmerPayload($a->id, [
-            'national_id' => 'CH-A',
+            'national_id' => 'CH00000A',
             'office_role' => 'CHAIRPERSON',
         ]))
         ->assertCreated();
 
     actingAs($admin, 'sanctum')
         ->postJson('/api/v1/farmers', farmerPayload($b->id, [
-            'national_id' => 'CH-B',
+            'national_id' => 'CH00000B',
             'office_role' => 'CHAIRPERSON',
         ]))
         ->assertCreated();
@@ -194,7 +234,7 @@ it('bulk validates many farmers in one call', function () {
     $group = seedGroup();
     $admin = farmerActor('admin');
     $ids = [];
-    foreach (['A1', 'A2', 'A3'] as $nid) {
+    foreach (['BV000001', 'BV000002', 'BV000003'] as $nid) {
         $ids[] = actingAs($admin, 'sanctum')
             ->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => $nid, 'full_name' => $nid]))
             ->json('data.id');
@@ -219,7 +259,7 @@ it('paginates the farmer index and returns meta', function () {
     $admin = farmerActor('admin');
     foreach (range(1, 8) as $i) {
         actingAs($admin, 'sanctum')->postJson('/api/v1/farmers', farmerPayload($group->id, [
-            'national_id' => "NID-{$i}",
+            'national_id' => sprintf('PG%06d', $i),
             'full_name' => "Farmer {$i}",
         ]));
     }
@@ -242,10 +282,10 @@ it('filters the farmer index by validation status and search', function () {
     $group = seedGroup();
     $admin = farmerActor('admin');
     actingAs($admin, 'sanctum')->postJson('/api/v1/farmers', farmerPayload($group->id, [
-        'national_id' => 'V1', 'full_name' => 'Alice Validated', 'validation_status' => 'VALIDATED',
+        'national_id' => 'VA000001', 'full_name' => 'Alice Validated', 'validation_status' => 'VALIDATED',
     ]));
     actingAs($admin, 'sanctum')->postJson('/api/v1/farmers', farmerPayload($group->id, [
-        'national_id' => 'P1', 'full_name' => 'Bob Pending',
+        'national_id' => 'PE000001', 'full_name' => 'Bob Pending',
     ]));
 
     $response = actingAs($admin, 'sanctum')
@@ -265,7 +305,7 @@ it('bulk deletes many farmers in one call', function () {
     $group = seedGroup();
     $admin = farmerActor('admin');
     $ids = [];
-    foreach (['D1', 'D2'] as $nid) {
+    foreach (['BD000001', 'BD000002'] as $nid) {
         $ids[] = actingAs($admin, 'sanctum')
             ->postJson('/api/v1/farmers', farmerPayload($group->id, ['national_id' => $nid, 'full_name' => $nid]))
             ->json('data.id');

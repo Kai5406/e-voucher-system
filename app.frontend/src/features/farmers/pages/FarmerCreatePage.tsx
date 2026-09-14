@@ -11,6 +11,7 @@ export default function FarmerCreatePage() {
     await createFarmer({
       ...values,
       office_role: values.office_role || null,
+      language: values.language || null,
       biometric_ref: values.biometric_ref || null,
       ta_id: values.ta_id || null,
       gvh_id: values.gvh_id || null,

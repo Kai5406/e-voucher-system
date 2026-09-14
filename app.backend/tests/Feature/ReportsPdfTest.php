@@ -90,10 +90,16 @@ function seedPdfReportFixture(): void
         'accreditation_status' => 'ACCREDITED',
     ]);
 
+    $npk = $package->items->first();
     Redemption::create([
         'voucher_id' => $voucher->id,
+        'package_item_id' => $npk->id,
+        'input_name' => $npk->input_name,
+        'unit' => $npk->unit,
+        'quantity' => $npk->quantity,
         'agro_dealer_id' => $dealer->id,
         'redeemed_by_user_id' => $dealerUser->id,
+        'completes_voucher' => true,
         'channel' => 'WEB',
         'redeemed_at' => now(),
     ]);

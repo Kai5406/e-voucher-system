@@ -24,6 +24,7 @@ export default function PackageEditPage() {
       name: values.name,
       type: values.type,
       is_active: values.is_active,
+      allows_partial_redemption: values.allows_partial_redemption,
       items: values.items.map((item, index) => ({ ...item, order: index })),
     });
     navigate(`/packages/${id}`);
@@ -37,11 +38,13 @@ export default function PackageEditPage() {
       />
       <PackageForm
         mode="edit"
+        itemsFrozen={Boolean(pkg.has_vouchers)}
         defaultValues={{
           season_id: pkg.season_id,
           name: pkg.name,
           type: pkg.type,
           is_active: pkg.is_active,
+          allows_partial_redemption: pkg.allows_partial_redemption,
           items: (pkg.items ?? []).map((item) => ({
             input_name: item.input_name,
             unit: item.unit,

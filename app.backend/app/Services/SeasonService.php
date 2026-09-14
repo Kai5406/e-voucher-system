@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Season;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SeasonService
 {
@@ -47,8 +48,33 @@ class SeasonService
         });
     }
 
+    /**
+     * A season can only be deleted while nothing depends on it.
+     *
+     * The packages and vouchers tables cascade on the season key, so a delete
+     * that got through would silently take every voucher issued that season
+     * with it — allocations, redemptions, the audit of who received what. A
+     * season with records is history, not clutter; the way to retire it is
+     * `is_active = false`.
+     */
     public function delete(Season $season): void
     {
+        $packages = $season->packages()->count();
+        $vouchers = $season->vouchers()->count();
+
+        if ($packages > 0 || $vouchers > 0) {
+            throw ValidationException::withMessages([
+                'season' => sprintf(
+                    'This season cannot be deleted: it has %d package%s and %d voucher%s attached. '
+                    .'Mark it inactive instead.',
+                    $packages,
+                    $packages === 1 ? '' : 's',
+                    $vouchers,
+                    $vouchers === 1 ? '' : 's',
+                ),
+            ]);
+        }
+
         Auditor::log('season.deleted', $season, [
             'name' => $season->name,
             'year' => $season->year,

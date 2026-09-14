@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\SmsLanguage;
 use App\Models\Farmer;
 use App\Models\Group;
+use App\Rules\NationalId;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -16,6 +18,17 @@ class UpdateFarmerRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Upper-case the national ID before validation so the unique check and
+     * the stored value see the same string as the create path does.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('national_id')) {
+            $this->merge(['national_id' => NationalId::normalise($this->input('national_id'))]);
+        }
     }
 
     /**
@@ -55,10 +68,12 @@ class UpdateFarmerRequest extends FormRequest
             'national_id' => [
                 'required',
                 'string',
-                'max:64',
+                new NationalId,
                 Rule::unique('farmers', 'national_id')->ignore($excludeId),
             ],
             'phone' => ['required', 'string', 'max:32'],
+            // Empty means "as the group" — the common case.
+            'language' => ['nullable', 'string', Rule::enum(SmsLanguage::class)],
             'gender' => ['required', 'string', 'in:M,F'],
             'age' => ['required', 'integer', 'min:0', 'max:120'],
             'household_size' => ['required', 'integer', 'min:1', 'max:50'],

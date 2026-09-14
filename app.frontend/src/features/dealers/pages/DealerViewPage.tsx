@@ -86,6 +86,7 @@ export default function DealerViewPage() {
                         sx={{ fontSize: 11.5, color: "text.secondary", fontFamily: "monospace", mt: 0.25 }}
                       >
                         {dealer.district.code} · vote {dealer.district.vote_code}
+                        {dealer.district.region ? ` · ${dealer.district.region.name} Region` : ""}
                       </Typography>
                     </Box>
                   ) : (
@@ -93,6 +94,26 @@ export default function DealerViewPage() {
                   )}
                 </Field>
                 <Field label="EPA"><Typography>{dealer.epa?.name ?? "—"}</Typography></Field>
+                <Field label="GPS">
+                  {dealer.gps_lat != null && dealer.gps_lng != null ? (
+                    <Box>
+                      <Typography sx={{ fontFamily: "monospace" }}>
+                        {dealer.gps_lat.toFixed(5)}, {dealer.gps_lng.toFixed(5)}
+                      </Typography>
+                      <Typography sx={{ fontSize: 11.5, mt: 0.25 }}>
+                        <a
+                          href={`https://www.openstreetmap.org/?mlat=${dealer.gps_lat}&mlon=${dealer.gps_lng}#map=16/${dealer.gps_lat}/${dealer.gps_lng}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Open on a map
+                        </a>
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <Typography sx={{ color: "text.disabled" }}>Not recorded</Typography>
+                  )}
+                </Field>
               </Stack>
             </Box>
             <Divider />

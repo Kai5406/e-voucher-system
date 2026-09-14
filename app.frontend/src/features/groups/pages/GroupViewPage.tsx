@@ -31,6 +31,8 @@ import GavelIcon from "@mui/icons-material/esm/Gavel";
 import PhoneIcon from "@mui/icons-material/esm/Phone";
 import FingerprintIcon from "@mui/icons-material/esm/Fingerprint";
 import StarIcon from "@mui/icons-material/esm/Star";
+import TranslateIcon from "@mui/icons-material/esm/Translate";
+import { SMS_LANGUAGE_LABELS } from "../../notifications/types";
 import PageHeader from "../../../components/resource/PageHeader";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import EmptyState from "../../../components/resource/EmptyState";
@@ -40,6 +42,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { getGroup, validateGroup } from "../api";
 import { OFFICE_ROLE_LABEL, OFFICE_ROLE_ORDER } from "../types";
+import { GROUP_TYPE_LABELS } from "../types";
 import type {
   GroupOfficeBearer,
   GroupOfficeRole,
@@ -532,7 +535,7 @@ function IdentityCard({ group }: { group: GroupRecord }) {
         <Stack direction="row" gap={1} flexWrap="wrap">
           <Chip
             size="small"
-            label={group.type === "COOP" ? "Cooperative" : "Club"}
+            label={GROUP_TYPE_LABELS[group.type]}
             variant="outlined"
             sx={{ fontSize: 11, height: 22 }}
           />
@@ -542,6 +545,15 @@ function IdentityCard({ group }: { group: GroupRecord }) {
             label={group.status === "ACTIVE" ? "Active" : "Suspended"}
             sx={{ fontSize: 11, height: 22 }}
           />
+          <Tooltip title="Members are texted in this language unless they chose their own">
+            <Chip
+              size="small"
+              icon={<TranslateIcon sx={{ fontSize: 14 }} />}
+              label={group.language_label ?? SMS_LANGUAGE_LABELS[group.language] ?? group.language}
+              variant="outlined"
+              sx={{ fontSize: 11, height: 22 }}
+            />
+          </Tooltip>
           <Chip
             size="small"
             color={group.validation_status === "VALIDATED" ? "primary" : "warning"}

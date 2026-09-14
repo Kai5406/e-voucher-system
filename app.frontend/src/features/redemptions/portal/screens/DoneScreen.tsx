@@ -1,8 +1,9 @@
-﻿import { Box, Button, Chip, Divider, Stack, Typography } from "@mui/material";
+import { Box, Button, Chip, Divider, Stack, Typography } from "@mui/material";
 import CheckIcon from "@mui/icons-material/esm/Check";
 import RefreshIcon from "@mui/icons-material/esm/Refresh";
 import PrintIcon from "@mui/icons-material/esm/Print";
 import type { LookupResult } from "../types";
+import type { HandOverResult } from "../../types";
 
 const TYPE_LABEL: Record<string, string> = {
   FERTILIZER: "Fertilizer",
@@ -16,8 +17,16 @@ interface DoneScreenProps {
   dealerName?: string;
   /** Human who confirmed the redemption (signatory on the receipt). */
   confirmedBy?: { name: string; email?: string } | null;
+  /** What was just handed over — one transaction per input — and by whom. */
+  handOver?: HandOverResult | null;
   onNext: () => void;
 }
+
+const OFFICE_LABEL: Record<string, string> = {
+  CHAIRPERSON: "Chairperson",
+  SECRETARY: "Secretary",
+  TREASURER: "Treasurer",
+};
 
 function formatLong(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
@@ -35,9 +44,23 @@ export default function DoneScreen({
   redeemedAt,
   dealerName,
   confirmedBy,
+  handOver,
   onNext,
 }: DoneScreenProps) {
   const { voucher, farmer, package: pkg, season } = result;
+
+  // A hand-over that did not complete the voucher is the case the slip has to
+  // be clearest about: what went out the door now, and what the farmer is
+  // still owed and will come back for. The server says both.
+  const complete = handOver ? handOver.completes_voucher : true;
+  const handedOver = handOver?.redemptions ?? [];
+  const stillOwed = handOver?.remaining ?? [];
+  const collector =
+    handOver?.collected_by === "GROUP_LEADER" && handOver.collector
+      ? `${handOver.collector.full_name}${
+          handOver.collector.office_role ? ` (${OFFICE_LABEL[handOver.collector.office_role] ?? handOver.collector.office_role})` : ""
+        }`
+      : null;
 
   return (
     <Stack spacing={2.5} alignItems="center">
@@ -91,14 +114,17 @@ export default function DoneScreen({
               lineHeight: 1.2,
             }}
           >
-            Redemption complete
+            {complete ? "Redemption complete" : "Inputs handed over"}
           </Typography>
           <Typography sx={{ fontSize: 13.5, color: "text.secondary", maxWidth: 420 }}>
             Hand the inputs over to{" "}
             <Box component="span" sx={{ fontWeight: 700, color: "text.primary" }}>
-              {farmer?.full_name ?? "the farmer"}
+              {collector ?? farmer?.full_name ?? "the farmer"}
             </Box>{" "}
-            and confirm receipt. The voucher is now marked as redeemed.
+            and confirm receipt.{" "}
+            {complete
+              ? "The voucher is now marked as redeemed."
+              : "The voucher stays open for what is still owed."}
           </Typography>
         </Stack>
       </Box>
@@ -168,10 +194,10 @@ export default function DoneScreen({
                   mb: 0.75,
                 }}
               >
-                Items
+                {handOver ? "Handed over now" : "Items"}
               </Typography>
               <Stack spacing={0.5}>
-                {pkg.items.map((item, i) => (
+                {(handOver ? handedOver : pkg.items).map((item, i) => (
                   <Stack
                     key={i}
                     direction="row"
@@ -188,8 +214,40 @@ export default function DoneScreen({
                   </Stack>
                 ))}
               </Stack>
+              {stillOwed.length > 0 && (
+                <Box sx={{ mt: 1.5 }}>
+                  <Typography
+                    sx={{
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      letterSpacing: 0.5,
+                      textTransform: "uppercase",
+                      color: "warning.dark",
+                      mb: 0.75,
+                    }}
+                  >
+                    Still to collect
+                  </Typography>
+                  <Stack spacing={0.5}>
+                    {stillOwed.map((item) => (
+                      <Stack
+                        key={item.package_item_id}
+                        direction="row"
+                        justifyContent="space-between"
+                        sx={{ fontSize: 13, color: "text.secondary" }}
+                      >
+                        <Box component="span">{item.input_name}</Box>
+                        <Box component="span" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                          {item.quantity} {item.unit}
+                        </Box>
+                      </Stack>
+                    ))}
+                  </Stack>
+                </Box>
+              )}
             </Box>
           )}
+          {collector && <ReceiptRow label="Collected by" value={collector} />}
           <Divider sx={{ my: 0.5 }} />
           {season && <ReceiptRow label="Season" value={season.name} />}
           {dealerName && <ReceiptRow label="Dealer" value={dealerName} />}

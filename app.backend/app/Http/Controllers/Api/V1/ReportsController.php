@@ -34,7 +34,7 @@ class ReportsController extends Controller
             ->select('districts.name as district', 'districts.code as district_code', 'districts.vote_code')
             ->selectRaw('COUNT(DISTINCT groups.id) as groups_count')
             ->selectRaw('COUNT(DISTINCT farmers.id) as farmers_count')
-            ->selectRaw("COUNT(DISTINCT CASE WHEN vouchers.status IN ('ISSUED', 'REDEEMED') THEN vouchers.id END) as issued")
+            ->selectRaw("COUNT(DISTINCT CASE WHEN vouchers.status IN ('ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED') THEN vouchers.id END) as issued")
             ->selectRaw("COUNT(DISTINCT CASE WHEN vouchers.status = 'REDEEMED' THEN vouchers.id END) as redeemed")
             ->groupBy('districts.name', 'districts.code', 'districts.vote_code')
             ->orderBy('districts.name')
@@ -99,7 +99,7 @@ class ReportsController extends Controller
         $registered = (int) Farmer::query()->count();
         $validated = (int) Farmer::query()->where('validation_status', 'VALIDATED')->count();
 
-        $issuedQ = DB::table('vouchers')->whereIn('status', ['ISSUED', 'REDEEMED']);
+        $issuedQ = DB::table('vouchers')->whereIn('status', ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED']);
         $voucherFilter($issuedQ);
         $issued = (int) $issuedQ->count();
 
@@ -107,16 +107,21 @@ class ReportsController extends Controller
         $voucherFilter($redeemedQ);
         $redeemed = (int) $redeemedQ->count();
 
+        $partialQ = DB::table('vouchers')->where('status', 'PARTIALLY_REDEEMED');
+        $voucherFilter($partialQ);
+        $partial = (int) $partialQ->count();
+
         $stages = [
             ['key' => 'registered', 'label' => 'Registered', 'count' => $registered],
             ['key' => 'validated', 'label' => 'Validated', 'count' => $validated],
             ['key' => 'issued', 'label' => 'Vouchers issued', 'count' => $issued],
+            ['key' => 'partially_redeemed', 'label' => 'Partly collected', 'count' => $partial],
             ['key' => 'redeemed', 'label' => 'Redeemed', 'count' => $redeemed],
         ];
 
         // Per-package breakdown (within the season filter when given).
         $byType = DB::table('vouchers')
-            ->whereIn('status', ['ISSUED', 'REDEEMED'])
+            ->whereIn('status', ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED'])
             ->when($seasonId, fn ($q) => $q->where('season_id', $seasonId))
             ->select('package_type')
             ->selectRaw('COUNT(*) as issued')
@@ -173,7 +178,10 @@ class ReportsController extends Controller
                 'districts.name as district',
                 'agro_dealers.accreditation_status',
             )
+            // One redemption row is one input handed over, so a dealer's
+            // volume is two numbers: transactions and vouchers served.
             ->selectRaw('COUNT(redemptions.id) as redemptions_count')
+            ->selectRaw('COUNT(DISTINCT redemptions.voucher_id) as vouchers_count')
             ->selectRaw('MIN(redemptions.redeemed_at) as first_redemption')
             ->selectRaw('MAX(redemptions.redeemed_at) as last_redemption')
             ->groupBy(
@@ -193,6 +201,7 @@ class ReportsController extends Controller
                 'district' => (string) ($row->district ?? ''),
                 'accreditation_status' => (string) $row->accreditation_status,
                 'redemptions' => (int) $row->redemptions_count,
+                'vouchers' => (int) $row->vouchers_count,
                 'first_redemption' => $row->first_redemption,
                 'last_redemption' => $row->last_redemption,
             ])
@@ -206,6 +215,7 @@ class ReportsController extends Controller
                 'totals' => [
                     'dealers' => $rows->count(),
                     'redemptions' => $total,
+                    'vouchers' => (int) $rows->sum('vouchers'),
                 ],
                 'top' => $total > 0 ? $top : null,
                 'rows' => $rows,

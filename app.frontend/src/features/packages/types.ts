@@ -21,6 +21,9 @@ export interface PackageRecord {
   name: string;
   type: PackageType;
   is_active: boolean;
+  allows_partial_redemption: boolean;
+  /** True once a voucher has been issued against it — the inputs are then frozen. */
+  has_vouchers?: boolean;
   items?: PackageItemRecord[];
   created_at: string;
   updated_at: string;

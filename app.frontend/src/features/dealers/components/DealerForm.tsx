@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -7,6 +7,7 @@ import {
   Alert,
   Autocomplete,
   Box,
+  Button,
   Chip,
   Stack,
   TextField,
@@ -15,6 +16,7 @@ import {
 import InfoOutlinedIcon from "@mui/icons-material/esm/InfoOutlined";
 import StoreIcon from "@mui/icons-material/esm/Store";
 import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
+import MyLocationIcon from "@mui/icons-material/esm/MyLocation";
 import PhoneAndroidIcon from "@mui/icons-material/esm/PhoneAndroid";
 import DialpadIcon from "@mui/icons-material/esm/Dialpad";
 import VerifiedIcon from "@mui/icons-material/esm/Verified";
@@ -62,9 +64,37 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
       device_type: "SMARTPHONE",
       accreditation_status: "PENDING",
       user_id: "",
+      gps_lat: "",
+      gps_lng: "",
       ...defaultValues,
     },
   });
+
+  // Browser geolocation fills the pin when the admin is standing in the shop —
+  // the common case at accreditation. Typed coordinates remain the fallback
+  // for a desk far from the shop.
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState<string | null>(null);
+  const useMyLocation = () => {
+    if (!("geolocation" in navigator)) {
+      setLocateError("This browser cannot read a location.");
+      return;
+    }
+    setLocating(true);
+    setLocateError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setValue("gps_lat", pos.coords.latitude.toFixed(6), { shouldDirty: true, shouldValidate: true });
+        setValue("gps_lng", pos.coords.longitude.toFixed(6), { shouldDirty: true, shouldValidate: true });
+        setLocating(false);
+      },
+      () => {
+        setLocateError("Could not read a location. Type the coordinates instead.");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  };
 
   // Linkable users = DEALER-type accounts that can actually redeem.
   //
@@ -187,6 +217,41 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
               epa_id: errors.epa_id?.message,
             }}
           />
+
+          <FieldGrid>
+            <FormField label="Latitude" error={errors.gps_lat?.message} hint="The shop's GPS point, e.g. -13.9626">
+              <TextField
+                {...register("gps_lat")}
+                size="small"
+                fullWidth
+                placeholder="-13.962600"
+                inputProps={{ inputMode: "decimal" }}
+              />
+            </FormField>
+            <FormField label="Longitude" error={errors.gps_lng?.message} hint="e.g. 33.7741">
+              <TextField
+                {...register("gps_lng")}
+                size="small"
+                fullWidth
+                placeholder="33.774100"
+                inputProps={{ inputMode: "decimal" }}
+              />
+            </FormField>
+          </FieldGrid>
+          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 1 }}>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<MyLocationIcon />}
+              onClick={useMyLocation}
+              disabled={locating}
+            >
+              {locating ? "Reading location…" : "Use my location"}
+            </Button>
+            {locateError && (
+              <Typography sx={{ fontSize: 12, color: "error.main" }}>{locateError}</Typography>
+            )}
+          </Stack>
         </FormSection>
 
         <FormSection

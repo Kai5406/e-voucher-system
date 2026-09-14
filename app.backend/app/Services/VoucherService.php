@@ -208,9 +208,15 @@ class VoucherService
     {
         if ($voucher->status !== 'ISSUED') {
             throw ValidationException::withMessages([
-                'status' => $voucher->status === 'REDEEMED'
-                    ? 'This voucher has already been redeemed and cannot be cancelled.'
-                    : "This voucher is {$voucher->status} and cannot be cancelled.",
+                'status' => match ($voucher->status) {
+                    'REDEEMED' => 'This voucher has already been redeemed and cannot be cancelled.',
+                    // Inputs have been handed over against it. Cancelling now
+                    // would free the entitlement while the farmer holds the
+                    // first bag — the outstanding inputs are collected or
+                    // they lapse, but the voucher is not withdrawn.
+                    'PARTIALLY_REDEEMED' => 'Part of this voucher has already been collected, so it cannot be cancelled.',
+                    default => "This voucher is {$voucher->status} and cannot be cancelled.",
+                },
             ]);
         }
 

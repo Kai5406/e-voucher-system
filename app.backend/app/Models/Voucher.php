@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
@@ -25,6 +26,17 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Voucher extends Model
 {
+    public const STATUS_ISSUED = 'ISSUED';
+
+    /** Some inputs collected, at least one still outstanding. */
+    public const STATUS_PARTIALLY_REDEEMED = 'PARTIALLY_REDEEMED';
+
+    public const STATUS_REDEEMED = 'REDEEMED';
+
+    public const STATUS_CANCELLED = 'CANCELLED';
+
+    public const STATUS_EXPIRED = 'EXPIRED';
+
     use HasFactory, HasUuids;
 
     /**
@@ -64,8 +76,25 @@ class Voucher extends Model
         return $this->belongsTo(User::class, 'allocated_by_id');
     }
 
-    public function redemption(): HasOne
+    /**
+     * Every input handed over against this voucher, in the order it happened.
+     * One row per package item: as many rows as the package has items once it
+     * is fully collected, however many visits that took.
+     */
+    public function redemptions(): HasMany
     {
-        return $this->hasOne(Redemption::class);
+        return $this->hasMany(Redemption::class)->orderBy('redeemed_at')->orderBy('id');
+    }
+
+    /** The most recent hand-over — what a slip or a list row shows. */
+    public function latestRedemption(): HasOne
+    {
+        return $this->hasOne(Redemption::class)->latestOfMany('redeemed_at');
+    }
+
+    /** Live from the entitlement's point of view: ISSUED or part-collected. */
+    public function isOpen(): bool
+    {
+        return in_array($this->status, [self::STATUS_ISSUED, self::STATUS_PARTIALLY_REDEEMED], true);
     }
 }

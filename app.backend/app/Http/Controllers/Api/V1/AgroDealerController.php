@@ -30,7 +30,7 @@ class AgroDealerController extends Controller
     private function filteredQuery(Request $request): Builder
     {
         $query = AgroDealer::query()
-            ->with(['user', 'district', 'epa']);
+            ->with(['user', 'district.region', 'epa']);
 
         if ($search = $request->query('search')) {
             $like = '%'.$search.'%';
@@ -90,20 +90,20 @@ class AgroDealerController extends Controller
     {
         $dealer = $this->dealers->create($request->validated(), $request->user());
 
-        return AgroDealerResource::make($dealer->load(['user', 'district', 'epa']))
+        return AgroDealerResource::make($dealer->load(['user', 'district.region', 'epa']))
             ->response()
             ->setStatusCode(201);
     }
 
     public function show(AgroDealer $agroDealer): AgroDealerResource
     {
-        return AgroDealerResource::make($agroDealer->load(['user', 'district', 'epa']));
+        return AgroDealerResource::make($agroDealer->load(['user', 'district.region', 'epa']));
     }
 
     public function update(UpdateAgroDealerRequest $request, AgroDealer $agroDealer): AgroDealerResource
     {
         return AgroDealerResource::make(
-            $this->dealers->update($agroDealer, $request->validated())->load(['user', 'district', 'epa'])
+            $this->dealers->update($agroDealer, $request->validated())->load(['user', 'district.region', 'epa'])
         );
     }
 

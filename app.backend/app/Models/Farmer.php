@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SmsLanguage;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'full_name',
     'national_id',
     'phone',
+    'language',
     'gender',
     'age',
     'household_size',
@@ -45,6 +47,7 @@ class Farmer extends Model
     protected function casts(): array
     {
         return [
+            'language' => SmsLanguage::class,
             'age' => 'integer',
             'household_size' => 'integer',
             'farm_size_ha' => 'float',
@@ -56,6 +59,18 @@ class Farmer extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
+    }
+
+    /**
+     * The language this farmer is texted in: their own if one was set, else
+     * the group's, else English. A farmer with no group and no preference is
+     * the only way to land on the fallback.
+     */
+    public function smsLanguage(): SmsLanguage
+    {
+        return $this->language
+            ?? $this->group?->language
+            ?? SmsLanguage::fallback();
     }
 
     public function traditionalAuthority(): BelongsTo

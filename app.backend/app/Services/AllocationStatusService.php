@@ -38,7 +38,7 @@ class AllocationStatusService
         $rows = DB::table('vouchers')
             ->whereIn('farmer_id', $farmerIds)
             ->where('season_id', $activeSeasonId)
-            ->whereIn('status', ['ISSUED', 'REDEEMED'])
+            ->whereIn('status', VoucherEligibilityService::ACTIVE_STATUSES)
             ->get(['farmer_id', 'package_type']);
 
         $covered = [];

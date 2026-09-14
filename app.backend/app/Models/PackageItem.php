@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['package_id', 'input_name', 'unit', 'quantity', 'order'])]
 class PackageItem extends Model
@@ -27,5 +28,11 @@ class PackageItem extends Model
     public function package(): BelongsTo
     {
         return $this->belongsTo(Package::class);
+    }
+
+    /** Every time this input was handed over, across all vouchers. */
+    public function redemptions(): HasMany
+    {
+        return $this->hasMany(Redemption::class);
     }
 }

@@ -44,6 +44,7 @@ export default function ScanScreen({
       {dashboard && (
         <TodayStrip
           count={dashboard.today.count}
+          vouchers={dashboard.today.vouchers}
           byType={dashboard.today.by_package_type}
           district={dashboard.dealer?.district}
         />

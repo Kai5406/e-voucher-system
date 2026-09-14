@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreRedemptionRequest;
+use App\Http\Resources\HandOverResource;
 use App\Http\Resources\RedemptionResource;
 use App\Models\Redemption;
 use App\Services\Auditor;
@@ -30,8 +31,10 @@ class RedemptionController extends Controller
     {
         $query = Redemption::query()->with([
             'voucher.farmer.group.district',
+            'voucher.farmer.group.epa',
             'agroDealer.district',
             'redeemedBy',
+            'collector',
         ]);
 
         if ($search = $request->query('search')) {
@@ -81,18 +84,24 @@ class RedemptionController extends Controller
         return RedemptionResource::collection($query->paginate($perPage));
     }
 
+    /**
+     * Hand over one or more inputs. Writes one redemption per input and
+     * answers with all of them, plus the voucher and what is still owed.
+     */
     public function store(StoreRedemptionRequest $request): JsonResponse
     {
-        $redemption = $this->redemptions->redeem($request->validated(), $request->user());
+        $handOver = $this->redemptions->redeem($request->validated(), $request->user());
 
-        return RedemptionResource::make($redemption->load(['voucher', 'agroDealer', 'redeemedBy']))
+        // A replayed `client_reference` returns the original rows: 200, not
+        // 201, so a retrying dealer app can tell "already done" from "done".
+        return HandOverResource::make($handOver)
             ->response()
-            ->setStatusCode(201);
+            ->setStatusCode($handOver->replayed ? 200 : 201);
     }
 
     public function show(Redemption $redemption): RedemptionResource
     {
-        return RedemptionResource::make($redemption->load(['voucher', 'agroDealer', 'redeemedBy']));
+        return RedemptionResource::make($redemption->load(['voucher.farmer', 'agroDealer', 'redeemedBy', 'collector']));
     }
 
     /**
@@ -112,6 +121,13 @@ class RedemptionController extends Controller
             'Dealer shop' => fn (Redemption $r) => $r->agroDealer?->shop_name,
             'Dealer code' => fn (Redemption $r) => $r->agroDealer?->shop_code,
             'Dealer district' => fn (Redemption $r) => $r->agroDealer?->district?->name,
+            'Input' => fn (Redemption $r) => $r->input_name,
+            'Unit' => fn (Redemption $r) => $r->unit,
+            'Quantity' => fn (Redemption $r) => $r->quantity,
+            'Completes voucher' => fn (Redemption $r) => $r->completes_voucher ? 'yes' : 'no',
+            'Collected by' => fn (Redemption $r) => $r->collected_by === Redemption::COLLECTED_BY_GROUP_LEADER
+                ? trim(($r->collector?->full_name ?? 'group leader').' ('.strtolower((string) $r->collector?->office_role).')')
+                : 'farmer',
             'Confirmed by' => fn (Redemption $r) => $r->redeemedBy?->name,
             'Confirmed by (email)' => fn (Redemption $r) => $r->redeemedBy?->email,
             'Channel' => fn (Redemption $r) => $r->channel,

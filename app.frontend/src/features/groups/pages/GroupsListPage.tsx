@@ -16,16 +16,17 @@ import ExportButton from "../../../components/resource/ExportButton";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { deleteGroup, exportGroupsCsv, pageGroups } from "../api";
-import { OFFICE_ROLE_LABEL, OFFICE_ROLE_ORDER } from "../types";
-import type { GroupRecord } from "../types";
+import { GROUP_TYPE_LABELS, OFFICE_ROLE_LABEL, OFFICE_ROLE_ORDER } from "../types";
+import type { GroupRecord, GroupType } from "../types";
 
 const FILTERS: FilterDef[] = [
   {
     key: "type",
     label: "Type",
     options: [
-      { value: "CLUB", label: "Club" },
-      { value: "COOP", label: "Cooperative" },
+      { value: "CLUB", label: GROUP_TYPE_LABELS.CLUB },
+      { value: "COOP", label: GROUP_TYPE_LABELS.COOP },
+      { value: "ASSOCIATION", label: GROUP_TYPE_LABELS.ASSOCIATION },
     ],
   },
   {
@@ -114,7 +115,7 @@ export default function GroupsListPage() {
       renderCell: (params) => (
         <Chip
           size="small"
-          label={params.value === "COOP" ? "Cooperative" : "Club"}
+          label={GROUP_TYPE_LABELS[params.value as GroupType] ?? params.value}
           variant="outlined"
           sx={{ fontSize: 11, height: 22 }}
         />

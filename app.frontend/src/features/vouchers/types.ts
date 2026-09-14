@@ -1,4 +1,4 @@
-export type VoucherStatus = "ISSUED" | "REDEEMED" | "CANCELLED" | "EXPIRED";
+export type VoucherStatus = "ISSUED" | "PARTIALLY_REDEEMED" | "REDEEMED" | "CANCELLED" | "EXPIRED";
 export type VoucherPackageType = "FERTILIZER" | "SEEDS" | "COMBO";
 
 export interface VoucherRefs {
@@ -8,8 +8,24 @@ export interface VoucherRefs {
   season?: { id: string; name: string; year: number };
 }
 
+/** One input handed over against the voucher — one transaction. */
+export interface VoucherCollection {
+  id: string;
+  package_item_id: string;
+  input_name: string;
+  unit: string;
+  quantity: number;
+  redeemed_at: string | null;
+  completes_voucher: boolean;
+  collected_by: "FARMER" | "GROUP_LEADER";
+  collector: { full_name: string; office_role: string | null } | null;
+  dealer: { shop_name: string; shop_code: string } | null;
+}
+
 export interface VoucherRecord extends VoucherRefs {
   id: string;
+  /** Every input handed over, oldest first — one per input. Present on the show endpoint only. */
+  redemptions?: VoucherCollection[];
   voucher_code: string;
   qr_payload: string | null;
   season_id: string;

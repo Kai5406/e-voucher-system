@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\SmsLanguage;
 use App\Http\Requests\Api\V1\Concerns\ReplaysClientReference;
 use App\Models\Farmer;
 use App\Models\Group;
+use App\Rules\NationalId;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -24,6 +26,17 @@ class StoreFarmerRequest extends FormRequest
     protected function replayModel(): string
     {
         return Farmer::class;
+    }
+
+    /**
+     * Upper-case the national ID before validation so the unique check, the
+     * replay lookup and the stored value all see the same string.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('national_id')) {
+            $this->merge(['national_id' => NationalId::normalise($this->input('national_id'))]);
+        }
     }
 
     /**
@@ -69,10 +82,12 @@ class StoreFarmerRequest extends FormRequest
             'national_id' => [
                 'required',
                 'string',
-                'max:64',
+                new NationalId,
                 Rule::unique('farmers', 'national_id')->ignore($this->replayKey()),
             ],
             'phone' => ['required', 'string', 'max:32'],
+            // Empty means "as the group" — the common case.
+            'language' => ['nullable', 'string', Rule::enum(SmsLanguage::class)],
             'gender' => ['required', 'string', 'in:M,F'],
             'age' => ['required', 'integer', 'min:0', 'max:120'],
             'household_size' => ['required', 'integer', 'min:1', 'max:50'],

@@ -1,10 +1,14 @@
 import { api } from "../../lib/api";
 import { downloadFile, todayStamp } from "../../lib/download";
-import type { RedemptionRecord } from "./types";
+import type { HandOverResult, RedemptionRecord } from "./types";
 import type { VoucherRecord } from "../vouchers/types";
 
 export interface RedemptionPayload {
   voucher_id: string;
+  /** Package item ids to hand over now. Omitted = everything still outstanding. */
+  items?: string[];
+  collected_by?: "FARMER" | "GROUP_LEADER";
+  collected_by_farmer_id?: string;
   agro_dealer_id?: string;
   channel?: "WEB" | "USSD" | "APP";
   notes?: string;
@@ -55,7 +59,7 @@ export async function lookupVoucher(code: string): Promise<VoucherRecord> {
   return data.data;
 }
 
-export async function redeemVoucher(payload: RedemptionPayload): Promise<RedemptionRecord> {
-  const { data } = await api.post<{ data: RedemptionRecord }>("/v1/redemptions", payload);
+export async function redeemVoucher(payload: RedemptionPayload): Promise<HandOverResult> {
+  const { data } = await api.post<{ data: HandOverResult }>("/v1/redemptions", payload);
   return data.data;
 }

@@ -20,6 +20,7 @@ import type { VoucherPackageType, VoucherRecord, VoucherStatus } from "../types"
 
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   ISSUED: "Issued",
+  PARTIALLY_REDEEMED: "Partly collected",
   REDEEMED: "Redeemed",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
@@ -27,6 +28,7 @@ const STATUS_LABEL: Record<VoucherStatus, string> = {
 
 const STATUS_COLOR: Record<VoucherStatus, "default" | "primary" | "success" | "warning" | "error"> = {
   ISSUED: "primary",
+  PARTIALLY_REDEEMED: "warning",
   REDEEMED: "success",
   CANCELLED: "default",
   EXPIRED: "warning",
@@ -50,6 +52,7 @@ const FILTERS: FilterDef[] = [
     label: "Status",
     options: [
       { value: "ISSUED", label: "Issued" },
+      { value: "PARTIALLY_REDEEMED", label: "Partly collected" },
       { value: "REDEEMED", label: "Redeemed" },
       { value: "CANCELLED", label: "Cancelled" },
       { value: "EXPIRED", label: "Expired" },

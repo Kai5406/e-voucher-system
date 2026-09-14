@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -33,9 +33,20 @@ interface PackageFormProps {
   defaultValues: Partial<PackageFormValues>;
   submitLabel: string;
   onSubmit: (values: PackageFormValues) => Promise<void>;
+  /**
+   * True once a voucher has been issued against this package. The inputs are
+   * then what farmers were promised and what redemptions record — the server
+   * refuses to change them, so the form does not offer to.
+   */
+  itemsFrozen?: boolean;
 }
 
-export default function PackageForm({ defaultValues, submitLabel, onSubmit }: PackageFormProps) {
+export default function PackageForm({
+  defaultValues,
+  submitLabel,
+  onSubmit,
+  itemsFrozen = false,
+}: PackageFormProps) {
   const navigate = useNavigate();
   const [seasons, setSeasons] = useState<SeasonRecord[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
@@ -54,6 +65,7 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
       name: "",
       type: "FERTILIZER",
       is_active: true,
+      allows_partial_redemption: false,
       items: [{ input_name: "", unit: "kg", quantity: 0 }],
       ...defaultValues,
     },
@@ -233,6 +245,48 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
                 </Box>
               )}
             />
+            <Controller
+              control={control}
+              name="allows_partial_redemption"
+              render={({ field }) => (
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 1.5,
+                    px: 2,
+                    py: 1.5,
+                    borderRadius: 1.5,
+                    border: 1,
+                    borderColor: field.value ? "rgba(0,110,182,0.30)" : "divider",
+                    bgcolor: field.value ? "rgba(0,110,182,0.05)" : "background.paper",
+                  }}
+                >
+                  <Box>
+                    <Typography
+                      sx={{
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        color: field.value ? "primary.dark" : "text.primary",
+                      }}
+                    >
+                      {field.value ? "Can be collected over several visits" : "Collected in one visit"}
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25 }}>
+                      {field.value
+                        ? "A farmer can take one input now and the rest later. Each visit is recorded, and the farmer is texted what is still owed."
+                        : "Every input is handed over at once. The dealer cannot hand over part of the package."}
+                    </Typography>
+                  </Box>
+                  <Switch
+                    checked={Boolean(field.value)}
+                    onChange={(_, value) => field.onChange(value)}
+                    color="primary"
+                  />
+                </Box>
+              )}
+            />
           </Stack>
         </FormSection>
 
@@ -241,6 +295,13 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
           title="Inputs in this package"
           description="What dealers physically hand over to a farmer when a voucher is redeemed."
         >
+          {itemsFrozen && (
+            <Alert severity="info" sx={{ mb: 1.5, fontSize: 12.5 }}>
+              Vouchers have been issued against this package, so its inputs cannot change — they are
+              what farmers were promised and what redemptions record. Create a new package for a
+              different set of inputs.
+            </Alert>
+          )}
           {errors.items?.message && (
             <Typography sx={{ fontSize: 12.5, color: "error.main", mb: 1 }}>
               {errors.items.message}
@@ -269,6 +330,7 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
                   placeholder="Input name (e.g. NPK 23-21-0)"
                   fullWidth
                   {...register(`items.${index}.input_name` as const)}
+                  disabled={itemsFrozen}
                   error={Boolean(errors.items?.[index]?.input_name)}
                   helperText={errors.items?.[index]?.input_name?.message}
                 />
@@ -278,6 +340,7 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
                   placeholder="Unit"
                   fullWidth
                   {...register(`items.${index}.unit` as const)}
+                  disabled={itemsFrozen}
                   error={Boolean(errors.items?.[index]?.unit)}
                   helperText={errors.items?.[index]?.unit?.message}
                 />
@@ -289,6 +352,7 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
                   fullWidth
                   inputProps={{ step: 0.01, min: 0 }}
                   {...register(`items.${index}.quantity` as const, { valueAsNumber: true })}
+                  disabled={itemsFrozen}
                   error={Boolean(errors.items?.[index]?.quantity)}
                   helperText={errors.items?.[index]?.quantity?.message}
                 />
@@ -296,7 +360,7 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
                   aria-label="Remove input"
                   size="small"
                   color="error"
-                  disabled={fields.length === 1}
+                  disabled={fields.length === 1 || itemsFrozen}
                   onClick={() => remove(index)}
                   sx={{ mt: 0.5 }}
                 >
@@ -312,6 +376,7 @@ export default function PackageForm({ defaultValues, submitLabel, onSubmit }: Pa
             color="inherit"
             startIcon={<AddIcon sx={{ fontSize: 16 }} />}
             onClick={() => append({ input_name: "", unit: "kg", quantity: 0 })}
+            disabled={itemsFrozen}
             sx={{ mt: 1.5 }}
           >
             Add input

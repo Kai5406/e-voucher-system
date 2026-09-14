@@ -44,6 +44,7 @@ export default function GroupEditPage() {
         defaultValues={{
           name: group.name,
           type: group.type,
+          language: group.language ?? "ny",
           district_id: group.district_id ?? "",
           epa_id: group.epa_id ?? "",
           status: group.status,

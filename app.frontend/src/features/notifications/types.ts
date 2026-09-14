@@ -32,6 +32,15 @@ export type SmsDeliveryState =
 
 export type SmsLanguage = "en" | "ny" | "tum";
 
+/** Display names for the languages a beneficiary can be texted in. */
+export const SMS_LANGUAGE_LABELS: Record<SmsLanguage, string> = {
+  en: "English",
+  ny: "Chichewa",
+  tum: "Tumbuka",
+};
+
+export const SMS_LANGUAGES: SmsLanguage[] = ["ny", "tum", "en"];
+
 export interface OutboxMessageRecord {
   id: string;
   template_code: string;

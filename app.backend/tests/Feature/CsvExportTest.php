@@ -75,7 +75,7 @@ function seedExportFixture(): array
         'type' => 'COMBO',
         'is_active' => true,
     ]);
-    PackageItem::create([
+    $npk = PackageItem::create([
         'package_id' => $package->id,
         'input_name' => 'NPK',
         'unit' => 'kg',
@@ -108,8 +108,13 @@ function seedExportFixture(): array
 
     Redemption::create([
         'voucher_id' => $voucher->id,
+        'package_item_id' => $npk->id,
+        'input_name' => $npk->input_name,
+        'unit' => $npk->unit,
+        'quantity' => $npk->quantity,
         'agro_dealer_id' => $dealer->id,
         'redeemed_by_user_id' => $dealerUser->id,
+        'completes_voucher' => true,
         'channel' => 'WEB',
         'redeemed_at' => now(),
     ]);
@@ -160,7 +165,9 @@ test('redemptions export contains the redemption row', function () {
 
     expect($body)->toContain('Voucher code')
         ->and($body)->toContain('VCH-ABC123')
-        ->and($body)->toContain('Phiri Agro Supplies');
+        ->and($body)->toContain('Phiri Agro Supplies')
+        ->and($body)->toContain('Input')
+        ->and($body)->toContain('NPK');
 });
 
 test('groups export contains the group row', function () {

@@ -18,7 +18,7 @@ class PackageController extends Controller
     public function index(): AnonymousResourceCollection
     {
         return PackageResource::collection(
-            Package::query()->with(['season', 'items'])->latest()->get()
+            Package::query()->with(['season', 'items'])->withCount('vouchers')->latest()->get()
         );
     }
 
@@ -33,7 +33,7 @@ class PackageController extends Controller
 
     public function show(Package $package): PackageResource
     {
-        return PackageResource::make($package->load(['season', 'items']));
+        return PackageResource::make($package->load(['season', 'items'])->loadCount('vouchers'));
     }
 
     public function update(UpdatePackageRequest $request, Package $package): PackageResource

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SmsLanguage;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'group_code',
     'name',
     'type',
+    'language',
     'district_id',
     'epa_id',
     'gps_lat',
@@ -46,6 +48,7 @@ class Group extends Model
     protected function casts(): array
     {
         return [
+            'language' => SmsLanguage::class,
             'gps_lat' => 'float',
             'gps_lng' => 'float',
             'max_members' => 'integer',

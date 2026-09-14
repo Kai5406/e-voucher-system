@@ -4,12 +4,12 @@ import axios from "axios";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { redeemVoucher } from "../api";
-import type { RedemptionUserRef } from "../types";
+import type { HandOverResult, RedemptionUserRef } from "../types";
 import { getDealerDashboard, lookupVoucherRich } from "../portal/api";
 import type { DealerDashboard, LookupResult } from "../portal/types";
 import FlowStepper, { type FlowStep } from "../portal/components/FlowStepper";
 import ScanScreen from "../portal/screens/ScanScreen";
-import ReviewScreen from "../portal/screens/ReviewScreen";
+import ReviewScreen, { type RedemptionChoice } from "../portal/screens/ReviewScreen";
 import DoneScreen from "../portal/screens/DoneScreen";
 import UnlinkedDealerScreen from "../portal/screens/UnlinkedDealerScreen";
 
@@ -41,6 +41,7 @@ export default function RedemptionPortalPage() {
   const [redeemError, setRedeemError] = useState<string | null>(null);
   const [redeemedAt, setRedeemedAt] = useState<string | null>(null);
   const [confirmedBy, setConfirmedBy] = useState<RedemptionUserRef | null>(null);
+  const [handOver, setHandOver] = useState<HandOverResult | null>(null);
   const [dashboard, setDashboard] = useState<DealerDashboard | null>(null);
 
   const loadDashboard = useCallback(async () => {
@@ -64,6 +65,7 @@ export default function RedemptionPortalPage() {
     setRedeemError(null);
     setRedeemedAt(null);
     setConfirmedBy(null);
+    setHandOver(null);
   };
 
   const onLookup = async () => {
@@ -92,24 +94,34 @@ export default function RedemptionPortalPage() {
     }
   };
 
-  const onConfirm = async () => {
+  const onConfirm = async (choice: RedemptionChoice) => {
     if (!result) return;
     setRedeemBusy(true);
     setRedeemError(null);
     try {
-      const redemption = await redeemVoucher({ voucher_id: result.voucher.id });
-      setRedeemedAt(redemption.redeemed_at);
+      const done = await redeemVoucher({
+        voucher_id: result.voucher.id,
+        items: choice.items,
+        collected_by: choice.collected_by,
+        collected_by_farmer_id: choice.collected_by_farmer_id,
+      });
+      setHandOver(done);
+      setRedeemedAt(done.redeemed_at ?? new Date().toISOString());
       // Stakeholder requirement: receipt names the human who confirmed the
       // redemption. Prefer the server-returned `redeemed_by` (matches what's
       // persisted in audit), fall back to the auth context user.
       setConfirmedBy(
-        redemption.redeemed_by ??
+        done.redeemed_by ??
           (user ? { id: user.id, name: user.name, email: user.email } : null),
       );
       setStep("done");
-      toast.success("Voucher redeemed.", {
-        description: `${result.voucher.code} · ${result.farmer?.full_name ?? ""}`.trim(),
-      });
+      const n = done.redemptions.length;
+      toast.success(
+        done.completes_voucher
+          ? `Voucher redeemed — ${n} input${n === 1 ? "" : "s"} handed over.`
+          : `${n} input${n === 1 ? "" : "s"} handed over — voucher still open.`,
+        { description: `${result.voucher.code} · ${result.farmer?.full_name ?? ""}`.trim() },
+      );
       void loadDashboard();
     } catch (err) {
       if (axios.isAxiosError(err)) {
@@ -182,7 +194,7 @@ export default function RedemptionPortalPage() {
         <ReviewScreen
           result={result}
           onBack={reset}
-          onConfirm={() => void onConfirm()}
+          onConfirm={(choice) => void onConfirm(choice)}
           busy={redeemBusy}
           error={redeemError}
         />
@@ -194,6 +206,7 @@ export default function RedemptionPortalPage() {
           redeemedAt={redeemedAt}
           dealerName={dashboard?.dealer?.shop_name}
           confirmedBy={confirmedBy}
+          handOver={handOver}
           onNext={reset}
         />
       )}

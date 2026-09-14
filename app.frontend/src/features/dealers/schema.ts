@@ -8,7 +8,18 @@ export interface DealerFormValues {
   device_type: "SMARTPHONE" | "USSD";
   accreditation_status: "PENDING" | "ACCREDITED" | "REVOKED";
   user_id: string;
+  /** Kept as text in the form so a half-typed "-13." does not fight the parser. */
+  gps_lat: string;
+  gps_lng: string;
 }
+
+const coordinate = (min: number, max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => v === "" || (!Number.isNaN(Number(v)) && Number(v) >= min && Number(v) <= max), {
+      message: `${label} must be a number between ${min} and ${max}`,
+    });
 
 export function dealerSchema() {
   return z.object({
@@ -19,5 +30,12 @@ export function dealerSchema() {
     device_type: z.enum(["SMARTPHONE", "USSD"]),
     accreditation_status: z.enum(["PENDING", "ACCREDITED", "REVOKED"]),
     user_id: z.string(),
-  });
+    gps_lat: coordinate(-90, 90, "Latitude"),
+    gps_lng: coordinate(-180, 180, "Longitude"),
+  })
+    // Either both or neither: a latitude on its own is not a place.
+    .refine((v) => (v.gps_lat === "") === (v.gps_lng === ""), {
+      message: "Enter both latitude and longitude, or leave both empty",
+      path: ["gps_lng"],
+    });
 }

@@ -41,6 +41,27 @@ class VoucherResource extends JsonResource
                 'full_name' => $this->farmer->full_name,
                 'farmer_code' => $this->farmer->farmer_code,
             ]),
+            // Each input handed over against this voucher, in order — one
+            // row per item, however many visits it took. Only on the show
+            // endpoint, where the officer is looking at one voucher.
+            'redemptions' => $this->whenLoaded('redemptions', fn () => $this->redemptions->map(fn ($row) => [
+                'id' => $row->id,
+                'package_item_id' => $row->package_item_id,
+                'input_name' => $row->input_name,
+                'unit' => $row->unit,
+                'quantity' => $row->quantity,
+                'redeemed_at' => $row->redeemed_at,
+                'completes_voucher' => (bool) $row->completes_voucher,
+                'collected_by' => $row->collected_by,
+                'collector' => $row->relationLoaded('collector') && $row->collector ? [
+                    'full_name' => $row->collector->full_name,
+                    'office_role' => $row->collector->office_role,
+                ] : null,
+                'dealer' => $row->relationLoaded('agroDealer') && $row->agroDealer ? [
+                    'shop_name' => $row->agroDealer->shop_name,
+                    'shop_code' => $row->agroDealer->shop_code,
+                ] : null,
+            ])->values()->all()),
             'group' => $this->whenLoaded('group', fn () => [
                 'id' => $this->group->id,
                 'name' => $this->group->name,

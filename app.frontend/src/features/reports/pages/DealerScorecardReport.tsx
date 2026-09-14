@@ -52,9 +52,9 @@ export default function DealerScorecardReport() {
   const { totals, top, rows } = data;
   const headline =
     totals.redemptions > 0 && top
-      ? `${fmt(totals.dealers)} dealers redeemed ${fmt(totals.redemptions)} vouchers — ${top.shop_name} leads with ${fmt(top.redemptions)}.`
+      ? `${fmt(totals.dealers)} dealers handed over ${fmt(totals.redemptions)} inputs on ${fmt(totals.vouchers)} vouchers — ${top.shop_name} leads with ${fmt(top.redemptions)}.`
       : `${fmt(totals.dealers)} dealers registered — no redemptions yet.`;
-  const subhead = "Ranked by redemption volume across all seasons.";
+  const subhead = "Ranked by inputs handed over across all seasons. Every input is one transaction.";
 
   const max = rows[0]?.redemptions ?? 0;
   const sorted = [...rows];
@@ -88,8 +88,19 @@ export default function DealerScorecardReport() {
       csv: (r) => r.accreditation_status,
     },
     {
+      key: "vouchers",
+      header: "Vouchers",
+      align: "right",
+      render: (r) => (
+        <Typography sx={{ fontSize: 13, fontVariantNumeric: "tabular-nums", color: "text.secondary" }}>
+          {fmt(r.vouchers)}
+        </Typography>
+      ),
+      csv: (r) => r.vouchers,
+    },
+    {
       key: "redemptions",
-      header: "Redemptions",
+      header: "Inputs handed over",
       align: "right",
       render: (r) => {
         const pct = max > 0 ? Math.max(2, Math.round((r.redemptions / max) * 100)) : 0;

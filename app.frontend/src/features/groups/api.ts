@@ -1,10 +1,12 @@
 import { api } from "../../lib/api";
 import { downloadFile, todayStamp } from "../../lib/download";
-import type { GroupRecord } from "./types";
+import type { GroupRecord, GroupType } from "./types";
+import type { SmsLanguage } from "../notifications/types";
 
 export interface GroupPayload {
   name: string;
-  type: "CLUB" | "COOP";
+  type: GroupType;
+  language?: SmsLanguage;
   district_id: string;
   epa_id: string;
   status?: "ACTIVE" | "SUSPENDED";

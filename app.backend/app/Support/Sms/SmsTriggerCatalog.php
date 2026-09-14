@@ -41,6 +41,7 @@ class SmsTriggerCatalog
     {
         $farmerName = ['description' => "The beneficiary's first name", 'sample' => 'John'];
         $voucherCode = ['description' => 'The voucher code the beneficiary presents at the shop', 'sample' => 'V-7QK4M2'];
+        $collectedBy = '"you", or the name and office of the group leader who collected for the farmer';
 
         return [
             'VOUCHER_ISSUED' => [
@@ -70,13 +71,36 @@ class SmsTriggerCatalog
                 'description' => 'Sent immediately after a redemption. This is the beneficiary\'s only chance to '
                     .'notice a redemption they did not authorise, so it must name the shop — '
                     .'"a transaction occurred" gives them nothing to dispute.',
-                'default_body' => 'Dear {farmer_name}, voucher {voucher_code} was redeemed at {dealer_name} on {redeemed_at}. '
+                'default_body' => 'Dear {farmer_name}, voucher {voucher_code} was redeemed at {dealer_name} on {redeemed_at} '
+                    .'({collected}, collected by {collected_by}). '
                     .'If this was NOT you, report it immediately to your extension officer.',
                 'variables' => [
                     'farmer_name' => $farmerName,
                     'voucher_code' => $voucherCode,
                     'dealer_name' => ['description' => 'The shop where the voucher was redeemed', 'sample' => 'Kanengo Agro Supplies'],
                     'redeemed_at' => ['description' => 'When the redemption happened', 'sample' => '14/09/2026 10:32'],
+                    'collected' => ['description' => 'The inputs handed over on this visit', 'sample' => 'NPK 50kg, Urea 50kg'],
+                    'collected_by' => ['description' => $collectedBy, 'sample' => 'Mary Banda (Chairperson)'],
+                ],
+            ],
+
+            'VOUCHER_PARTIALLY_REDEEMED' => [
+                'label' => 'Voucher partly redeemed',
+                'channels' => [MessageChannel::SMS],
+                'description' => 'Sent after a visit that collected some of the package but not all of it. '
+                    .'It must say what is still owed: this message is the only written record the farmer '
+                    .'holds of what they can still collect, and it is what they show at the next visit.',
+                'default_body' => 'Dear {farmer_name}, {collected} was collected on voucher {voucher_code} at {dealer_name} '
+                    .'on {redeemed_at} by {collected_by}. Still to collect: {remaining}. '
+                    .'If this was NOT you, report it to your extension officer.',
+                'variables' => [
+                    'farmer_name' => $farmerName,
+                    'voucher_code' => $voucherCode,
+                    'dealer_name' => ['description' => 'The shop where the inputs were collected', 'sample' => 'Kanengo Agro Supplies'],
+                    'redeemed_at' => ['description' => 'When the visit happened', 'sample' => '14/09/2026 10:32'],
+                    'collected' => ['description' => 'The inputs handed over on this visit', 'sample' => 'NPK 50kg'],
+                    'remaining' => ['description' => 'The inputs still owed on the voucher', 'sample' => 'Urea 50kg'],
+                    'collected_by' => ['description' => $collectedBy, 'sample' => 'you'],
                 ],
             ],
 

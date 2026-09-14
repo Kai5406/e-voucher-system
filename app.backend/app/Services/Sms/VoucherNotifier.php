@@ -5,6 +5,7 @@ namespace App\Services\Sms;
 use App\Models\OutboxMessage;
 use App\Models\Redemption;
 use App\Models\Voucher;
+use App\Support\Redemptions\HandOver;
 
 /**
  * Beneficiary-facing SMS alerts for the voucher lifecycle.
@@ -47,6 +48,7 @@ class VoucherNotifier
             ],
             correlationType: OutboxMessage::CORRELATION_VOUCHER,
             correlationId: $voucher->getKey(),
+            language: $farmer->smsLanguage()->value,
         ) !== null;
     }
 
@@ -90,15 +92,19 @@ class VoucherNotifier
     }
 
     /**
-     * Alert the beneficiary that their voucher was redeemed, naming the shop and
-     * the time so an unauthorised redemption is immediately recognisable as one.
+     * Alert the beneficiary that the last of their inputs was collected,
+     * naming the shop and the time so an unauthorised redemption is
+     * immediately recognisable as one.
+     *
+     * One message per hand-over, whatever it contained: three bags collected
+     * together are three transactions but one text.
      */
-    public function voucherRedeemed(Redemption $redemption): bool
+    public function voucherRedeemed(HandOver $handOver): bool
     {
-        $voucher = $redemption->voucher;
-        $farmer = $voucher?->farmer;
+        $voucher = $handOver->voucher;
+        $farmer = $voucher->farmer;
 
-        if ($voucher === null || $farmer === null) {
+        if ($farmer === null) {
             return false;
         }
 
@@ -108,13 +114,91 @@ class VoucherNotifier
             variables: [
                 'farmer_name' => $this->firstName($farmer->full_name),
                 'voucher_code' => $voucher->voucher_code,
-                'dealer_name' => $redemption->agroDealer?->shop_name ?? 'an accredited dealer',
-                'redeemed_at' => $redemption->redeemed_at?->format('d/m/Y H:i') ?? now()->format('d/m/Y H:i'),
+                'dealer_name' => $handOver->dealer()?->shop_name ?? 'an accredited dealer',
+                'redeemed_at' => $handOver->redeemedAt()?->format('d/m/Y H:i') ?? now()->format('d/m/Y H:i'),
+                'collected' => $this->collected($handOver),
+                'collected_by' => $this->collectedBy($handOver),
                 'farmer_id' => $farmer->getKey(),
             ],
             correlationType: OutboxMessage::CORRELATION_VOUCHER,
             correlationId: $voucher->getKey(),
+            language: $farmer->smsLanguage()->value,
         ) !== null;
+    }
+
+    /**
+     * Some inputs were collected and some are still owed. The message has to
+     * carry the remainder: it is what the farmer takes back to the shop, and
+     * the only written record they hold of what they are still entitled to.
+     */
+    public function voucherPartiallyRedeemed(HandOver $handOver): bool
+    {
+        $voucher = $handOver->voucher;
+        $farmer = $voucher->farmer;
+
+        if ($farmer === null) {
+            return false;
+        }
+
+        return $this->dispatcher->send(
+            to: $farmer->phone,
+            templateCode: 'VOUCHER_PARTIALLY_REDEEMED',
+            variables: [
+                'farmer_name' => $this->firstName($farmer->full_name),
+                'voucher_code' => $voucher->voucher_code,
+                'dealer_name' => $handOver->dealer()?->shop_name ?? 'an accredited dealer',
+                'redeemed_at' => $handOver->redeemedAt()?->format('d/m/Y H:i') ?? now()->format('d/m/Y H:i'),
+                'collected' => $this->collected($handOver),
+                'remaining' => $this->remaining($handOver),
+                'collected_by' => $this->collectedBy($handOver),
+                'farmer_id' => $farmer->getKey(),
+            ],
+            correlationType: OutboxMessage::CORRELATION_VOUCHER,
+            correlationId: $voucher->getKey(),
+            language: $farmer->smsLanguage()->value,
+        ) !== null;
+    }
+
+    /** What this hand-over gave out, e.g. "NPK 50kg, Urea 50kg". */
+    private function collected(HandOver $handOver): string
+    {
+        $items = $handOver->redemptions
+            ->map(fn (Redemption $row): string => $row->label())
+            ->filter()
+            ->values();
+
+        return $items->isEmpty() ? 'your inputs' : $items->implode(', ');
+    }
+
+    /** What is still owed after it, e.g. "Maize seed 10kg". */
+    private function remaining(HandOver $handOver): string
+    {
+        $items = $handOver->remaining
+            ->map(fn ($item): string => trim($item->input_name.' '.$this->quantity($item->quantity).($item->unit ?? '')))
+            ->filter()
+            ->values();
+
+        return $items->isEmpty() ? 'nothing' : $items->implode(', ');
+    }
+
+    /**
+     * "you" when the farmer collected, or the leader's name and office, so a
+     * farmer who sent nobody can see exactly who claimed to be sent.
+     */
+    private function collectedBy(HandOver $handOver): string
+    {
+        if ($handOver->collectedBy() !== Redemption::COLLECTED_BY_GROUP_LEADER) {
+            return 'you';
+        }
+
+        $leader = $handOver->collector();
+        if ($leader === null) {
+            return 'your group leader';
+        }
+
+        $office = $leader->office_role ? ' ('.ucfirst(strtolower($leader->office_role)).')' : '';
+
+        return $leader->full_name.$office;
     }
 
     /**
@@ -139,6 +223,7 @@ class VoucherNotifier
             ],
             correlationType: OutboxMessage::CORRELATION_VOUCHER,
             correlationId: $voucher->getKey(),
+            language: $farmer->smsLanguage()->value,
         ) !== null;
     }
 

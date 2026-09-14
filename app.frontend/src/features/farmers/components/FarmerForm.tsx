@@ -25,6 +25,7 @@ import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../comp
 import { farmerSchema, type FarmerFormValues } from "../schema";
 import { listGroups } from "../../groups/api";
 import type { GroupRecord } from "../../groups/types";
+import { SMS_LANGUAGE_LABELS, SMS_LANGUAGES } from "../../notifications/types";
 import LocationCascade from "../../locations/components/LocationCascade";
 
 interface FarmerFormProps {
@@ -65,6 +66,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
       disability_status: "NONE",
       biometric_ref: "",
       office_role: "",
+      language: "",
       validation_status: "PENDING",
       ...defaultValues,
     },
@@ -332,6 +334,34 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
                 })}
                 error={Boolean(errors.farm_size_ha)}
               />
+            </FormField>
+            <FormField
+              label="SMS language"
+              hint={
+                selectedGroup?.language
+                  ? `Leave as "Same as group" to text them in ${SMS_LANGUAGE_LABELS[selectedGroup.language]}, the group's language.`
+                  : "Leave as \"Same as group\" unless this farmer wants their messages in a different language."
+              }
+              error={errors.language?.message}
+            >
+              <TextField
+                select
+                hiddenLabel
+                fullWidth
+                defaultValue={defaultValues.language ?? ""}
+                {...register("language")}
+                error={Boolean(errors.language)}
+                SelectProps={{ displayEmpty: true }}
+              >
+                <MenuItem value="">
+                  Same as group{selectedGroup?.language ? ` (${SMS_LANGUAGE_LABELS[selectedGroup.language]})` : ""}
+                </MenuItem>
+                {SMS_LANGUAGES.map((code) => (
+                  <MenuItem key={code} value={code}>
+                    {SMS_LANGUAGE_LABELS[code]}
+                  </MenuItem>
+                ))}
+              </TextField>
             </FormField>
             <FormField label="Disability" error={errors.disability_status?.message}>
               <TextField

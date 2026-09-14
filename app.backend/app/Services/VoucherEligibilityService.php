@@ -36,7 +36,10 @@ class VoucherEligibilityService
      *
      * @var list<string>
      */
-    public const ACTIVE_STATUSES = ['ISSUED', 'REDEEMED'];
+    // PARTIALLY_REDEEMED is live for the same reason REDEEMED is: goods have
+    // been handed over against it. Leaving it out would let a farmer who has
+    // collected the first bag be issued the same entitlement again.
+    public const ACTIVE_STATUSES = ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED'];
 
     /**
      * Package types whose entitlement overlaps the requested one.

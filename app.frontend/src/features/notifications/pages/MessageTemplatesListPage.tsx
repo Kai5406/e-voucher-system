@@ -1,9 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Chip, Stack, Tooltip, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";
+import axios from "axios";
 import DescriptionIcon from "@mui/icons-material/esm/Description";
 import SyncIcon from "@mui/icons-material/esm/Sync";
+import TranslateIcon from "@mui/icons-material/esm/Translate";
 import PageHeader from "../../../components/resource/PageHeader";
 import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
@@ -12,8 +27,9 @@ import RowActions from "../../../components/resource/RowActions";
 import { ChannelChip } from "../components/StatusChips";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
-import { listMessageTemplates, syncMessageTemplates } from "../api";
-import type { MessageTemplateRecord } from "../types";
+import { createTranslation, getTemplateCatalog, listMessageTemplates, syncMessageTemplates } from "../api";
+import { SMS_LANGUAGE_LABELS } from "../types";
+import type { MessageTemplateRecord, SmsLanguage, TemplateCatalog } from "../types";
 
 export default function MessageTemplatesListPage() {
   const navigate = useNavigate();
@@ -24,6 +40,17 @@ export default function MessageTemplatesListPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [syncing, setSyncing] = useState(false);
+
+  // "Add translation": pick a trigger and a language, get a row prefilled
+  // with the English wording, land on its editor.
+  const [catalog, setCatalog] = useState<TemplateCatalog | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [translation, setTranslation] = useState<{ code: string; language: SmsLanguage | "" }>({
+    code: "",
+    language: "",
+  });
+  const [translationError, setTranslationError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,6 +64,49 @@ export default function MessageTemplatesListPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const openTranslation = async () => {
+    setTranslationError(null);
+    setTranslating(true);
+    if (!catalog) {
+      try {
+        setCatalog(await getTemplateCatalog());
+      } catch {
+        toast.error("Could not load the trigger list.");
+        setTranslating(false);
+      }
+    }
+  };
+
+  const startTranslation = async () => {
+    if (!translation.code || !translation.language) return;
+    setSaving(true);
+    setTranslationError(null);
+    try {
+      const created = await createTranslation(translation.code, translation.language);
+      toast.success(`${created.language_label} translation started.`, {
+        description: "It stays switched off until you save the wording and turn it on.",
+      });
+      setTranslating(false);
+      setTranslation({ code: "", language: "" });
+      navigate(`/notifications/templates/${created.id}/edit`);
+    } catch (err) {
+      const data = axios.isAxiosError(err)
+        ? (err.response?.data as { message?: string; errors?: Record<string, string[]> } | undefined)
+        : undefined;
+      setTranslationError(
+        data?.errors ? Object.values(data.errors).flat()[0] : (data?.message ?? "Could not start the translation."),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Languages a trigger does not have a row in yet.
+  const missingLanguages = (code: string): SmsLanguage[] =>
+    (catalog?.languages ?? [])
+      .map((l) => l.value)
+      .filter((value) => value !== "en" && !rows.some((row) => row.code === code && row.language === value));
 
   const sync = async () => {
     setSyncing(true);
@@ -157,16 +227,33 @@ export default function MessageTemplatesListPage() {
     {
       field: "is_default",
       headerName: "State",
-      width: 120,
-      renderCell: (params) => (
-        <Chip
-          size="small"
-          variant="outlined"
-          label={params.row.is_default ? "Default" : "Edited"}
-          color={params.row.is_default ? "default" : "primary"}
-          sx={{ fontSize: 11, height: 22 }}
-        />
-      ),
+      width: 130,
+      renderCell: (params) =>
+        !params.row.is_active ? (
+          <Tooltip
+            title={
+              params.row.language === "en"
+                ? "Switched off: this trigger sends nothing, in any language."
+                : "Draft: farmers in this language get English until it is turned on."
+            }
+          >
+            <Chip
+              size="small"
+              variant="outlined"
+              label={params.row.language === "en" ? "Off" : "Draft"}
+              color={params.row.language === "en" ? "error" : "warning"}
+              sx={{ fontSize: 11, height: 22 }}
+            />
+          </Tooltip>
+        ) : (
+          <Chip
+            size="small"
+            variant="outlined"
+            label={params.row.is_default ? "Default" : "Edited"}
+            color={params.row.is_default ? "default" : "primary"}
+            sx={{ fontSize: 11, height: 22 }}
+          />
+        ),
     },
     {
       field: "actions",
@@ -195,20 +282,88 @@ export default function MessageTemplatesListPage() {
         subtitle="The wording of every automatic message. Triggers and their variables are fixed in code — what you edit here is the text around them."
         actions={
           can("notifications.templates") ? (
-            <Button
-              variant="outlined"
-              size="small"
-              color="inherit"
-              disabled={syncing}
-              startIcon={<SyncIcon sx={{ fontSize: 16 }} />}
-              onClick={() => void sync()}
-              sx={{ borderColor: "divider" }}
-            >
-              {syncing ? "Syncing…" : "Sync triggers"}
-            </Button>
+            <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                size="small"
+                color="inherit"
+                disabled={syncing}
+                startIcon={<SyncIcon sx={{ fontSize: 16 }} />}
+                onClick={() => void sync()}
+                sx={{ borderColor: "divider" }}
+              >
+                {syncing ? "Syncing…" : "Sync triggers"}
+              </Button>
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<TranslateIcon sx={{ fontSize: 16 }} />}
+                onClick={() => void openTranslation()}
+              >
+                Add translation
+              </Button>
+            </Stack>
           ) : undefined
         }
       />
+
+      <Dialog open={translating} onClose={() => setTranslating(false)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ fontSize: 16, fontWeight: 700 }}>Add a translation</DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 2 }}>
+            The new template starts with the English wording so the placeholders are in front of you.
+            It stays switched off — and that language keeps getting English — until you save the
+            translation and turn it on.
+          </Typography>
+          <Stack spacing={2}>
+            <TextField
+              select
+              label="Trigger"
+              size="small"
+              fullWidth
+              value={translation.code}
+              onChange={(e) => setTranslation({ code: e.target.value, language: "" })}
+            >
+              {(catalog?.triggers ?? []).map((trigger) => (
+                <MenuItem key={trigger.code} value={trigger.code} disabled={missingLanguages(trigger.code).length === 0}>
+                  {trigger.label}
+                  {missingLanguages(trigger.code).length === 0 ? " — all languages done" : ""}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              label="Language"
+              size="small"
+              fullWidth
+              disabled={!translation.code}
+              value={translation.language}
+              onChange={(e) => setTranslation((t) => ({ ...t, language: e.target.value as SmsLanguage }))}
+            >
+              {missingLanguages(translation.code).map((code) => (
+                <MenuItem key={code} value={code}>
+                  {SMS_LANGUAGE_LABELS[code]}
+                </MenuItem>
+              ))}
+            </TextField>
+            {translationError && (
+              <Typography sx={{ fontSize: 12.5, color: "error.main" }}>{translationError}</Typography>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button color="inherit" onClick={() => setTranslating(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => void startTranslation()}
+            disabled={saving || !translation.code || !translation.language}
+          >
+            {saving ? "Starting…" : "Start translating"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <ResourceTable
         rows={visible}

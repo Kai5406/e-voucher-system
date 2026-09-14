@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MessageChannel;
 use App\Enums\OutboxMessageStatus;
+use App\Enums\SmsLanguage;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -40,6 +41,7 @@ class OutboxMessage extends Model
         return [
             'variables' => 'array',
             'channel' => MessageChannel::class,
+            'language' => SmsLanguage::class,
             'state' => OutboxMessageStatus::class,
             'attempts' => 'integer',
             'next_attempt_at' => 'datetime',

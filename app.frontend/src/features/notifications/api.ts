@@ -3,6 +3,7 @@ import { downloadFile, todayStamp } from "../../lib/download";
 import type {
   MessageTemplateRecord,
   OutboxMessageDetail,
+  SmsLanguage,
   OutboxMessageRecord,
   OutboxStats,
   SmsLogRecord,
@@ -188,6 +189,21 @@ export async function updateMessageTemplate(
     `/v1/message-templates/${id}`,
     payload,
   );
+  return data.data;
+}
+
+/**
+ * Start a translation of a trigger. The new row is prefilled with the English
+ * wording and switched off until the translator turns it on.
+ */
+export async function createTranslation(
+  code: string,
+  language: SmsLanguage,
+): Promise<MessageTemplateRecord> {
+  const { data } = await api.post<{ data: MessageTemplateRecord }>("/v1/message-templates", {
+    code,
+    language,
+  });
   return data.data;
 }
 

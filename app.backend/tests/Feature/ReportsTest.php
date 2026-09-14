@@ -100,9 +100,15 @@ function seedReportFixture(): array
         'accreditation_status' => 'ACCREDITED',
     ]);
 
+    $seed = $seedsPkg->items->first();
     Redemption::create([
         'voucher_id' => $redeemed->id,
+        'package_item_id' => $seed->id,
+        'input_name' => $seed->input_name,
+        'unit' => $seed->unit,
+        'quantity' => $seed->quantity,
         'agro_dealer_id' => $dealer->id,
+        'completes_voucher' => true,
         'channel' => 'WEB',
         'redeemed_at' => now(),
     ]);

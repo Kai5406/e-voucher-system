@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\SmsLanguage;
+use Illuminate\Validation\Rule;
+
 /**
  * Shared validation rules for StoreGroupRequest / UpdateGroupRequest so the
  * district FK and core group attributes can't drift between create + edit.
@@ -10,13 +13,19 @@ namespace App\Http\Requests\Api\V1;
 class GroupValidationRules
 {
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public static function shared(): array
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'type' => ['required', 'string', 'in:CLUB,COOP'],
+            // Farmer Organisations come in three shapes. An association is
+            // the umbrella form — clubs and cooperatives federate into one.
+            'type' => ['required', 'string', 'in:CLUB,COOP,ASSOCIATION'],
+            // The language members are texted in. Optional on the wire so a
+            // handset that predates the field still syncs; the service fills
+            // in the programme default.
+            'language' => ['nullable', 'string', Rule::enum(SmsLanguage::class)],
             // Location: groups sit at District + EPA. The granular customary
             // chain (TA → GVH → Village) and the section leaf live on each
             // farmer record so registration can capture the precise origin.

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Package;
 use App\Models\Role;
 use App\Models\Season;
 use App\Models\User;
@@ -89,6 +90,25 @@ it('lets an admin delete a season', function () {
 
     actingAs($admin, 'sanctum')->deleteJson("/api/v1/seasons/{$season['id']}")->assertNoContent();
     expect(Season::find($season['id']))->toBeNull();
+});
+
+it('refuses to delete a season that has packages, and keeps the packages', function () {
+    // packages and vouchers cascade on the season key, so a delete that got
+    // through would take every voucher of the season with it. The refusal has
+    // to name what is attached, because "cannot delete" alone sends the admin
+    // looking for a checkbox that does not exist.
+    $admin = seasonActor('admin');
+    $season = Season::create(['name' => 'Kept', 'year' => 2026, 'is_active' => false]);
+    $package = Package::create(['season_id' => $season->id, 'name' => 'Basal', 'type' => 'FERTILIZER']);
+
+    actingAs($admin, 'sanctum')
+        ->deleteJson("/api/v1/seasons/{$season->id}")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['season'])
+        ->assertJsonFragment(['season' => ['This season cannot be deleted: it has 1 package and 0 vouchers attached. Mark it inactive instead.']]);
+
+    expect(Season::find($season->id))->not->toBeNull()
+        ->and(Package::find($package->id))->not->toBeNull();
 });
 
 it('lets officers and M&E read seasons (oversight) but not modify them', function () {

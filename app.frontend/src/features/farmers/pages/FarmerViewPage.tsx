@@ -253,6 +253,14 @@ export default function FarmerViewPage() {
                 <Field label="Phone">
                   <Typography>{farmer.phone}</Typography>
                 </Field>
+                <Field label="SMS language">
+                  <Typography>
+                    {farmer.sms_language_label}
+                    <Box component="span" sx={{ color: "text.secondary", fontSize: 12 }}>
+                      {farmer.language ? " · their own choice" : " · same as the group"}
+                    </Box>
+                  </Typography>
+                </Field>
                 <Field label="Validation">
                   <Chip
                     size="small"

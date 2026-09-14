@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Box, Button, Chip, Typography } from "@mui/material";
+import { Box, Button, Chip, Tooltip, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
+import PlaceIcon from "@mui/icons-material/esm/Place";
+import PlaceOutlinedIcon from "@mui/icons-material/esm/PlaceOutlined";
 import StoreIcon from "@mui/icons-material/esm/Store";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../../components/resource/PageHeader";
@@ -138,11 +140,31 @@ export default function DealersListPage() {
             }}
           >
             {params.row.district
-              ? `${params.row.district.code}${params.row.epa ? ` · ${params.row.epa.name}` : ""}`
+              ? `${params.row.district.code}${params.row.epa ? ` · ${params.row.epa.name}` : ""}${
+                  params.row.district.region ? ` · ${params.row.district.region.name}` : ""
+                }`
               : params.row.epa?.name ?? "—"}
           </Typography>
         </Box>
       ),
+    },
+    {
+      field: "gps_lat",
+      headerName: "GPS",
+      width: 90,
+      sortable: false,
+      align: "center",
+      headerAlign: "center",
+      renderCell: (params) =>
+        params.row.gps_lat != null && params.row.gps_lng != null ? (
+          <Tooltip title={`${params.row.gps_lat.toFixed(5)}, ${params.row.gps_lng.toFixed(5)}`}>
+            <PlaceIcon sx={{ fontSize: 18, color: "success.main" }} />
+          </Tooltip>
+        ) : (
+          <Tooltip title="No GPS point recorded">
+            <PlaceOutlinedIcon sx={{ fontSize: 18, color: "text.disabled" }} />
+          </Tooltip>
+        ),
     },
     {
       field: "device_type",
