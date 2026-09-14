@@ -144,6 +144,50 @@ it('answers 304 when the device is already current', function () {
         ->assertStatus(304);
 });
 
+it('answers 304 to a device polling with the cursor it was given', function () {
+    // The test above polls with no `?since=`, which is only ever the first
+    // request a handset makes. Every poll after that carries the cursor from
+    // the previous response, and the fingerprint folds `since` in — so a cursor
+    // that moves on its own gives every poll a different ETag and 304 becomes
+    // unreachable for exactly the devices it exists to spare.
+    //
+    // That is not hypothetical: the cursor was `now()` and this is the loop a
+    // field handset actually runs.
+    testVillage();
+    $this->travel(5)->seconds();
+
+    $actor = syncActor();
+
+    $first = actingAs($actor, 'sanctum')
+        ->getJson('/api/v1/locations/sync')
+        ->assertOk();
+
+    $cursor = $first->json('cursor');
+    expect($cursor)->not->toBeNull();
+
+    // Time has to move between the polls, and moving it is the point. Laravel
+    // freezes the clock for a test, so a cursor stamped from now() looks
+    // perfectly stable here while drifting on every real request — which is how
+    // this went unnoticed. Advance, and a clock-derived cursor gives itself
+    // away.
+    $this->travel(2)->seconds();
+
+    $second = actingAs($actor, 'sanctum')
+        ->getJson('/api/v1/locations/sync?since='.urlencode($cursor))
+        ->assertOk();
+
+    // The cursor has to survive a round trip unchanged, or the next poll asks
+    // yet another question and the ETag can never settle.
+    expect($second->json('cursor'))->toBe($cursor);
+
+    $this->travel(2)->seconds();
+
+    actingAs($actor, 'sanctum')
+        ->withHeaders(['If-None-Match' => $second->headers->get('ETag')])
+        ->getJson('/api/v1/locations/sync?since='.urlencode($cursor))
+        ->assertStatus(304);
+});
+
 it('never answers 304 while the tree has just been written', function () {
     // These timestamps are second-precision, so immediately after a write we
     // cannot tell "nothing changed" from "changed again inside the same

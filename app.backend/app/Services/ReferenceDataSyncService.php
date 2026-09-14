@@ -61,10 +61,21 @@ class ReferenceDataSyncService
      */
     public function build(?CarbonImmutable $since, ?string $districtId = null): array
     {
-        // Stamped before the first read, never after. A row written while we
-        // are still querying gets an updated_at at or past this cursor, so the
-        // next delta picks it up. Stamping afterwards would skip it forever.
-        $cursor = CarbonImmutable::now();
+        // The cursor describes the data, not the clock: it is the newest
+        // updated_at in scope. A tree nobody has touched therefore hands back
+        // the same cursor every time.
+        //
+        // Stamping now() instead — which this did — gave every poll its own
+        // `?since=`, and because the ETag folds `since` in, no two polls could
+        // ever produce the same fingerprint. The 304 branch was unreachable for
+        // any handset that had synced even once, which is every handset in the
+        // field: each poll re-downloaded a delta it already held.
+        //
+        // Read before the tables, never after. A row written while we are still
+        // querying carries an updated_at at or past this value, and the window
+        // below is inclusive, so the next delta picks it up rather than
+        // stepping over it.
+        $cursor = $this->newestTouch($districtId);
         $full = $since === null;
 
         $data = [];
@@ -91,12 +102,35 @@ class ReferenceDataSyncService
             'full' => $full,
             'since' => $since?->toIso8601String(),
             'district_id' => $districtId,
-            // Hand this straight back as `?since=` next time.
-            'cursor' => $cursor->toIso8601String(),
+            // Hand this straight back as `?since=` next time. Null when the
+            // scope holds no rows at all: there is nothing to be newer than, so
+            // the client stays on the full path, which is free when it is empty.
+            'cursor' => $cursor?->toIso8601String(),
             'totals' => $this->totals($districtId),
             'counts' => array_map(fn (array $rows): int => count($rows), $data),
             'data' => $data,
         ];
+    }
+
+    /**
+     * The newest `updated_at` anywhere in the scope, or null if it is empty.
+     *
+     * This is the whole tree's mtime: the one value that is stable while the
+     * data is stable, which is what makes a repeatable `?since=` — and so a
+     * 304 — possible at all.
+     */
+    private function newestTouch(?string $districtId = null): ?CarbonImmutable
+    {
+        $newest = null;
+
+        foreach (array_keys(self::TABLES) as $key) {
+            $touched = $this->scopedQuery($key, $districtId)->max('updated_at');
+            if ($touched !== null && ($newest === null || $touched > $newest)) {
+                $newest = $touched;
+            }
+        }
+
+        return $newest === null ? null : CarbonImmutable::parse($newest);
     }
 
     /**
