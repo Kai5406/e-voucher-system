@@ -2,6 +2,7 @@
 import GrainIcon from "@mui/icons-material/esm/Grain";
 import SpaIcon from "@mui/icons-material/esm/Spa";
 import LocalFloristIcon from "@mui/icons-material/esm/LocalFlorist";
+import PestControlIcon from "@mui/icons-material/esm/PestControl";
 import ReceiptLongIcon from "@mui/icons-material/esm/ReceiptLong";
 import type { LookupPackageType } from "../types";
 
@@ -17,6 +18,7 @@ interface TodayStripProps {
 const TYPE_META: Record<LookupPackageType, { label: string; icon: typeof GrainIcon; color: string }> = {
   FERTILIZER: { label: "Fertilizer", icon: GrainIcon, color: "#006eb6" },
   SEEDS: { label: "Seeds", icon: LocalFloristIcon, color: "#f9a825" },
+  PESTICIDES: { label: "Pesticides", icon: PestControlIcon, color: "#c62828" },
   COMBO: { label: "Combo", icon: SpaIcon, color: "#1565c0" },
 };
 

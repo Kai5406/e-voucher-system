@@ -234,8 +234,10 @@ it('shows a group with enriched member payload (allocation status + voucher coun
         ->assertJsonPath('data.farmers_count', 2)
         ->assertJsonPath('data.redeemed_vouchers_count', 1);
 
+    // The season offers fertilizer and nothing else, so one fertilizer
+    // voucher is everything there is to get.
     $members = collect($response->json('data.farmers'))->keyBy('farmer_code');
-    expect($members['FARM-A']['allocation_status'])->toBe('PARTIAL');
+    expect($members['FARM-A']['allocation_status'])->toBe('FULL');
     expect($members['FARM-B']['allocation_status'])->toBe('NONE');
     // Demographic/biometric fields are now present on each member.
     expect($members['FARM-A']['gender'])->toBe('F');

@@ -20,7 +20,8 @@ import {
 import EditIcon from "@mui/icons-material/esm/Edit";
 import PageHeader from "../../../components/resource/PageHeader";
 import { getPackage } from "../api";
-import type { PackageRecord, PackageType } from "../types";
+import type { PackageRecord } from "../types";
+import { PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES, describeCovers } from "../types";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -41,17 +42,8 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-const TYPE_LABEL: Record<PackageType, string> = {
-  FERTILIZER: "Fertilizer",
-  SEEDS: "Seeds",
-  COMBO: "Combo",
-};
-
-const TYPE_COLOR: Record<PackageType, "primary" | "warning" | "success"> = {
-  FERTILIZER: "success",
-  SEEDS: "warning",
-  COMBO: "primary",
-};
+const TYPE_LABEL = PACKAGE_TYPE_LABELS;
+const TYPE_COLOR = PACKAGE_TYPE_TONES;
 
 export default function PackageViewPage() {
   const { id = "" } = useParams();
@@ -84,7 +76,16 @@ export default function PackageViewPage() {
                 <Field label="Name"><Typography>{pkg.name}</Typography></Field>
                 <Field label="Season"><Typography>{pkg.season?.name ?? "—"}</Typography></Field>
                 <Field label="Type">
-                  <Chip size="small" color={TYPE_COLOR[pkg.type]} label={TYPE_LABEL[pkg.type]} sx={{ fontSize: 11, height: 22 }} />
+                  <Chip
+                    size="small"
+                    color={TYPE_COLOR[pkg.type]}
+                    label={
+                      pkg.type === "COMBO" && pkg.covers?.length
+                        ? `Combo · ${describeCovers(pkg.covers)}`
+                        : TYPE_LABEL[pkg.type]
+                    }
+                    sx={{ fontSize: 11, height: 22 }}
+                  />
                 </Field>
                 <Field label="Status">
                   <Chip size="small" color={pkg.is_active ? "success" : "default"} label={pkg.is_active ? "Active" : "Hidden"} sx={{ fontSize: 11, height: 22 }} />

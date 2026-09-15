@@ -54,6 +54,9 @@ class VoucherService
             $voucher->season_id = $package->season_id;
             $voucher->package_id = $package->id;
             $voucher->package_type = $package->type;
+            foreach (Package::AXES as $axis) {
+                $voucher->{Package::coverageColumn($axis)} = (bool) $package->{Package::coverageColumn($axis)};
+            }
             $voucher->farmer_id = $farmer->id;
             $voucher->group_id = $farmer->group_id;
             $voucher->status = 'ISSUED';

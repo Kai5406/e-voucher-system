@@ -1,10 +1,12 @@
 import { api } from "../../lib/api";
-import type { PackageRecord } from "./types";
+import type { PackageAxis, PackageRecord, PackageType } from "./types";
 
 export interface PackagePayload {
   season_id: string;
   name: string;
-  type: "FERTILIZER" | "SEEDS" | "COMBO";
+  type: PackageType;
+  /** Combo only: the axes it covers. Ignored for a single type. */
+  covers?: PackageAxis[];
   is_active?: boolean;
   allows_partial_redemption?: boolean;
   items: Array<{ input_name: string; unit: string; quantity: number; order?: number }>;

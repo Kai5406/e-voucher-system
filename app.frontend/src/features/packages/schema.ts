@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PackageAxis, PackageType } from "./types";
 
 export interface PackageItemValues {
   input_name: string;
@@ -9,7 +10,9 @@ export interface PackageItemValues {
 export interface PackageFormValues {
   season_id: string;
   name: string;
-  type: "FERTILIZER" | "SEEDS" | "COMBO";
+  type: PackageType;
+  /** Only read for a combo: which axes it covers. */
+  covers: PackageAxis[];
   is_active: boolean;
   /** Off: collected in one visit. On: any subset of what is outstanding, over several visits. */
   allows_partial_redemption: boolean;
@@ -20,7 +23,8 @@ export function packageSchema() {
   return z.object({
     season_id: z.string().min(1, "Season is required"),
     name: z.string().min(1, "Name is required").max(120),
-    type: z.enum(["FERTILIZER", "SEEDS", "COMBO"]),
+    type: z.enum(["FERTILIZER", "SEEDS", "PESTICIDES", "COMBO"]),
+    covers: z.array(z.enum(["FERTILIZER", "SEEDS", "PESTICIDES"])),
     is_active: z.boolean(),
     allows_partial_redemption: z.boolean(),
     items: z
@@ -32,5 +36,8 @@ export function packageSchema() {
         }),
       )
       .min(1, "Add at least one item"),
+  }).refine((values) => values.type !== "COMBO" || values.covers.length >= 2, {
+    message: "A combo covers at least two of fertilizer, seeds and pesticides",
+    path: ["covers"],
   });
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CoversInputAxes;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,10 +10,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['season_id', 'name', 'type', 'is_active', 'allows_partial_redemption'])]
+#[Fillable([
+    'season_id',
+    'name',
+    'type',
+    'covers_fertilizer',
+    'covers_seeds',
+    'covers_pesticides',
+    'is_active',
+    'allows_partial_redemption',
+])]
 class Package extends Model
 {
-    use HasFactory, HasUuids;
+    use CoversInputAxes, HasFactory, HasUuids;
 
     /**
      * @return array<string, string>

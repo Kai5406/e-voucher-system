@@ -19,6 +19,7 @@ class VoucherResource extends JsonResource
             'season_id' => $this->season_id,
             'package_id' => $this->package_id,
             'package_type' => $this->package_type,
+            'covers' => $this->covers(),
             'farmer_id' => $this->farmer_id,
             'group_id' => $this->group_id,
             'status' => $this->status,

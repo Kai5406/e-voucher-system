@@ -1,18 +1,11 @@
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import HistoryIcon from "@mui/icons-material/esm/History";
 import type { DealerDashboard } from "../types";
+import { PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES, type PackageTypeTone } from "../../../packages/types";
 
-const TYPE_LABEL: Record<string, string> = {
-  FERTILIZER: "Fertilizer",
-  SEEDS: "Seeds",
-  COMBO: "Combo",
-};
+const TYPE_LABEL: Record<string, string> = PACKAGE_TYPE_LABELS;
 
-const TYPE_COLOR: Record<string, "primary" | "warning" | "success" | "default"> = {
-  FERTILIZER: "success",
-  SEEDS: "warning",
-  COMBO: "primary",
-};
+const TYPE_COLOR: Record<string, PackageTypeTone> = PACKAGE_TYPE_TONES;
 
 function relativeTime(iso: string | null): string {
   if (!iso) return "—";

@@ -10,9 +10,10 @@ import ExportButton from "../../../components/resource/ExportButton";
 import ReceiptLongIcon from "@mui/icons-material/esm/ReceiptLong";
 import { exportRedemptionsCsv, pageRedemptions } from "../api";
 import type { RedemptionRecord } from "../types";
+import { PACKAGE_TYPE_LABELS } from "../../packages/types";
 
 const CHANNEL_LABEL: Record<string, string> = { WEB: "Web", USSD: "USSD", APP: "App" };
-const TYPE_LABEL: Record<string, string> = { FERTILIZER: "Fertilizer", SEEDS: "Seeds", COMBO: "Combo" };
+const TYPE_LABEL: Record<string, string> = PACKAGE_TYPE_LABELS;
 
 const FILTERS: FilterDef[] = [
   {

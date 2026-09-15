@@ -5,7 +5,7 @@
  */
 
 export type LookupVoucherStatus = "ISSUED" | "PARTIALLY_REDEEMED" | "REDEEMED" | "CANCELLED" | "EXPIRED";
-export type LookupPackageType = "FERTILIZER" | "SEEDS" | "COMBO";
+export type LookupPackageType = "FERTILIZER" | "SEEDS" | "PESTICIDES" | "COMBO";
 export type LookupValidationStatus = "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED";
 
 export interface LookupGroup {

@@ -22,6 +22,9 @@ import ListAltIcon from "@mui/icons-material/esm/ListAlt";
 import GrainIcon from "@mui/icons-material/esm/Grain";
 import SpaIcon from "@mui/icons-material/esm/Spa";
 import LocalFloristIcon from "@mui/icons-material/esm/LocalFlorist";
+import PestControlIcon from "@mui/icons-material/esm/PestControl";
+import { PACKAGE_AXES, PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES, describeCovers } from "../types";
+import type { PackageAxis, PackageType } from "../types";
 import FormField from "../../../components/resource/FormField";
 import { FormSection, FormShell, SegmentedField } from "../../../components/form";
 import { packageSchema, type PackageFormValues } from "../schema";
@@ -64,6 +67,7 @@ export default function PackageForm({
       season_id: "",
       name: "",
       type: "FERTILIZER",
+      covers: ["FERTILIZER", "SEEDS"],
       is_active: true,
       allows_partial_redemption: false,
       items: [{ input_name: "", unit: "kg", quantity: 0 }],
@@ -81,6 +85,7 @@ export default function PackageForm({
 
   const name = watch("name");
   const type = watch("type");
+  const covers = watch("covers");
   const seasonId = watch("season_id");
   const items = watch("items");
   const selectedSeason = useMemo(
@@ -113,7 +118,7 @@ export default function PackageForm({
     <Box component="form" onSubmit={handleSubmit(submit)}>
       <FormShell
         banner={formError ? <Alert severity="error">{formError}</Alert> : null}
-        sidebar={<PackageFormSidebar name={name} type={type} season={selectedSeason} items={items} />}
+        sidebar={<PackageFormSidebar name={name} type={type} covers={covers} season={selectedSeason} items={items} />}
         submitLabel={submitLabel}
         onCancel={() => navigate("/packages")}
         submitting={isSubmitting}
@@ -195,14 +200,60 @@ export default function PackageForm({
                   value={field.value}
                   onChange={field.onChange}
                   error={errors.type?.message}
+                  disabled={itemsFrozen}
+                  hint={
+                    itemsFrozen
+                      ? "Vouchers have been issued against this package, so its type cannot change."
+                      : "A farmer may hold one live voucher per type per season. A combo fills two or three at once."
+                  }
                   options={[
-                    { value: "FERTILIZER", label: "Fertilizer", icon: GrainIcon, tone: "success" },
-                    { value: "SEEDS", label: "Seeds", icon: LocalFloristIcon, tone: "warning" },
-                    { value: "COMBO", label: "Combo", icon: SpaIcon, tone: "primary" },
+                    { value: "FERTILIZER", label: PACKAGE_TYPE_LABELS.FERTILIZER, icon: GrainIcon, tone: "success" },
+                    { value: "SEEDS", label: PACKAGE_TYPE_LABELS.SEEDS, icon: LocalFloristIcon, tone: "warning" },
+                    { value: "PESTICIDES", label: PACKAGE_TYPE_LABELS.PESTICIDES, icon: PestControlIcon, tone: "error" },
+                    { value: "COMBO", label: PACKAGE_TYPE_LABELS.COMBO, icon: SpaIcon, tone: "primary" },
                   ]}
                 />
               )}
             />
+            {type === "COMBO" && (
+              <Controller
+                name="covers"
+                control={control}
+                render={({ field }) => (
+                  <FormField
+                    label="This combo covers"
+                    required
+                    hint={
+                      itemsFrozen
+                        ? "Frozen with the type: vouchers have been issued against it."
+                        : "Tick every entitlement this package fills. A farmer holding it cannot be issued those separately."
+                    }
+                    error={errors.covers?.message}
+                  >
+                    <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+                      {PACKAGE_AXES.map((axis) => {
+                        const on = field.value.includes(axis);
+                        return (
+                          <Chip
+                            key={axis}
+                            label={PACKAGE_TYPE_LABELS[axis]}
+                            color={on ? PACKAGE_TYPE_TONES[axis] : "default"}
+                            variant={on ? "filled" : "outlined"}
+                            disabled={itemsFrozen}
+                            onClick={() =>
+                              field.onChange(
+                                on ? field.value.filter((a) => a !== axis) : [...field.value, axis],
+                              )
+                            }
+                            sx={{ fontWeight: 600 }}
+                          />
+                        );
+                      })}
+                    </Stack>
+                  </FormField>
+                )}
+              />
+            )}
             <Controller
               control={control}
               name="is_active"
@@ -389,21 +440,16 @@ export default function PackageForm({
 
 function PackageFormSidebar(props: {
   name: string;
-  type: string;
+  type: PackageType;
+  covers: PackageAxis[];
   season: SeasonRecord | null;
   items: { input_name?: string; unit?: string; quantity?: number }[] | undefined;
 }) {
-  const { name, type, season, items } = props;
+  const { name, type, covers, season, items } = props;
   const validItems = (items ?? []).filter((i) => i.input_name && (i.quantity ?? 0) > 0);
 
-  const typeMeta: Record<string, { label: string; tone: "success" | "warning" | "primary" }> = {
-    FERTILIZER: { label: "Fertilizer", tone: "success" },
-    SEEDS: { label: "Seeds", tone: "warning" },
-    COMBO: { label: "Combo", tone: "primary" },
-  };
-  const meta = typeMeta[type] ?? typeMeta.FERTILIZER;
-  const chipColor: "success" | "warning" | "primary" =
-    meta.tone === "success" ? "success" : meta.tone === "warning" ? "warning" : "primary";
+  const meta = { label: PACKAGE_TYPE_LABELS[type], tone: PACKAGE_TYPE_TONES[type] };
+  const chipColor = meta.tone;
 
   return (
     <Box
@@ -449,7 +495,7 @@ function PackageFormSidebar(props: {
           <Chip
             size="small"
             color={chipColor}
-            label={meta.label}
+            label={type === "COMBO" && covers.length > 0 ? `${meta.label} · ${describeCovers(covers)}` : meta.label}
             sx={{ fontWeight: 600, alignSelf: "flex-start" }}
           />
 

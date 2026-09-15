@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Farmer;
+use App\Models\Package;
 use App\Models\Season;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -153,7 +154,7 @@ class ReportsController extends Controller
                 'by_package_type' => $byType,
                 'filters' => [
                     'seasons' => $seasons,
-                    'package_types' => ['FERTILIZER', 'SEEDS', 'COMBO'],
+                    'package_types' => Package::TYPES,
                     'selected' => [
                         'season_id' => $seasonId ? (string) $seasonId : null,
                         'package_type' => $packageType ? (string) $packageType : null,

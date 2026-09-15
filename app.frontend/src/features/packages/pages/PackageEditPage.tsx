@@ -23,6 +23,7 @@ export default function PackageEditPage() {
       season_id: values.season_id,
       name: values.name,
       type: values.type,
+      covers: values.type === "COMBO" ? values.covers : undefined,
       is_active: values.is_active,
       allows_partial_redemption: values.allows_partial_redemption,
       items: values.items.map((item, index) => ({ ...item, order: index })),
@@ -43,6 +44,7 @@ export default function PackageEditPage() {
           season_id: pkg.season_id,
           name: pkg.name,
           type: pkg.type,
+          covers: pkg.covers ?? [],
           is_active: pkg.is_active,
           allows_partial_redemption: pkg.allows_partial_redemption,
           items: (pkg.items ?? []).map((item) => ({

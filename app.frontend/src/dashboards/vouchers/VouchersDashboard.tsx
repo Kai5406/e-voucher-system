@@ -4,6 +4,7 @@ import { BarChart, PieChart } from "../../components/charts";
 import StatCard from "../components/StatCard";
 import ChartCard from "../components/ChartCard";
 import { getBreakdowns, getStats, type Stats, type StatsBreakdowns } from "../api";
+import { PACKAGE_TYPE_LABELS, type PackageType } from "../../features/packages/types";
 
 export default function VouchersDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -18,7 +19,7 @@ export default function VouchersDashboard() {
 
   const voucherTypesData = breakdowns
     ? Object.entries(breakdowns.voucher_types).map(([type, count]) => ({
-        label: type === "COMBO" ? "Combo" : type === "SEEDS" ? "Seeds" : "Fertilizer",
+        label: PACKAGE_TYPE_LABELS[type as PackageType] ?? type,
         value: count,
       }))
     : [];

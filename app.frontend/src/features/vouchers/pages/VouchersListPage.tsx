@@ -17,6 +17,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { cancelVoucher, deleteVoucher, exportVouchersCsv, pageVouchers } from "../api";
 import type { VoucherPackageType, VoucherRecord, VoucherStatus } from "../types";
+import { PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES, type PackageTypeTone } from "../../packages/types";
 
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   ISSUED: "Issued",
@@ -34,17 +35,9 @@ const STATUS_COLOR: Record<VoucherStatus, "default" | "primary" | "success" | "w
   EXPIRED: "warning",
 };
 
-const TYPE_LABEL: Record<VoucherPackageType, string> = {
-  FERTILIZER: "Fertilizer",
-  SEEDS: "Seeds",
-  COMBO: "Combo",
-};
+const TYPE_LABEL: Record<string, string> = PACKAGE_TYPE_LABELS;
 
-const TYPE_COLOR: Record<VoucherPackageType, "primary" | "warning" | "success"> = {
-  FERTILIZER: "success",
-  SEEDS: "warning",
-  COMBO: "primary",
-};
+const TYPE_COLOR: Record<string, PackageTypeTone> = PACKAGE_TYPE_TONES;
 
 const FILTERS: FilterDef[] = [
   {
@@ -64,6 +57,7 @@ const FILTERS: FilterDef[] = [
     options: [
       { value: "FERTILIZER", label: "Fertilizer" },
       { value: "SEEDS", label: "Seeds" },
+      { value: "PESTICIDES", label: "Pesticides" },
       { value: "COMBO", label: "Combo" },
     ],
   },

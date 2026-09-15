@@ -18,6 +18,7 @@ class PackageService
                 'season_id' => $data['season_id'],
                 'name' => $data['name'],
                 'type' => $data['type'],
+                ...Package::coverageFor($data['type'], $data['covers'] ?? null),
                 'is_active' => $data['is_active'] ?? true,
                 'allows_partial_redemption' => (bool) ($data['allows_partial_redemption'] ?? false),
             ]);
@@ -40,11 +41,29 @@ class PackageService
     public function update(Package $package, array $data): Package
     {
         return DB::transaction(function () use ($package, $data): Package {
+            $coverage = Package::coverageFor($data['type'], $data['covers'] ?? null);
+
+            // What a package entitles a farmer to is copied onto every voucher
+            // issued from it. Changing it afterwards would leave the vouchers
+            // saying one thing and the package another, and the entitlement
+            // rule reading from both.
+            if ($package->vouchers()->exists()) {
+                $issued = $package->covers();
+                $wanted = array_keys(array_filter($coverage));
+                if ($data['type'] !== $package->type || array_map(Package::coverageColumn(...), $issued) !== $wanted) {
+                    throw ValidationException::withMessages([
+                        'type' => 'This package has vouchers issued against it, so its type and what it covers '
+                            .'cannot change. Create a new package instead.',
+                    ]);
+                }
+            }
+
             Auditor::track($package);
             $package->fill([
                 'season_id' => $data['season_id'],
                 'name' => $data['name'],
                 'type' => $data['type'],
+                ...$coverage,
                 'is_active' => $data['is_active'] ?? $package->is_active,
                 'allows_partial_redemption' => array_key_exists('allows_partial_redemption', $data)
                     ? (bool) $data['allows_partial_redemption']

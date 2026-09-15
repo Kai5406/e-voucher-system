@@ -1,5 +1,7 @@
 export type VoucherStatus = "ISSUED" | "PARTIALLY_REDEEMED" | "REDEEMED" | "CANCELLED" | "EXPIRED";
-export type VoucherPackageType = "FERTILIZER" | "SEEDS" | "COMBO";
+import type { PackageAxis, PackageType } from "../packages/types";
+
+export type VoucherPackageType = PackageType;
 
 export interface VoucherRefs {
   farmer?: { id: string; full_name: string; farmer_code: string };
@@ -31,6 +33,8 @@ export interface VoucherRecord extends VoucherRefs {
   season_id: string;
   package_id: string;
   package_type: VoucherPackageType;
+  /** The entitlement axes this voucher occupies. */
+  covers?: PackageAxis[];
   farmer_id: string;
   group_id: string;
   status: VoucherStatus;

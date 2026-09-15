@@ -78,15 +78,27 @@ class DemoDataSeeder extends Seeder
                     ['input_name' => 'Hybrid Maize Seed', 'unit' => 'kg', 'quantity' => 10],
                 ],
             ]);
+        $pesticidesPkg = $season->packages()->where('type', 'PESTICIDES')->first()
+            ?? $packageService->create([
+                'season_id' => $season->id,
+                'name' => 'Fall Armyworm Pack',
+                'type' => 'PESTICIDES',
+                'is_active' => true,
+                'items' => [
+                    ['input_name' => 'Cypermethrin 10% EC', 'unit' => 'l', 'quantity' => 1],
+                ],
+            ]);
         $comboPkg = $season->packages()->where('type', 'COMBO')->first()
             ?? $packageService->create([
                 'season_id' => $season->id,
                 'name' => 'Maize Starter Combo',
                 'type' => 'COMBO',
+                'covers' => ['FERTILIZER', 'SEEDS', 'PESTICIDES'],
                 'is_active' => true,
                 'items' => [
                     ['input_name' => 'NPK 23-21-0+4S', 'unit' => 'kg', 'quantity' => 50],
                     ['input_name' => 'Hybrid Maize Seed', 'unit' => 'kg', 'quantity' => 5],
+                    ['input_name' => 'Cypermethrin 10% EC', 'unit' => 'l', 'quantity' => 1],
                 ],
             ]);
 
@@ -200,7 +212,7 @@ class DemoDataSeeder extends Seeder
             ->where('validation_status', 'VALIDATED')
             ->filter(fn ($farmer) => in_array($farmer->group_id, $allocatableGroupIds, true))
             ->values();
-        $packages = [$fertilizerPkg, $seedsPkg, $comboPkg];
+        $packages = [$fertilizerPkg, $seedsPkg, $pesticidesPkg, $comboPkg];
         $vouchers = [];
         foreach ($validatedFarmers as $i => $farmer) {
             $pkg = $packages[$i % count($packages)];

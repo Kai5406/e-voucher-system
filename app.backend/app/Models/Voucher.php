@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CoversInputAxes;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'season_id',
     'package_id',
     'package_type',
+    'covers_fertilizer',
+    'covers_seeds',
+    'covers_pesticides',
     'farmer_id',
     'group_id',
     'status',
@@ -37,7 +41,7 @@ class Voucher extends Model
 
     public const STATUS_EXPIRED = 'EXPIRED';
 
-    use HasFactory, HasUuids;
+    use CoversInputAxes, HasFactory, HasUuids;
 
     /**
      * @return array<string, string>
@@ -90,6 +94,11 @@ class Voucher extends Model
     public function latestRedemption(): HasOne
     {
         return $this->hasOne(Redemption::class)->latestOfMany('redeemed_at');
+    }
+
+    protected function coverageTypeAttribute(): string
+    {
+        return 'package_type';
     }
 
     /** Live from the entitlement's point of view: ISSUED or part-collected. */

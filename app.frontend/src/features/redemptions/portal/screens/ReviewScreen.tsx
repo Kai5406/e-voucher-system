@@ -22,6 +22,7 @@ import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
 import WarningAmberIcon from "@mui/icons-material/esm/WarningAmber";
 import GateChecklist from "../components/GateChecklist";
 import type { CollectedBy, LookupResult } from "../types";
+import { PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES, type PackageTypeTone } from "../../../packages/types";
 
 export interface RedemptionChoice {
   /** Package item ids to hand over now; undefined = everything outstanding. */
@@ -51,17 +52,9 @@ function formatDate(iso: string | null): string {
   });
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  FERTILIZER: "Fertilizer",
-  SEEDS: "Seeds",
-  COMBO: "Combo",
-};
+const TYPE_LABEL: Record<string, string> = PACKAGE_TYPE_LABELS;
 
-const TYPE_COLOR: Record<string, "primary" | "warning" | "success" | "default"> = {
-  FERTILIZER: "success",
-  SEEDS: "warning",
-  COMBO: "primary",
-};
+const TYPE_COLOR: Record<string, PackageTypeTone> = PACKAGE_TYPE_TONES;
 
 const STATUS_TONE: Record<
   string,

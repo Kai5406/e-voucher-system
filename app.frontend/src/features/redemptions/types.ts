@@ -3,7 +3,7 @@ export type RedemptionChannel = "WEB" | "USSD" | "APP";
 export interface RedemptionVoucherRef {
   id: string;
   voucher_code: string;
-  package_type: "FERTILIZER" | "SEEDS" | "COMBO";
+  package_type: "FERTILIZER" | "SEEDS" | "PESTICIDES" | "COMBO";
   status: "ISSUED" | "PARTIALLY_REDEEMED" | "REDEEMED" | "CANCELLED" | "EXPIRED";
   farmer_id: string;
 }

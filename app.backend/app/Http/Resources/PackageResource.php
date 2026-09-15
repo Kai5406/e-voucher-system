@@ -22,6 +22,9 @@ class PackageResource extends JsonResource
             ]),
             'name' => $this->name,
             'type' => $this->type,
+            // The entitlement axes this package fills. One for a single type;
+            // whatever the combo was configured with otherwise.
+            'covers' => $this->covers(),
             'is_active' => $this->is_active,
             'allows_partial_redemption' => (bool) $this->allows_partial_redemption,
             // Once a voucher exists the items are frozen — the form greys them

@@ -12,19 +12,8 @@ import EmptyState from "../../../components/resource/EmptyState";
 import Inventory2Icon from "@mui/icons-material/esm/Inventory2";
 import { useAuth } from "../../../context/AuthContext";
 import { deletePackage, listPackages } from "../api";
+import { PACKAGE_TYPE_LABELS as TYPE_LABEL, PACKAGE_TYPE_TONES as TYPE_COLOR, describeCovers } from "../types";
 import type { PackageRecord, PackageType } from "../types";
-
-const TYPE_LABEL: Record<PackageType, string> = {
-  FERTILIZER: "Fertilizer",
-  SEEDS: "Seeds",
-  COMBO: "Combo",
-};
-
-const TYPE_COLOR: Record<PackageType, "primary" | "warning" | "success"> = {
-  FERTILIZER: "success",
-  SEEDS: "warning",
-  COMBO: "primary",
-};
 
 export default function PackagesListPage() {
   const navigate = useNavigate();
@@ -80,12 +69,17 @@ export default function PackagesListPage() {
     {
       field: "type",
       headerName: "Type",
-      width: 130,
+      width: 200,
       renderCell: (params) => (
         <Chip
           size="small"
           color={TYPE_COLOR[params.value as PackageType]}
-          label={TYPE_LABEL[params.value as PackageType]}
+          // A combo says what it covers; a single type is its own answer.
+          label={
+            params.value === "COMBO" && params.row.covers?.length
+              ? `Combo · ${describeCovers(params.row.covers)}`
+              : TYPE_LABEL[params.value as PackageType]
+          }
           sx={{ fontSize: 11, height: 22 }}
         />
       ),

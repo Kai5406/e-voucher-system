@@ -24,6 +24,8 @@ interface SegmentedFieldProps<V extends string> {
   hideLabel?: boolean;
   /** Compact horizontal pills vs. card-style rows. Default "pill". */
   variant?: "pill" | "card";
+  /** Read-only: the current value stays shown, nothing can be picked. */
+  disabled?: boolean;
 }
 
 const TONES = {
@@ -54,9 +56,14 @@ export default function SegmentedField<V extends string>({
   hint,
   hideLabel,
   variant = "pill",
+  disabled = false,
 }: SegmentedFieldProps<V>) {
+  const pick = (next: V) => {
+    if (!disabled) onChange(next);
+  };
+
   return (
-    <Box>
+    <Box sx={disabled ? { opacity: 0.6, pointerEvents: "none" } : undefined} aria-disabled={disabled || undefined}>
       {!hideLabel && (
         <FormLabel
           sx={{
@@ -87,12 +94,12 @@ export default function SegmentedField<V extends string>({
               <Box
                 key={opt.value}
                 role="button"
-                tabIndex={0}
-                onClick={() => onChange(opt.value)}
+                tabIndex={disabled ? -1 : 0}
+                onClick={() => pick(opt.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onChange(opt.value);
+                    pick(opt.value);
                   }
                 }}
                 sx={{
@@ -135,12 +142,12 @@ export default function SegmentedField<V extends string>({
               <Box
                 key={opt.value}
                 role="button"
-                tabIndex={0}
-                onClick={() => onChange(opt.value)}
+                tabIndex={disabled ? -1 : 0}
+                onClick={() => pick(opt.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onChange(opt.value);
+                    pick(opt.value);
                   }
                 }}
                 sx={{

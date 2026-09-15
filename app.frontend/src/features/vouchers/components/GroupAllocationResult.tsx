@@ -2,6 +2,7 @@ import { Alert, Box, Button, Chip, Divider, Stack, Typography } from "@mui/mater
 import ReplayIcon from "@mui/icons-material/esm/Replay";
 import ListAltIcon from "@mui/icons-material/esm/ListAlt";
 import type { GroupAllocationReport } from "../types";
+import { PACKAGE_TYPE_LABELS } from "../../packages/types";
 
 interface GroupAllocationResultProps {
   report: GroupAllocationReport;
@@ -9,11 +10,7 @@ interface GroupAllocationResultProps {
   onViewVouchers: () => void;
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  FERTILIZER: "Fertilizer",
-  SEEDS: "Seeds",
-  COMBO: "Combo",
-};
+const TYPE_LABEL: Record<string, string> = PACKAGE_TYPE_LABELS;
 
 /**
  * A run that issued nothing is still a run that succeeded — the group was

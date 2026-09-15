@@ -4,12 +4,9 @@ import RefreshIcon from "@mui/icons-material/esm/Refresh";
 import PrintIcon from "@mui/icons-material/esm/Print";
 import type { LookupResult } from "../types";
 import type { HandOverResult } from "../../types";
+import { PACKAGE_TYPE_LABELS } from "../../../packages/types";
 
-const TYPE_LABEL: Record<string, string> = {
-  FERTILIZER: "Fertilizer",
-  SEEDS: "Seeds",
-  COMBO: "Combo",
-};
+const TYPE_LABEL: Record<string, string> = PACKAGE_TYPE_LABELS;
 
 interface DoneScreenProps {
   result: LookupResult;

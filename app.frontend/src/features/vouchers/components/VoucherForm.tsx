@@ -24,6 +24,7 @@ import { getFarmer, pageFarmers } from "../../farmers/api";
 import type { FarmerRecord } from "../../farmers/types";
 import { listPackages } from "../../packages/api";
 import type { PackageRecord } from "../../packages/types";
+import { PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES } from "../../packages/types";
 
 interface VoucherFormProps {
   /** Rendered above this form's own sections — the allocation-mode switch. */
@@ -36,16 +37,8 @@ interface VoucherFormProps {
 /** Rows per search request. The server clamps `per_page` at 100. */
 const PICKER_PAGE_SIZE = 50;
 
-const TYPE_LABEL: Record<string, string> = {
-  FERTILIZER: "Fertilizer",
-  SEEDS: "Seeds",
-  COMBO: "Combo",
-};
-const TYPE_COLOR: Record<string, "success" | "warning" | "primary"> = {
-  FERTILIZER: "success",
-  SEEDS: "warning",
-  COMBO: "primary",
-};
+const TYPE_LABEL: Record<string, string> = PACKAGE_TYPE_LABELS;
+const TYPE_COLOR: Record<string, "success" | "warning" | "error" | "primary"> = PACKAGE_TYPE_TONES;
 
 function initials(name: string): string {
   return name

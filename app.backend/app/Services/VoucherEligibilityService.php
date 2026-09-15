@@ -11,12 +11,12 @@ use App\Models\Voucher;
  * Decides whether a farmer may be issued a voucher for a package.
  *
  * The rule is per **entitlement axis**, not per package row. A season can carry
- * a fertilizer pack and a seeds pack, and a beneficiary is meant to receive one
- * of each — so "one voucher per farmer per season" would be wrong. What must
- * never happen is the same axis twice: two fertilizer vouchers in one season is
- * a double entitlement, whether they came from the same package row or two
- * different ones. A COMBO covers both axes at once and therefore conflicts with
- * everything.
+ * a fertilizer pack, a seeds pack and a pesticides pack, and a beneficiary is
+ * meant to receive one of each — so "one voucher per farmer per season" would
+ * be wrong. What must never happen is the same axis twice: two fertilizer
+ * vouchers in one season is a double entitlement, whether they came from the
+ * same package row or two different ones. A COMBO covers whichever axes it
+ * was configured with and conflicts with anything that overlaps them.
  *
  * This mirrors {@see AllocationStatusService}, which already reports coverage
  * on exactly these axes. The two must agree: a farmer the report calls FULL is
@@ -42,26 +42,28 @@ class VoucherEligibilityService
     public const ACTIVE_STATUSES = ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED'];
 
     /**
-     * Package types whose entitlement overlaps the requested one.
-     *
-     * @var array<string, list<string>>
-     */
-    private const CONFLICTS = [
-        'FERTILIZER' => ['FERTILIZER', 'COMBO'],
-        'SEEDS' => ['SEEDS', 'COMBO'],
-        'COMBO' => ['FERTILIZER', 'SEEDS', 'COMBO'],
-    ];
-
-    /**
      * The voucher already standing in the way, or null if the farmer is clear.
+     *
+     * A voucher is in the way when it is live and covers any axis the package
+     * covers. The coverage is read off the voucher, not its package, because
+     * that is what was true when it was issued.
      */
     public function conflictFor(string $farmerId, Package $package): ?Voucher
     {
+        $axes = $package->covers();
+        if ($axes === []) {
+            return null;
+        }
+
         return Voucher::query()
             ->where('farmer_id', $farmerId)
             ->where('season_id', $package->season_id)
-            ->whereIn('package_type', self::CONFLICTS[$package->type] ?? [$package->type])
             ->whereIn('status', self::ACTIVE_STATUSES)
+            ->where(function ($query) use ($axes): void {
+                foreach ($axes as $axis) {
+                    $query->orWhere(Voucher::coverageColumn($axis), true);
+                }
+            })
             ->first();
     }
 
@@ -150,11 +152,15 @@ class VoucherEligibilityService
             return null;
         }
 
-        // Name the voucher in the way. Without it the officer is told "no" and
-        // has to go hunting for which allocation is blocking them.
+        // Name the voucher in the way, and the axis it blocks on. Without it
+        // the officer is told "no" and has to go hunting for which allocation
+        // is blocking them.
+        $overlap = array_values(array_intersect($package->covers(), $conflict->covers()));
+
         return $conflict->package_type === $package->type
             ? "Already holds {$conflict->package_type} voucher {$conflict->voucher_code} for this season."
-            : "Already holds {$conflict->package_type} voucher {$conflict->voucher_code}, which covers this entitlement.";
+            : "Already holds {$conflict->package_type} voucher {$conflict->voucher_code}, which already covers "
+                .Package::describeAxes($overlap).'.';
     }
 
     /**

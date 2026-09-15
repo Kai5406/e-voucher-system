@@ -7,6 +7,7 @@ import PageHeader from "../../../components/resource/PageHeader";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import { cancelVoucher, getVoucher } from "../api";
 import type { VoucherPackageType, VoucherRecord, VoucherStatus } from "../types";
+import { PACKAGE_TYPE_LABELS } from "../../packages/types";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -31,7 +32,7 @@ const STATUS_LABEL: Record<VoucherStatus, string> = { ISSUED: "Issued", PARTIALL
 const STATUS_COLOR: Record<VoucherStatus, "default" | "primary" | "success" | "warning" | "error"> = {
   ISSUED: "primary", PARTIALLY_REDEEMED: "warning", REDEEMED: "success", CANCELLED: "default", EXPIRED: "warning",
 };
-const TYPE_LABEL: Record<VoucherPackageType, string> = { FERTILIZER: "Fertilizer", SEEDS: "Seeds", COMBO: "Combo" };
+const TYPE_LABEL: Record<VoucherPackageType, string> = PACKAGE_TYPE_LABELS;
 
 export default function VoucherViewPage() {
   const { id = "" } = useParams();

@@ -142,10 +142,20 @@ it('AllocationStatusService returns NONE when farmer has no vouchers', function 
     expect((new AllocationStatusService)->statusesFor(collect([$ctx['farmer']]))[$ctx['farmer']->id])->toBe('NONE');
 });
 
-it('AllocationStatusService returns PARTIAL when only fertilizer is covered', function () {
+it('AllocationStatusService returns PARTIAL when the season offers more than the farmer holds', function () {
     $ctx = setupVoucherCtx();
     app(VoucherService::class)->allocate(['farmer_id' => $ctx['farmer']->id, 'package_id' => $ctx['package']->id]);
 
+    // Fertilizer is all this season offers so far: that is everything.
+    expect((new AllocationStatusService)->statusesFor(collect([$ctx['farmer']]))[$ctx['farmer']->id])->toBe('FULL');
+
+    // A seeds package appears; now the farmer is owed one.
+    (new PackageService)->create([
+        'season_id' => $ctx['package']->season_id,
+        'name' => 'Seed Pack',
+        'type' => 'SEEDS',
+        'items' => [['input_name' => 'Hybrid Maize Seed', 'unit' => 'kg', 'quantity' => 10]],
+    ]);
     expect((new AllocationStatusService)->statusesFor(collect([$ctx['farmer']]))[$ctx['farmer']->id])->toBe('PARTIAL');
 });
 
