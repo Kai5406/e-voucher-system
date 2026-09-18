@@ -87,6 +87,18 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Where MAIL_MAILER=log writes. The log transport emits at debug, so
+        // on the default channel a production LOG_LEVEL=info silently drops
+        // every email — including the sign-in code. Point MAIL_LOG_CHANNEL
+        // here to keep them readable regardless of LOG_LEVEL.
+        'mail' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/mail.log'),
+            'level' => 'debug',
+            'days' => env('LOG_MAIL_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

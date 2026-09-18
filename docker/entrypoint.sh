@@ -60,8 +60,8 @@ if [ "${RUN_SEEDERS:-true}" = "true" ]; then
 fi
 
 # Reconcile the two code-owned catalogs with the database, in case this image is
-# newer than the database it just connected to.
-php artisan permissions:sync || true
+# newer than the database it just connected to. Both are idempotent.
+php artisan db:seed --class=PermissionsSeeder --force --no-interaction || true
 php artisan sms:sync-templates || true
 
 # Warnings worth shouting about, because each one is a system that looks healthy
@@ -70,7 +70,7 @@ if [ "${MAIL_MAILER:-log}" = "log" ]; then
     echo "[evoucher] WARNING: MAIL_MAILER=log. Web sign-in always sends a one-time"
     echo "[evoucher]          code by email, so NOBODY CAN LOG IN to the console"
     echo "[evoucher]          until SMTP is configured. Until then the code is"
-    echo "[evoucher]          written to storage/logs/laravel.log."
+    echo "[evoucher]          written to storage/logs/mail-YYYY-MM-DD.log."
 fi
 
 if [ "${SMS_GATEWAY:-log}" = "log" ]; then

@@ -75,9 +75,14 @@ COPY docker/nginx/default.conf /etc/nginx/sites-available/default
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
+# COPY --from=vendor carries composer's /app mode (1777: world-writable +
+# sticky). With fs.protected_regular=2 (the default on current kernels) even
+# root may not open a file in such a directory for writing when someone else
+# owns it — which is exactly the bind-mounted .env, so key:generate fails.
 RUN chmod +x /usr/local/bin/entrypoint.sh \
     && rm -f /etc/nginx/sites-enabled/default \
     && ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default \
+    && chmod 755 /var/www/html \
     && chown -R www-data:www-data /var/www/html /var/www/spa
 
 EXPOSE 80
