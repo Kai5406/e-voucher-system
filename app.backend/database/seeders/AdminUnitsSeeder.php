@@ -43,6 +43,24 @@ class AdminUnitsSeeder extends Seeder
         'MZS' => '915',
     ];
 
+    /**
+     * District -> ADD code. The ADD rows themselves are created by the
+     * migration; this seeder only re-points districts at them, because
+     * `wipe()` below deletes and reloads every district row, which would
+     * otherwise drop `add_id` on every boot.
+     *
+     * @var array<string,string>
+     */
+    private const DIVISION_CODES = [
+        'BLK' => 'MCH',
+        'DAE' => 'KAS',
+        'DAW' => 'KAS',
+        'LLE' => 'LLW',
+        'LLW' => 'LLW',
+        'MZN' => 'MZU',
+        'MZS' => 'MZU',
+    ];
+
     public function run(): void
     {
         $dataDir = database_path('data/admin_units');
@@ -59,6 +77,7 @@ class AdminUnitsSeeder extends Seeder
 
         $this->loadRegions($dataDir, $now);
         $this->loadDistricts($dataDir, $now);
+        $this->attachDivisions($now);
         $this->loadExtensionPlanningAreas($dataDir, $now);
         $this->loadTraditionalAuthorities($dataDir, $now);
         $this->loadSections($dataDir, $now);
@@ -107,6 +126,30 @@ class AdminUnitsSeeder extends Seeder
     }
 
     /* ─────────────────────── per-level loaders ─────────────────────────── */
+
+    /**
+     * Re-point the freshly loaded districts at their ADD. Skipped silently
+     * when the ADD table is not there yet, so this seeder still runs against
+     * a database that has not taken the 2026_10_23 migration.
+     */
+    private function attachDivisions(string $now): void
+    {
+        if (! Schema::hasTable('agricultural_development_divisions')) {
+            return;
+        }
+
+        $ids = DB::table('agricultural_development_divisions')->pluck('id', 'code');
+
+        foreach (self::DIVISION_CODES as $district => $division) {
+            if (! isset($ids[$division])) {
+                continue;
+            }
+
+            DB::table('districts')
+                ->where('code', $district)
+                ->update(['add_id' => $ids[$division], 'updated_at' => $now]);
+        }
+    }
 
     private function loadRegions(string $dir, string $now): void
     {

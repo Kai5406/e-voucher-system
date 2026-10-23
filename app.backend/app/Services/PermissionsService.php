@@ -33,6 +33,7 @@ class PermissionsService
             'reports.view',
             'audit.view', 'audit.export',
             'locations.view',
+            'roster.view', 'roster.match',
         ],
         'dealer' => [
             'vouchers.view',
@@ -52,6 +53,7 @@ class PermissionsService
             'reports.view',
             'audit.view', 'audit.export',
             'locations.view',
+            'roster.view', 'roster.export',
         ],
     ];
 

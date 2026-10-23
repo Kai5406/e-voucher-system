@@ -48,6 +48,17 @@ class NationalId implements ValidationRule
     }
 
     /**
+     * Whether an already-normalised value is the right shape. The predicate
+     * form of validate(), for callers that are sorting data rather than
+     * rejecting a form — the beneficiary roster import marks a row's ID as
+     * well formed or not instead of refusing the row.
+     */
+    public static function matches(?string $value): bool
+    {
+        return is_string($value) && preg_match(self::PATTERN, $value) === 1;
+    }
+
+    /**
      * What a caller should store: trimmed and upper-cased, so the unique index
      * compares like with like.
      */

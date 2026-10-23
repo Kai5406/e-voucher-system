@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * so `vote_code` is no longer unique on this table — the splits share
  * their parent vote.
  */
-#[Fillable(['region_id', 'code', 'vote_code', 'name', 'sort_order'])]
+#[Fillable(['region_id', 'add_id', 'code', 'vote_code', 'name', 'sort_order'])]
 class District extends Model
 {
     use HasUuids;
@@ -36,6 +36,15 @@ class District extends Model
     public function region(): BelongsTo
     {
         return $this->belongsTo(Region::class);
+    }
+
+    /**
+     * The Agricultural Development Division above this district. Nullable:
+     * only the four divisions that touch the programme are mapped.
+     */
+    public function agriculturalDevelopmentDivision(): BelongsTo
+    {
+        return $this->belongsTo(AgriculturalDevelopmentDivision::class, 'add_id');
     }
 
     public function extensionPlanningAreas(): HasMany

@@ -146,6 +146,17 @@ class PermissionsCatalog
                 ],
             ],
             [
+                'key' => 'roster',
+                'label' => 'Beneficiary roster (PMU list)',
+                'view' => 'roster.view',
+                'update' => 'roster.update',
+                'actions' => [
+                    ['key' => 'roster.import', 'label' => 'Import a PMU beneficiary list'],
+                    ['key' => 'roster.match', 'label' => 'Bind a beneficiary to a roster row'],
+                    ['key' => 'roster.export', 'label' => 'Export the roster and the cleaning worklist'],
+                ],
+            ],
+            [
                 'key' => 'locations',
                 'label' => 'Admin units (regions, districts, EPAs, TAs, GVHs, villages, sections)',
                 'view' => 'locations.view',
