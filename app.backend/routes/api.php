@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\FarmerController;
 use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\ImportBatchController;
 use App\Http\Controllers\Api\V1\LocationLookupController;
 use App\Http\Controllers\Api\V1\MessageTemplateController;
 use App\Http\Controllers\Api\V1\OutboxController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Api\V1\PermissionMatrixController;
 use App\Http\Controllers\Api\V1\RedemptionController;
 use App\Http\Controllers\Api\V1\ReportsController;
 use App\Http\Controllers\Api\V1\RoleController;
+use App\Http\Controllers\Api\V1\RosterController;
 use App\Http\Controllers\Api\V1\SeasonController;
 use App\Http\Controllers\Api\V1\SmsLogController;
 use App\Http\Controllers\Api\V1\StatsController;
@@ -294,6 +296,37 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('sms-logs/{smsLog}/resend', [SmsLogController::class, 'resend'])
             ->middleware('permission:notifications.resend');
+
+        // ── Beneficiary roster (PMU's official list) ───────────────────
+        // `suggest` is what the registration app calls after scanning an ID
+        // card: it ranks the lines that might be this person and says why.
+        // It only ever ranks. Binding is a separate, permissioned act, and
+        // `roster.import` is separate again — loading PMU's list is an HQ
+        // decision, not something an enumerator does from a handset.
+        Route::middleware('permission:roster.view')->group(function () {
+            Route::get('roster', [RosterController::class, 'index']);
+            Route::get('roster/progress', [RosterController::class, 'progress']);
+            Route::post('roster/suggest', [RosterController::class, 'suggest']);
+            Route::get('roster/{rosterEntry}', [RosterController::class, 'show']);
+        });
+        Route::middleware('permission:roster.match')->group(function () {
+            Route::post('roster/bind', [RosterController::class, 'bind']);
+            Route::post('roster/{rosterEntry}/unbind', [RosterController::class, 'unbind']);
+            Route::post('roster/{rosterEntry}/discard', [RosterController::class, 'discard']);
+        });
+
+        // ── Imports ────────────────────────────────────────────────────
+        // A dry run and a commit are the same request with a different mode,
+        // so an operator can always look before writing.
+        Route::middleware('permission:roster.import')->group(function () {
+            Route::get('imports', [ImportBatchController::class, 'index']);
+            Route::get('imports/types', [ImportBatchController::class, 'types']);
+            Route::post('imports', [ImportBatchController::class, 'store']);
+            Route::get('imports/{import}', [ImportBatchController::class, 'show']);
+            Route::get('imports/{import}/errors', [ImportBatchController::class, 'errors']);
+            Route::get('imports/{import}/errors/export', [ImportBatchController::class, 'exportErrors']);
+            Route::post('imports/{import}/cancel', [ImportBatchController::class, 'cancel']);
+        });
 
         // ── Message templates (the SMS builder) ────────────────────────
         // Triggers and their variables are fixed in code; only the wording is
