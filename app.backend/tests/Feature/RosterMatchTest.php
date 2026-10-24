@@ -15,6 +15,7 @@ use App\Services\RosterMatchService;
 use App\Support\PermissionsCatalog;
 use App\Support\Roster\RosterNormaliser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
@@ -172,6 +173,44 @@ it('still surfaces an exact ID match sitting in another FO', function () {
     $suggestions = matcher()->suggest('Lemson Ziwa', 'PDK119AW', 'MZS014');
 
     expect($suggestions->pluck('entry.id'))->toContain($elsewhere->id);
+});
+
+it('searches an FO with nothing unmatched left in it', function () {
+    // The state every finished FO ends up in, and it used to throw a SQL
+    // error rather than return nothing. The cross-FO lookup below passed the
+    // literal string 'none' as a stand-in exclusion key when there was
+    // nothing to exclude, and Postgres refused to cast it to a uuid — so an
+    // officer scanning an ID card into a completed FO got a database error
+    // instead of "nobody to match".
+    $taken = rosterLine('Lemson Ziwa', 'PDK119AW');
+    matcher()->bind($taken, enrolled('Lemson Ziwa', 'PDK119AW'), RosterMatchMethod::NATIONAL_ID);
+
+    expect(matcher()->suggest('Grace Banda', 'WTNYDWC4', 'MZS014'))->toHaveCount(0);
+});
+
+it('searches an FO that has no roster lines at all', function () {
+    // A group created in the app before PMU's list reaches that FO.
+    expect(matcher()->suggest('Grace Banda', 'WTNYDWC4', 'BLK999'))->toHaveCount(0);
+});
+
+it('never puts a made-up key in a roster query', function () {
+    // The assertion the two tests above cannot make. They run on SQLite,
+    // which has no uuid type and happily compares a uuid column to the
+    // string 'none'; only Postgres refuses, so on this suite those tests
+    // would pass with the defect still in place. This one looks at the
+    // bindings instead and fails on any driver.
+    //
+    // No roster line is seeded, on purpose. The made-up key only appeared
+    // once the FO search came back empty, so a test that seeds a matchable
+    // row never reaches the broken branch — which is exactly the mistake the
+    // first version of this test made, and it passed against the defect.
+
+    DB::enableQueryLog();
+    matcher()->suggest('Grace Banda', 'WTNYDWC4', 'MZS014');
+    $bindings = collect(DB::getQueryLog())->flatMap(fn ($q) => $q['bindings']);
+    DB::disableQueryLog();
+
+    expect($bindings)->not->toContain('none');
 });
 
 it('never suggests a line already bound to somebody', function () {

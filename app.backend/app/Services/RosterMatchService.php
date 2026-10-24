@@ -121,12 +121,23 @@ class RosterMatchService
         // on the list is wrong. Worth showing, so fetch it too.
         if ($nationalId !== null && $foCode !== null) {
             $elsewhere = RosterEntry::query()->unmatched()
-                ->where('search_national_id', $nationalId)
-                ->whereKeyNot($rows->modelKeys() ?: ['none'])
-                ->limit(self::SHORTLIST)
-                ->get();
+                ->where('search_national_id', $nationalId);
 
-            $rows = $rows->concat($elsewhere);
+            // Only exclude rows we already have. This used to pass the literal
+            // string 'none' as a stand-in when there was nothing to exclude,
+            // and Postgres refused to cast it to a uuid — so the whole lookup
+            // failed with a SQL error the moment an officer registered into an
+            // FO with no unmatched roster rows left, which is the normal state
+            // of a finished FO. Nothing to exclude means no clause, not a
+            // fake key.
+            $seen = $rows->modelKeys();
+            if ($seen !== []) {
+                $elsewhere->whereKeyNot($seen);
+            }
+
+            $rows = $rows->concat(
+                $elsewhere->limit(self::SHORTLIST)->get()
+            );
         }
 
         return $rows;
