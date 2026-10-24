@@ -51,6 +51,13 @@ class PermissionsCatalog
                     ['key' => 'farmers.create', 'label' => 'Create farmers'],
                     ['key' => 'farmers.delete', 'label' => 'Delete farmers'],
                     ['key' => 'farmers.validate', 'label' => 'Validate / reject farmers'],
+                    ['key' => 'farmers.enrol_biometrics', 'label' => 'Capture fingerprints'],
+                    // Reading a stored template is a separate grant from
+                    // capturing one, and it is given to nobody by default.
+                    // Verification at a counter needs it; an enrolment does
+                    // not, and biometric data a beneficiary cannot change
+                    // should not be reachable by anyone who has no use for it.
+                    ['key' => 'farmers.read_biometrics', 'label' => 'Read fingerprint templates'],
                 ],
             ],
             [

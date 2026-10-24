@@ -87,6 +87,10 @@ class FarmerResource extends JsonResource
             'household_size' => $this->household_size,
             'farm_size_ha' => $this->farm_size_ha,
             'disability_status' => $this->disability_status,
+            // Whether fingerprints are on file, as a count only. The
+            // templates themselves are served by one dedicated endpoint and
+            // are never part of a farmer payload; see FarmerFingerprint.
+            'fingerprint_count' => $this->whenCounted('fingerprints'),
             'thumb_ref' => $this->thumb_ref,
             'biometric_ref' => $this->biometric_ref,
             'office_role' => $this->office_role,

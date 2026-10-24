@@ -23,6 +23,10 @@ class PermissionsService
         'officer' => [
             'groups.view', 'groups.update', 'groups.create', 'groups.validate',
             'farmers.view', 'farmers.update', 'farmers.create', 'farmers.delete', 'farmers.validate',
+            // Capturing a fingerprint is the enumerator's job. Reading a
+            // stored template is not, and farmers.read_biometrics is
+            // deliberately granted to no role here.
+            'farmers.enrol_biometrics',
             'seasons.view',
             'packages.view',
             'vouchers.view',

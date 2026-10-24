@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\AuditController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\FarmerController;
+use App\Http\Controllers\Api\V1\FarmerFingerprintController;
 use App\Http\Controllers\Api\V1\GroupController;
 use App\Http\Controllers\Api\V1\ImportBatchController;
 use App\Http\Controllers\Api\V1\LocationLookupController;
@@ -205,6 +206,18 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:farmers.update');
         Route::post('farmers/{farmer}/validation', [FarmerController::class, 'changeValidation'])
             ->middleware('permission:farmers.validate');
+
+        // Fingerprints. None of these return a template; see
+        // FarmerFingerprintController. The list of fingers is behind
+        // farmers.view because it is a label lookup, not beneficiary data.
+        Route::get('fingers', [FarmerFingerprintController::class, 'fingers'])
+            ->middleware('permission:farmers.view');
+        Route::get('farmers/{farmer}/fingerprints', [FarmerFingerprintController::class, 'index'])
+            ->middleware('permission:farmers.view');
+        Route::middleware('permission:farmers.enrol_biometrics')->group(function () {
+            Route::post('farmers/{farmer}/fingerprints', [FarmerFingerprintController::class, 'store']);
+            Route::delete('farmers/{farmer}/fingerprints/{finger}', [FarmerFingerprintController::class, 'destroy']);
+        });
 
         // ── Seasons ─────────────────────────────────────────────────────
         Route::middleware('permission:seasons.view')->group(function () {

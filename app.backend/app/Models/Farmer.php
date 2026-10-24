@@ -68,6 +68,18 @@ class Farmer extends Model
     }
 
     /**
+     * The stored fingerprint templates.
+     *
+     * Not eager loaded anywhere by default, and the model hides the template
+     * column, so a farmer serialised for any other purpose cannot carry
+     * somebody's biometrics with it.
+     */
+    public function fingerprints(): HasMany
+    {
+        return $this->hasMany(FarmerFingerprint::class);
+    }
+
+    /**
      * The language this farmer is texted in: their own if one was set, else
      * the group's, else English. A farmer with no group and no preference is
      * the only way to land on the fallback.
