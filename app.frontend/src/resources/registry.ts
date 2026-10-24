@@ -19,6 +19,7 @@ import {
 import { packagesResource } from "../features/packages/resource";
 import { permissionsResource } from "../features/permissions/resource";
 import { redemptionsResource } from "../features/redemptions/resource";
+import { rosterResource } from "../features/roster/resource";
 import { seasonsResource } from "../features/seasons/resource";
 import { usersResource } from "../features/users/resource";
 import { vouchersResource } from "../features/vouchers/resource";
@@ -27,6 +28,8 @@ import { vouchersResource } from "../features/vouchers/resource";
 export const resources: ResourceConfig[] = [
   groupsResource,
   farmersResource,
+  // PMU's official list, next to the people being married up against it.
+  rosterResource,
   seasonsResource,
   packagesResource,
   vouchersResource,

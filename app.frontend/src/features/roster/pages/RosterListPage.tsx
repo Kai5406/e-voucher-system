@@ -1,0 +1,409 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  Box,
+  Button,
+  Chip,
+  LinearProgress,
+  Paper,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { type GridColDef } from "@mui/x-data-grid";
+import FactCheckIcon from "@mui/icons-material/esm/FactCheck";
+import UploadFileIcon from "@mui/icons-material/esm/UploadFile";
+import WarningAmberIcon from "@mui/icons-material/esm/WarningAmber";
+import PageHeader from "../../../components/resource/PageHeader";
+import ListToolbar from "../../../components/resource/ListToolbar";
+import ResourceTable from "../../../components/resource/ResourceTable";
+import EmptyState from "../../../components/resource/EmptyState";
+import FilterChips, {
+  type FilterDef,
+} from "../../../components/resource/FilterChips";
+import { getRosterProgress, pageRoster } from "../api";
+import {
+  MATCH_STATE_COLOURS,
+  type RosterEntry,
+  type RosterProgress,
+} from "../types";
+import ImportRosterDialog from "../components/ImportRosterDialog";
+import RosterRowDialog from "../components/RosterRowDialog";
+
+const FILTERS: FilterDef[] = [
+  {
+    key: "match_state",
+    label: "Marry-up",
+    options: [
+      { value: "UNMATCHED", label: "Not yet found" },
+      { value: "MATCHED", label: "Found" },
+      { value: "DISCARDED", label: "Set aside" },
+    ],
+  },
+  {
+    key: "needs_attention",
+    label: "Data problems",
+    options: [{ value: "1", label: "Needs attention" }],
+  },
+];
+
+/**
+ * PMU's beneficiary list, and the cleaning worklist on top of it.
+ *
+ * The screen answers two different questions and keeps them apart, because
+ * running them together is how a programme loses track of who is missing:
+ *
+ *  - **Marry-up**: has this listed person been enrolled yet? "Not yet found"
+ *    is where every row starts and a valid place for one to end, so it is
+ *    shown in neutral grey rather than red.
+ *  - **Data problems**: is the row itself usable — a readable national ID, a
+ *    section that resolved? PMU's file has 430 blank IDs, 614 of the wrong
+ *    length and 65 shared by two people, all typed by hand. Those rows need
+ *    somebody to go and ask, which is a different job from enrolling.
+ *
+ * Source values are shown exactly as PMU sent them. Seeing the typo is what
+ * settles a doubtful row.
+ */
+export default function RosterListPage() {
+  const [rows, setRows] = useState<RosterEntry[]>([]);
+  const [rowCount, setRowCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [progress, setProgress] = useState<RosterProgress | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [paginationModel, setPaginationModel] = useState({
+    page: 0,
+    pageSize: 25,
+  });
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [openRow, setOpenRow] = useState<RosterEntry | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { needs_attention, ...rest } = filters;
+      const res = await pageRoster({
+        page: paginationModel.page + 1,
+        per_page: paginationModel.pageSize,
+        search: search.trim() || undefined,
+        ...rest,
+        ...(needs_attention === "1" ? { needs_attention: 1 as const } : {}),
+      });
+      setRows(res.data);
+      setRowCount(res.meta.total);
+    } finally {
+      setLoading(false);
+    }
+  }, [paginationModel.page, paginationModel.pageSize, search, filters]);
+
+  const loadProgress = useCallback(async () => {
+    setProgress(await getRosterProgress());
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    void loadProgress();
+  }, [loadProgress]);
+
+  useEffect(() => {
+    setPaginationModel((p) => ({ ...p, page: 0 }));
+  }, [search, filters]);
+
+  const refresh = useCallback(async () => {
+    await Promise.all([load(), loadProgress()]);
+  }, [load, loadProgress]);
+
+  const columns: GridColDef<RosterEntry>[] = [
+    {
+      field: "serial",
+      headerName: "FO / serial",
+      width: 150,
+      sortable: false,
+      renderCell: (params) => (
+        <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+          <Typography
+            sx={{ fontSize: 13, fontWeight: 600, fontFamily: "monospace" }}
+          >
+            {params.row.fo_code ?? "—"}
+          </Typography>
+          <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+            {params.row.serial ?? "no serial"}
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      field: "name",
+      headerName: "As PMU wrote it",
+      flex: 1.3,
+      minWidth: 210,
+      sortable: false,
+      renderCell: (params) => (
+        <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+            {params.row.name ?? (
+              <Box component="span" sx={{ color: "warning.main" }}>
+                (no name on the list)
+              </Box>
+            )}
+          </Typography>
+          <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+            {params.row.gender ?? "—"} · {params.row.section_name ?? "no section"}
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      field: "national_id",
+      headerName: "National ID",
+      width: 150,
+      sortable: false,
+      renderCell: (params) => {
+        const id = params.row.national_id;
+        // Shown as sent, warts and all. A tidied value would hide the very
+        // thing that decides whether the card in somebody's hand matches.
+        if (!id) {
+          return (
+            <Chip
+              size="small"
+              label="none given"
+              color="warning"
+              variant="outlined"
+              sx={{ fontSize: 11 }}
+            />
+          );
+        }
+        return (
+          <Tooltip
+            title={
+              params.row.national_id_well_formed
+                ? ""
+                : "Not 8 letters or numbers — check it against the card"
+            }
+          >
+            <Typography
+              sx={{
+                fontSize: 13,
+                fontFamily: "monospace",
+                color: params.row.national_id_well_formed
+                  ? "text.primary"
+                  : "warning.main",
+              }}
+            >
+              {id}
+            </Typography>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      field: "placed",
+      headerName: "Where",
+      width: 170,
+      sortable: false,
+      renderCell: (params) => (
+        <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+          <Typography sx={{ fontSize: 12.5 }}>
+            {params.row.epa_name ?? "—"}
+          </Typography>
+          <Typography
+            sx={{
+              fontSize: 11.5,
+              color: params.row.placed ? "text.secondary" : "warning.main",
+            }}
+          >
+            {params.row.placed ? params.row.district_name : "did not resolve"}
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      field: "match_state",
+      headerName: "Marry-up",
+      width: 170,
+      sortable: false,
+      renderCell: (params) => (
+        <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+          <Chip
+            size="small"
+            label={params.row.match_state_label}
+            color={MATCH_STATE_COLOURS[params.row.match_state]}
+            variant={params.row.match_state === "MATCHED" ? "filled" : "outlined"}
+            sx={{ fontSize: 11 }}
+          />
+          {params.row.farmer && (
+            <Typography sx={{ fontSize: 11, color: "text.secondary", mt: 0.25 }}>
+              {params.row.farmer.farmer_code ?? params.row.farmer.full_name}
+            </Typography>
+          )}
+        </Box>
+      ),
+    },
+    {
+      field: "actions",
+      headerName: "",
+      width: 90,
+      sortable: false,
+      renderCell: (params) => (
+        <Button size="small" onClick={() => setOpenRow(params.row)}>
+          Open
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <Box>
+      <PageHeader
+        title="Beneficiary list"
+        subtitle="PMU's official list, and how much of it we have found."
+        actions={
+          <Button
+            variant="contained"
+            startIcon={<UploadFileIcon />}
+            onClick={() => setImportOpen(true)}
+          >
+            Load PMU's file
+          </Button>
+        }
+      />
+
+      {progress && <ProgressStrip progress={progress} />}
+
+      <FilterChips
+        filters={FILTERS}
+        value={filters}
+        onChange={setFilters}
+        caption={`${rowCount.toLocaleString()} rows`}
+      />
+
+      <ResourceTable<RosterEntry>
+        rows={rows}
+        columns={columns}
+        getRowId={(row) => row.id}
+        loading={loading}
+        rowCount={rowCount}
+        paginationMode="server"
+        paginationModel={paginationModel}
+        onPaginationModelChange={setPaginationModel}
+        pageSizeOptions={[25, 50, 100]}
+        disableRowSelectionOnClick
+        toolbar={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Name, national ID, serial or FO…"
+          />
+        }
+        slots={{
+          noRowsOverlay: () => (
+            <EmptyState
+              icon={FactCheckIcon}
+              title={
+                rowCount === 0 && !search && Object.keys(filters).length === 0
+                  ? "No beneficiary list loaded yet"
+                  : "Nothing matches that"
+              }
+              description={
+                rowCount === 0 && !search && Object.keys(filters).length === 0
+                  ? "Load PMU's spreadsheet to bring the official list in. Do a dry run first — it shows exactly what a real load would do, then undoes itself."
+                  : "Try a different search, or clear the filters."
+              }
+            />
+          ),
+        }}
+      />
+
+      <ImportRosterDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onFinished={refresh}
+      />
+
+      <RosterRowDialog
+        entry={openRow}
+        onClose={() => setOpenRow(null)}
+        onChanged={refresh}
+      />
+    </Box>
+  );
+}
+
+/**
+ * How much of PMU's list has been found.
+ *
+ * Deliberately two numbers, not one. "Found" is progress; "needs attention"
+ * is work. A single percentage would let a programme look 95% done while 625
+ * beneficiaries have a national ID nobody can read.
+ */
+function ProgressStrip({ progress }: { progress: RosterProgress }) {
+  const done = progress.matched + progress.discarded;
+  const percent = progress.total === 0 ? 0 : (done / progress.total) * 100;
+
+  return (
+    <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={3}
+        sx={{ mb: 1.5 }}
+        divider={<Box sx={{ borderLeft: "1px solid", borderColor: "divider" }} />}
+      >
+        <Figure label="On PMU's list" value={progress.total} />
+        <Figure label="Found" value={progress.matched} tone="success.main" />
+        <Figure label="Still to find" value={progress.unmatched} />
+        <Figure label="Set aside" value={progress.discarded} />
+        <Figure
+          label="No usable national ID"
+          value={progress.no_usable_national_id}
+          tone={progress.no_usable_national_id > 0 ? "warning.main" : undefined}
+          icon={progress.no_usable_national_id > 0}
+        />
+      </Stack>
+
+      <LinearProgress
+        variant="determinate"
+        value={percent}
+        sx={{ height: 6, borderRadius: 3 }}
+      />
+      <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.75 }}>
+        {done.toLocaleString()} of {progress.total.toLocaleString()} settled.
+        {progress.unmatched > 0 &&
+          " A beneficiary still to find is not a problem — it means nobody has enrolled them yet."}
+      </Typography>
+    </Paper>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  tone,
+  icon,
+}: {
+  label: string;
+  value: number;
+  tone?: string;
+  icon?: boolean;
+}) {
+  return (
+    <Box>
+      <Typography
+        sx={{ fontSize: 11, color: "text.secondary", textTransform: "uppercase", letterSpacing: 0.4 }}
+      >
+        {label}
+      </Typography>
+      <Stack direction="row" spacing={0.5} alignItems="center">
+        {icon && <WarningAmberIcon sx={{ fontSize: 16, color: "warning.main" }} />}
+        <Typography
+          sx={{ fontSize: 20, fontWeight: 700, color: tone ?? "text.primary" }}
+        >
+          {value.toLocaleString()}
+        </Typography>
+      </Stack>
+    </Box>
+  );
+}
