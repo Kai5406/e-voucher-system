@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Farmer;
 use App\Models\User;
+use App\Rules\PhoneNumber;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,6 +25,7 @@ class FarmerService
                 $farmer->farmer_code = $this->generateUniqueFarmerCode();
                 $farmer->validation_status = $data['validation_status'] ?? 'PENDING';
                 $farmer->disability_status = $data['disability_status'] ?? 'NONE';
+                $farmer->phone_well_formed = PhoneNumber::matches($farmer->phone);
                 if ($registeredBy !== null) {
                     $farmer->registered_by_id = $registeredBy->getKey();
                 }
@@ -60,6 +62,10 @@ class FarmerService
         return DB::transaction(function () use ($farmer, $data): Farmer {
             Auditor::track($farmer);
             $farmer->fill($data);
+            // Derived, never sent by a client: an edit that fixes a number has
+            // to clear the flag that put it on the worklist, and an edit that
+            // breaks one has to set it.
+            $farmer->phone_well_formed = PhoneNumber::matches($farmer->phone);
             $farmer->save();
 
             Auditor::logChange('farmer.updated', $farmer);

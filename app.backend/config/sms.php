@@ -50,10 +50,15 @@ return [
     |--------------------------------------------------------------------------
     | Farmer phone numbers are captured in local form ("0888123456"). Gateways
     | require E.164. `country_code` is the dialling code prepended when a local
-    | number is detected; `national_prefix` is the trunk digit stripped first.
+    | number is detected; `national_prefix` is the trunk digit stripped first,
+    | and `subscriber_length` is how many digits are left afterwards. The rules
+    | live in App\Rules\PhoneNumber, which is applied at capture as well as at
+    | send, so a mistyped number is refused in the village rather than
+    | discovered days later as an unaddressable outbox row.
     */
     'country_code' => env('SMS_COUNTRY_CODE', '265'),
     'national_prefix' => env('SMS_NATIONAL_PREFIX', '0'),
+    'subscriber_length' => (int) env('SMS_SUBSCRIBER_LENGTH', 9),
 
     /*
     |--------------------------------------------------------------------------

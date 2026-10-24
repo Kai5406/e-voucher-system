@@ -70,6 +70,13 @@ class FarmerResource extends JsonResource
             'full_name' => $this->full_name,
             'national_id' => $this->national_id,
             'phone' => $this->phone,
+            // Who answers that phone, and whether the number is usable at
+            // all. The console needs both to explain a message that never
+            // arrived; see App\Enums\PhoneOwnership.
+            'phone_belongs_to' => $this->phone_belongs_to?->value,
+            'phone_owner_name' => $this->phone_owner_name,
+            'phone_well_formed' => (bool) $this->phone_well_formed,
+            'phone_reaches_beneficiary' => $this->phone_belongs_to?->reachesBeneficiary() ?? true,
             // `language` is the farmer's own choice (null = as the group);
             // `sms_language` is what they are actually texted in.
             'language' => $this->language?->value,

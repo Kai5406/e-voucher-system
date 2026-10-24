@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\PhoneOwnership;
 use App\Enums\SmsLanguage;
 use App\Models\Farmer;
 use App\Models\Group;
 use App\Rules\NationalId;
+use App\Rules\PhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -28,6 +30,30 @@ class UpdateFarmerRequest extends FormRequest
     {
         if ($this->has('national_id')) {
             $this->merge(['national_id' => NationalId::normalise($this->input('national_id'))]);
+        }
+
+        if ($this->has('phone')) {
+            // Store one spelling. A number that will not normalise is left as
+            // typed so the rule can name the problem against the field the
+            // officer can still fix, rather than being silently blanked.
+            $normalised = PhoneNumber::normalise($this->input('phone'));
+            if ($normalised !== null) {
+                $this->merge(['phone' => $normalised]);
+            }
+        }
+
+        // Same reason as the create path, with one difference: a PATCH that
+        // does not mention the ownership must keep whatever is already stored.
+        // Defaulting to SELF here would quietly turn a borrowed phone into the
+        // beneficiary's own, which is exactly the fact this column exists to
+        // record.
+        if (! $this->filled('phone_belongs_to')) {
+            /** @var Farmer|null $current */
+            $current = $this->route('farmer');
+            $this->merge([
+                'phone_belongs_to' => $current?->phone_belongs_to?->value
+                    ?? PhoneOwnership::default()->value,
+            ]);
         }
     }
 
@@ -71,7 +97,20 @@ class UpdateFarmerRequest extends FormRequest
                 new NationalId,
                 Rule::unique('farmers', 'national_id')->ignore($excludeId),
             ],
-            'phone' => ['required', 'string', 'max:32'],
+            'phone' => ['required', 'string', 'max:32', new PhoneNumber],
+            // Whose handset this is. Nullable rather than required so an older
+            // client that does not send it still works, and the column default
+            // is the honest reading: a number given without comment is theirs.
+            'phone_belongs_to' => ['nullable', Rule::enum(PhoneOwnership::class)],
+            // Required for a borrowed phone, because "whose number is this"
+            // cannot be answered six months later, and an officer chasing a
+            // failed delivery needs somebody to ask for.
+            'phone_owner_name' => [
+                'nullable',
+                'string',
+                'max:120',
+                'required_unless:phone_belongs_to,'.PhoneOwnership::SELF->value,
+            ],
             // Empty means "as the group" — the common case.
             'language' => ['nullable', 'string', Rule::enum(SmsLanguage::class)],
             'gender' => ['required', 'string', 'in:M,F'],

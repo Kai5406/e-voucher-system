@@ -6,6 +6,7 @@ use App\Contracts\SmsGateway;
 use App\Enums\MessageChannel;
 use App\Jobs\DeliverOutboxMessageJob;
 use App\Models\OutboxMessage;
+use App\Rules\PhoneNumber;
 use App\Support\Sms\SmsTriggerCatalog;
 use Illuminate\Support\Facades\Log;
 
@@ -124,42 +125,13 @@ class NotificationDispatcher
     /**
      * Normalise a locally-captured number to E.164, or null if it cannot be one.
      *
-     * Field staff enter "0888 123 456", "265888123456", "+265888123456", and
-     * every punctuation variant in between. Gateways accept exactly one of
-     * those, so normalise here rather than at each call site.
+     * Kept as a method because call sites and tests use it, but the rules
+     * themselves live in App\Rules\PhoneNumber so that capture-time
+     * validation and send-time addressing can never disagree. Two copies of
+     * this logic is how one of them ends up accepting an eight-digit number.
      */
     public function normalize(?string $phone): ?string
     {
-        if (blank($phone)) {
-            return null;
-        }
-
-        $digits = preg_replace('/\D+/', '', $phone) ?? '';
-        $countryCode = (string) config('sms.country_code', '265');
-        $nationalPrefix = (string) config('sms.national_prefix', '0');
-
-        if ($digits === '') {
-            return null;
-        }
-
-        if (str_starts_with($digits, $countryCode)) {
-            // Already international: 265888123456, with or without a leading +.
-            $national = substr($digits, strlen($countryCode));
-        } elseif ($nationalPrefix !== '' && str_starts_with($digits, $nationalPrefix)) {
-            // Local trunk form: 0888123456.
-            $national = substr($digits, strlen($nationalPrefix));
-        } else {
-            // Bare subscriber number: 888123456.
-            $national = $digits;
-        }
-
-        // Malawi mobile subscriber numbers are nine digits. Anything shorter is
-        // a truncated entry and anything longer is two numbers run together —
-        // both would be billed and then silently discarded by the carrier.
-        if (strlen($national) !== 9) {
-            return null;
-        }
-
-        return '+'.$countryCode.$national;
+        return PhoneNumber::normalise($phone);
     }
 }

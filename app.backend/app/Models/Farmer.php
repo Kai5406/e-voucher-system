@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PhoneOwnership;
 use App\Enums\SmsLanguage;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -21,6 +22,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'full_name',
     'national_id',
     'phone',
+    'phone_belongs_to',
+    'phone_owner_name',
+    'phone_well_formed',
     'language',
     'gender',
     'age',
@@ -48,6 +52,8 @@ class Farmer extends Model
     {
         return [
             'language' => SmsLanguage::class,
+            'phone_belongs_to' => PhoneOwnership::class,
+            'phone_well_formed' => 'boolean',
             'age' => 'integer',
             'household_size' => 'integer',
             'farm_size_ha' => 'float',
