@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\FarmerController;
 use App\Http\Controllers\Api\V1\FarmerFingerprintController;
 use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\IdentityVerificationController;
 use App\Http\Controllers\Api\V1\ImportBatchController;
 use App\Http\Controllers\Api\V1\LocationLookupController;
 use App\Http\Controllers\Api\V1\MessageTemplateController;
@@ -218,6 +219,18 @@ Route::prefix('v1')->group(function () {
             Route::post('farmers/{farmer}/fingerprints', [FarmerFingerprintController::class, 'store']);
             Route::delete('farmers/{farmer}/fingerprints/{finger}', [FarmerFingerprintController::class, 'destroy']);
         });
+
+        // The one route that returns a template, for one claimed beneficiary.
+        //
+        // POST, not GET, although it reads: the national ID belongs in a body
+        // rather than in a URL that lands in access logs, proxy caches and
+        // browser history.
+        //
+        // Throttled hard. A counter verifies one person at a time and twenty a
+        // minute is a brisk queue; anything faster is somebody working through
+        // a list of IDs, and the audit log will show it.
+        Route::post('verify/identity', [IdentityVerificationController::class, 'show'])
+            ->middleware(['permission:farmers.verify_identity', 'throttle:20,1']);
 
         // ── Seasons ─────────────────────────────────────────────────────
         Route::middleware('permission:seasons.view')->group(function () {

@@ -52,12 +52,24 @@ class PermissionsCatalog
                     ['key' => 'farmers.delete', 'label' => 'Delete farmers'],
                     ['key' => 'farmers.validate', 'label' => 'Validate / reject farmers'],
                     ['key' => 'farmers.enrol_biometrics', 'label' => 'Capture fingerprints'],
-                    // Reading a stored template is a separate grant from
-                    // capturing one, and it is given to nobody by default.
-                    // Verification at a counter needs it; an enrolment does
-                    // not, and biometric data a beneficiary cannot change
-                    // should not be reachable by anyone who has no use for it.
-                    ['key' => 'farmers.read_biometrics', 'label' => 'Read fingerprint templates'],
+
+                    // Two separate grants for reading a template, because the
+                    // two things somebody might want it for are not remotely
+                    // the same size.
+                    //
+                    // verify_identity serves ONE beneficiary, named by an
+                    // exact national ID, one finger at a time, audited every
+                    // call. That is what a redemption counter needs: the
+                    // template for the person standing in front of it.
+                    ['key' => 'farmers.verify_identity', 'label' => 'Verify one beneficiary by fingerprint'],
+
+                    // read_biometrics is the unrestricted version - templates
+                    // in bulk, by list, for anybody. Nothing in the system
+                    // serves it, no role is granted it, and a test keeps it
+                    // that way. It exists so that the day somebody needs it,
+                    // it is a deliberate decision with a code change and a
+                    // review rather than a side effect.
+                    ['key' => 'farmers.read_biometrics', 'label' => 'Read fingerprint templates in bulk'],
                 ],
             ],
             [

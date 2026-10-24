@@ -23,10 +23,15 @@ class PermissionsService
         'officer' => [
             'groups.view', 'groups.update', 'groups.create', 'groups.validate',
             'farmers.view', 'farmers.update', 'farmers.create', 'farmers.delete', 'farmers.validate',
-            // Capturing a fingerprint is the enumerator's job. Reading a
-            // stored template is not, and farmers.read_biometrics is
-            // deliberately granted to no role here.
+            // Capturing a fingerprint is the enumerator's job, and so is
+            // checking that an enrolment actually works - an officer who
+            // cannot verify what they just captured finds out at the counter,
+            // weeks later, with the beneficiary standing there.
+            //
+            // farmers.read_biometrics, the bulk read, is granted to no role
+            // here or below.
             'farmers.enrol_biometrics',
+            'farmers.verify_identity',
             'seasons.view',
             'packages.view',
             'vouchers.view',
@@ -42,6 +47,11 @@ class PermissionsService
         'dealer' => [
             'vouchers.view',
             'redemptions.create',
+            // The dealer IS the redemption counter. Verifying that the person
+            // collecting fertiliser is the person entitled to it is the single
+            // most important thing they do, and it is the reason this
+            // permission exists.
+            'farmers.verify_identity',
             'locations.view',
         ],
         'mne' => [

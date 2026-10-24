@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\FingerPosition;
+use App\Models\AuditEvent;
+use App\Models\Farmer;
+use App\Models\FarmerFingerprint;
+use App\Models\User;
+use App\Rules\NationalId;
+use Illuminate\Support\Collection;
+
+/**
+ * Serve one beneficiary's fingerprint template so a device can verify the
+ * person standing in front of it.
+ *
+ * ## Why this is a separate service with its own permission
+ *
+ * This is the only code in the system that hands a biometric template back
+ * out. Everything else — the enrolment API, the resources, the console — is
+ * careful never to. So the rules live in one place where they can be read in
+ * one sitting, rather than spread across a controller.
+ *
+ * ## One person, claimed by national ID
+ *
+ * The caller must already know who they are asking about. There is no search,
+ * no partial match, no list. An exact, normalised national ID or nothing.
+ *
+ * That is not an arbitrary restriction, it is the difference between the two
+ * things a fingerprint can do:
+ *
+ * - **Verification (1:1)** — "is this the person they claim to be?" One
+ *   comparison, one template, and the error rate stays where the matcher put
+ *   it.
+ * - **Identification (1:N)** — "who is this?" Every comparison carries a
+ *   small chance of being wrong, and searching N people multiplies it by N. At
+ *   a 1-in-100,000 false accept rate, searching a 1,700-member FO is roughly a
+ *   1-in-60 chance of matching the wrong person. Across a district it is a
+ *   certainty.
+ *
+ * Road Traffic, banks and SIM registration all ask for your number first for
+ * exactly this reason. So does this.
+ *
+ * The handset keeps a 1:N search of its own fingerprints for the beneficiary
+ * who arrives with no card, and that search stays inside one FO and refuses to
+ * answer when two people match.
+ *
+ * ## Every single fetch is audited
+ *
+ * A template leaving the server is an event, not a read. Who asked, about
+ * whom, which finger, and whether it was there — all recorded, with the
+ * template itself never in the payload.
+ */
+class IdentityVerificationService
+{
+    /**
+     * The templates for one claimed beneficiary, or null if nobody holds that
+     * national ID.
+     *
+     * @return array{farmer: Farmer, fingerprints: Collection<int, FarmerFingerprint>}|null
+     */
+    public function forClaimedIdentity(
+        string $nationalId,
+        ?FingerPosition $finger = null,
+        ?User $actor = null,
+    ): ?array {
+        $normalised = NationalId::normalise($nationalId);
+
+        // An ID that is not even the right shape is refused before it reaches
+        // the database. There is nothing to look up, and a malformed claim is
+        // worth recording as an attempt.
+        if (! is_string($normalised) || ! NationalId::matches($normalised)) {
+            $this->audit($actor, null, $finger, 0, 'malformed_national_id', $nationalId);
+
+            return null;
+        }
+
+        $farmer = Farmer::query()
+            ->where('national_id', $normalised)
+            ->with(['group:id,name,group_code', 'village:id,name'])
+            ->first();
+
+        if ($farmer === null) {
+            $this->audit($actor, null, $finger, 0, 'no_such_beneficiary', $normalised);
+
+            return null;
+        }
+
+        $query = $farmer->fingerprints()->getQuery();
+
+        if ($finger !== null) {
+            // Asked for one finger: send that one only. A counter verifying a
+            // right thumb has no use for the other nine, and every template
+            // that leaves here is a template on somebody's handset.
+            $query->where('finger', $finger->value);
+        }
+
+        $fingerprints = $query->orderBy('finger')->get();
+
+        $this->audit(
+            $actor,
+            $farmer,
+            $finger,
+            $fingerprints->count(),
+            $fingerprints->isEmpty() ? 'no_fingerprints_on_file' : 'served',
+            $normalised,
+        );
+
+        return ['farmer' => $farmer, 'fingerprints' => $fingerprints];
+    }
+
+    /**
+     * Record the attempt.
+     *
+     * Logged whatever the outcome, including the failures. A run of
+     * "no_such_beneficiary" against made-up IDs is what probing looks like,
+     * and it is invisible if only the successes are written down.
+     *
+     * The template is never in the payload. The national ID is, because
+     * without it the record cannot answer "who was asked about", which is the
+     * whole point of keeping it.
+     */
+    private function audit(
+        ?User $actor,
+        ?Farmer $farmer,
+        ?FingerPosition $finger,
+        int $served,
+        string $outcome,
+        string $claimedId,
+    ): void {
+        Auditor::log(
+            'farmer.fingerprint.served_for_verification',
+            $farmer,
+            [
+                'claimed_national_id' => $claimedId,
+                'finger' => $finger?->value,
+                'templates_served' => $served,
+                'result' => $outcome,
+            ],
+            $actor,
+            $outcome === 'served' ? AuditEvent::OUTCOME_SUCCESS : AuditEvent::OUTCOME_FAILURE,
+            'biometrics',
+        );
+    }
+}
