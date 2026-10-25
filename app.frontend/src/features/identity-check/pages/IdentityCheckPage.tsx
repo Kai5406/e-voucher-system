@@ -202,7 +202,16 @@ export default function IdentityCheckPage() {
     setScanError(null);
   };
 
-  const scannerReady = bridge?.reader === "READY";
+  /**
+   * BUSY counts as usable.
+   *
+   * It means the scanner is reading a finger — somebody else's tab, or this
+   * one a moment ago. The machine can still do the job, and the bridge queues
+   * the request, so showing "no scanner" for the seconds a read takes would be
+   * a warning about nothing. Only states that need a human to act are treated
+   * as not ready.
+   */
+  const scannerReady = bridge?.reader === "READY" || bridge?.reader === "BUSY";
 
   return (
     <Box>
