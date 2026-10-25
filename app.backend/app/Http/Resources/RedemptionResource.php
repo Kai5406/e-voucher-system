@@ -32,6 +32,25 @@ class RedemptionResource extends JsonResource
             'collected_by' => $this->collected_by,
             'collected_by_farmer_id' => $this->collected_by_farmer_id,
             'completes_voucher' => (bool) $this->completes_voucher,
+            // How the collector was proved. A null method is not rendered as a
+            // blank or a tick: `verification_summary` says in words that this
+            // hand-over predates the rule, because a reader who cannot tell
+            // "checked" from "never asked" will assume the first.
+            'verification' => [
+                'method' => $this->verification_method?->value,
+                'method_label' => $this->verification_method?->label(),
+                'summary' => $this->verificationSummary(),
+                'policy' => $this->verification_policy?->value,
+                'score' => $this->verification_score,
+                'finger' => $this->verification_finger,
+                'note' => $this->verification_note,
+                'overridden' => (bool) $this->verification_overridden,
+                'offline' => (bool) $this->verification_offline,
+                'ticket_id' => $this->verification_ticket_id,
+                // True only for rows written before phase 3. Named so a UI can
+                // say so plainly rather than inventing its own wording.
+                'recorded' => $this->verification_method !== null,
+            ],
             'client_reference' => $this->client_reference,
             'collector' => $this->whenLoaded('collector', fn () => $this->collector ? [
                 'id' => $this->collector->id,

@@ -133,6 +133,22 @@ class PermissionsCatalog
                 'update' => 'redemptions.update',
                 'actions' => [
                     ['key' => 'redemptions.create', 'label' => 'Redeem vouchers'],
+
+                    // Handing inputs over with NO second factor - no
+                    // fingerprint, no ID card - on the strength of the
+                    // dealer's word alone.
+                    //
+                    // This has to be possible. An entitled beneficiary who is
+                    // present and cannot produce either factor must not be
+                    // turned away by software, and somebody with authority has
+                    // to be able to say yes.
+                    //
+                    // So it is its own grant, held by nobody by default, with
+                    // a test keeping it that way. Every use needs a written
+                    // reason, is flagged on the row and in the export, and is
+                    // audited - because a pile of overrides from one shop is
+                    // exactly the pattern this is built to make visible.
+                    ['key' => 'redemptions.override_verification', 'label' => 'Hand over without a second factor'],
                 ],
             ],
             [

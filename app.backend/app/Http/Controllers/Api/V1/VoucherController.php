@@ -2,23 +2,27 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\VerificationMethod;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreGroupVoucherRequest;
 use App\Http\Requests\Api\V1\StoreVoucherRequest;
 use App\Http\Resources\VoucherResource;
 use App\Models\AgroDealer;
+use App\Models\Farmer;
 use App\Models\Group;
 use App\Models\Package;
 use App\Models\Redemption;
 use App\Models\Voucher;
 use App\Services\Auditor;
 use App\Services\CsvExporter;
+use App\Services\SettingsService;
 use App\Services\VoucherLookupService;
 use App\Services\VoucherService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,6 +32,7 @@ class VoucherController extends Controller
         private readonly VoucherService $vouchers,
         private readonly CsvExporter $csv,
         private readonly VoucherLookupService $lookup,
+        private readonly SettingsService $settings,
     ) {}
 
     /**
@@ -327,10 +332,67 @@ class VoucherController extends Controller
                 'redemption' => $latest ? $this->transaction($latest) : null,
                 'redemptions' => $redemptions->map(fn (Redemption $row) => $this->transaction($row))->values()->all(),
                 'dealer_match' => $dealerMatch,
+                // What the counter has to prove before it can hand anything
+                // over, and what this beneficiary can actually offer.
+                //
+                // Sent with the lookup rather than fetched separately so the
+                // dealer learns "this person has no fingerprint on file"
+                // while the farmer is still in front of them, instead of at
+                // the moment they press Confirm.
+                'verification' => $this->verificationBlock($farmer, $leaders),
                 'gates' => $gates,
                 'ready_to_redeem' => ! in_array(false, $gates, true),
             ],
         ]);
+    }
+
+    /**
+     * What proof the counter must produce, and what this beneficiary can
+     * offer.
+     *
+     * The second half is the useful part. A policy of "fingerprint only" is
+     * no help to a dealer who cannot tell whether the person in front of them
+     * has ever been enrolled, and finding out at Confirm-time means a queue
+     * waiting while somebody telephones an officer. So the enrolled fingers
+     * travel with the lookup — positions only, never a template. Nothing here
+     * returns biometric data; that is `verify/identity` and its own
+     * permission.
+     *
+     * @param  Collection<int, Farmer>  $leaders
+     * @return array<string, mixed>
+     */
+    private function verificationBlock(?Farmer $farmer, Collection $leaders): array
+    {
+        $policy = $this->settings->verificationPolicy();
+
+        $fingersFor = fn (?Farmer $person): array => $person === null
+            ? []
+            : $person->fingerprints()->orderBy('finger')->pluck('finger')->all();
+
+        $farmerFingers = $fingersFor($farmer);
+
+        return [
+            'policy' => $policy->value,
+            'policy_label' => $policy->label(),
+            'policy_description' => $policy->description(),
+            'accepted_methods' => array_map(
+                fn (VerificationMethod $m): array => [
+                    'value' => $m->value,
+                    'label' => $m->label(),
+                    'description' => $m->description(),
+                ],
+                $policy->acceptedMethods(),
+            ),
+            // The beneficiary's own enrolment. Positions, not templates.
+            'beneficiary_fingers' => $farmerFingers,
+            'beneficiary_enrolled' => $farmerFingers !== [],
+            // Each office bearer's too: when a leader collects, it is the
+            // LEADER who has to be verified, so "can this leader be checked by
+            // fingerprint" is a different question with a different answer.
+            'leader_fingers' => $leaders
+                ->mapWithKeys(fn ($leader): array => [$leader->id => $fingersFor($leader)])
+                ->all(),
+        ];
     }
 
     /**

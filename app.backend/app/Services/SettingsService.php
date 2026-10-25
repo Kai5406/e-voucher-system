@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\VerificationPolicy;
 use App\Enums\VoucherCodeFormat;
 use App\Models\SystemSetting;
 use App\Models\User;
@@ -32,6 +33,9 @@ class SettingsService
 {
     /** Which format new voucher numbers take. See [VoucherCodeFormat]. */
     public const VOUCHER_CODE_FORMAT = 'vouchers.code_format';
+
+    /** How much proof the counter must have. See [VerificationPolicy]. */
+    public const REDEMPTION_VERIFICATION_POLICY = 'redemptions.verification_policy';
 
     private const CACHE_PREFIX = 'setting:';
 
@@ -119,8 +123,46 @@ class SettingsService
      *
      * For tests and for an administrator who has edited rows by hand.
      */
+    /**
+     * How much proof the counter must have that the person collecting is the
+     * person entitled.
+     *
+     * Falls back through the stored setting, then `config/redemptions.php`,
+     * then SECOND_FACTOR. Note the direction of that fallback: not the
+     * strictest value. A policy row that cannot be read must not stop a
+     * counter serving people, and it must not let a bare voucher number
+     * through either — SECOND_FACTOR is the only value that is both.
+     */
+    public function verificationPolicy(): VerificationPolicy
+    {
+        $stored = $this->get(self::REDEMPTION_VERIFICATION_POLICY);
+
+        if ($stored !== null) {
+            return VerificationPolicy::fromSetting($stored);
+        }
+
+        return VerificationPolicy::fromSetting(config('redemptions.verification_policy'));
+    }
+
+    /**
+     * Change how much proof the counter must have.
+     *
+     * Takes effect on the next hand-over and changes nothing already written:
+     * every redemption keeps a copy of the policy that was in force on the
+     * day, so tightening this does not retroactively turn yesterday's card
+     * checks into violations.
+     */
+    public function setVerificationPolicy(
+        VerificationPolicy $policy,
+        ?User $actor = null,
+        ?string $note = null,
+    ): void {
+        $this->set(self::REDEMPTION_VERIFICATION_POLICY, $policy->value, $actor, $note);
+    }
+
     public function flush(): void
     {
         Cache::forget(self::CACHE_PREFIX.self::VOUCHER_CODE_FORMAT);
+        Cache::forget(self::CACHE_PREFIX.self::REDEMPTION_VERIFICATION_POLICY);
     }
 }

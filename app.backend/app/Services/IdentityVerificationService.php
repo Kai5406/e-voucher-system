@@ -7,6 +7,7 @@ use App\Models\AuditEvent;
 use App\Models\Farmer;
 use App\Models\FarmerFingerprint;
 use App\Models\User;
+use App\Models\VerificationTicket;
 use App\Rules\NationalId;
 use Illuminate\Support\Collection;
 
@@ -45,6 +46,19 @@ use Illuminate\Support\Collection;
  * who arrives with no card, and that search stays inside one FO and refuses to
  * answer when two people match.
  *
+ * ## Every fetch also issues a ticket
+ *
+ * Serving a template is the start of a hand-over, not an idle read. So every
+ * fetch that actually returns one writes a [VerificationTicket]: a short-lived
+ * record that *this* user asked for *this* beneficiary's template at *this*
+ * time. A redemption claiming a fingerprint match has to quote it.
+ *
+ * That is what stops `verification_method=FINGERPRINT` being a checkbox. The
+ * match itself happens on the device and the server cannot re-run it, but a
+ * dealer cannot mark hand-overs as fingerprint-verified from a desk without
+ * first pulling each beneficiary's template one at a time, leaving a trail of
+ * exactly that shape. See [RedemptionVerificationService].
+ *
  * ## Every single fetch is audited
  *
  * A template leaving the server is an event, not a read. Who asked, about
@@ -57,7 +71,11 @@ class IdentityVerificationService
      * The templates for one claimed beneficiary, or null if nobody holds that
      * national ID.
      *
-     * @return array{farmer: Farmer, fingerprints: Collection<int, FarmerFingerprint>}|null
+     * @return array{
+     *     farmer: Farmer,
+     *     fingerprints: Collection<int, FarmerFingerprint>,
+     *     ticket: ?VerificationTicket
+     * }|null
      */
     public function forClaimedIdentity(
         string $nationalId,
@@ -106,7 +124,41 @@ class IdentityVerificationService
             $normalised,
         );
 
-        return ['farmer' => $farmer, 'fingerprints' => $fingerprints];
+        // A ticket only where a template actually went out. A lookup that
+        // found nobody enrolled proved nothing about anybody, and issuing a
+        // ticket for it would hand the counter a token to claim a fingerprint
+        // match against a person who has never scanned one.
+        $ticket = $fingerprints->isEmpty() ? null : $this->issueTicket($farmer, $finger, $fingerprints->count(), $actor);
+
+        return ['farmer' => $farmer, 'fingerprints' => $fingerprints, 'ticket' => $ticket];
+    }
+
+    /**
+     * Open a short-lived record that this counter fetched this person's
+     * template.
+     *
+     * Short-lived on purpose: it is meant to cover the minute between "show me
+     * who this is" and "they collected". The lifetime is configuration rather
+     * than a constant because a slow queue in the field is a real thing, but
+     * it is not a session and must never be lengthened into one.
+     */
+    private function issueTicket(
+        Farmer $farmer,
+        ?FingerPosition $finger,
+        int $served,
+        ?User $actor,
+    ): VerificationTicket {
+        $minutes = max(1, (int) config('redemptions.verification_ticket_minutes', 15));
+
+        return VerificationTicket::create([
+            'farmer_id' => $farmer->getKey(),
+            'finger' => $finger?->value,
+            'templates_served' => $served,
+            'issued_to_id' => $actor?->getKey(),
+            'issued_ip' => request()?->ip(),
+            'issued_at' => now(),
+            'expires_at' => now()->addMinutes($minutes),
+        ]);
     }
 
     /**

@@ -110,6 +110,7 @@ it('refuses a subset when the package must be collected whole, and names what is
     actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'items' => [itemId($ctx['package'], 'NPK')],
         ])
         ->assertStatus(422)
@@ -123,7 +124,7 @@ it('still collects a whole-only package in one visit', function () {
     $ctx = partialCtx(allowsPartial: false);
 
     $response = actingAs($ctx['dealerUser'], 'sanctum')
-        ->postJson('/api/v1/redemptions', ['voucher_id' => $ctx['voucher']->id])
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $ctx['voucher']->id, 'verification_method' => 'NATIONAL_ID'])
         ->assertCreated();
 
     expect($response->json('data.completes_voucher'))->toBeTrue()
@@ -142,6 +143,7 @@ it('writes one transaction per input even when the whole package goes out at onc
     $response = actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'client_reference' => 'handset-1:visit-7',
         ])
         ->assertCreated();
@@ -175,7 +177,7 @@ it('writes one transaction per input even when the whole package goes out at onc
 
 it('lists every input as its own row', function () {
     $ctx = partialCtx();
-    app(RedemptionService::class)->redeem(['voucher_id' => $ctx['voucher']->id, 'agro_dealer_id' => $ctx['dealer']->id]);
+    app(RedemptionService::class)->redeem(['voucher_id' => $ctx['voucher']->id, 'verification_method' => 'NATIONAL_ID', 'agro_dealer_id' => $ctx['dealer']->id]);
 
     $admin = User::factory()->create();
     $admin->assignRole('admin');
@@ -200,6 +202,7 @@ it('collects one input, leaves the voucher part-redeemed, and tells the farmer w
     $response = actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'items' => [itemId($ctx['package'], 'NPK')],
         ])
         ->assertCreated();
@@ -227,6 +230,7 @@ it('completes the voucher on the visit that collects the last input', function (
 
     $service->redeem([
         'voucher_id' => $ctx['voucher']->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $ctx['dealer']->id,
         'items' => [itemId($ctx['package'], 'NPK')],
     ]);
@@ -235,6 +239,7 @@ it('completes the voucher on the visit that collects the last input', function (
     $this->travel(3)->days();
     $second = $service->redeem([
         'voucher_id' => $ctx['voucher']->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $ctx['dealer']->id,
     ]);
 
@@ -257,6 +262,7 @@ it('will not hand over the same input twice, and says where it went', function (
 
     $service->redeem([
         'voucher_id' => $ctx['voucher']->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $ctx['dealer']->id,
         'items' => [itemId($ctx['package'], 'NPK')],
     ]);
@@ -264,6 +270,7 @@ it('will not hand over the same input twice, and says where it went', function (
     actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'items' => [itemId($ctx['package'], 'NPK')],
         ])
         ->assertStatus(422)
@@ -282,6 +289,7 @@ it('refuses an input that is not part of the package', function () {
     actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'items' => [itemId($other, 'Maize seed')],
         ])
         ->assertStatus(422)
@@ -290,10 +298,10 @@ it('refuses an input that is not part of the package', function () {
 
 it('refuses a fully redeemed voucher plainly', function () {
     $ctx = partialCtx();
-    app(RedemptionService::class)->redeem(['voucher_id' => $ctx['voucher']->id, 'agro_dealer_id' => $ctx['dealer']->id]);
+    app(RedemptionService::class)->redeem(['voucher_id' => $ctx['voucher']->id, 'verification_method' => 'NATIONAL_ID', 'agro_dealer_id' => $ctx['dealer']->id]);
 
     actingAs($ctx['dealerUser'], 'sanctum')
-        ->postJson('/api/v1/redemptions', ['voucher_id' => $ctx['voucher']->id])
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $ctx['voucher']->id, 'verification_method' => 'NATIONAL_ID'])
         ->assertStatus(422)
         ->assertJsonPath('errors.voucher_id.0', 'This voucher has already been fully redeemed.');
 });
@@ -306,6 +314,7 @@ it('cannot be cancelled once part of it has been collected', function () {
     $ctx = partialCtx();
     app(RedemptionService::class)->redeem([
         'voucher_id' => $ctx['voucher']->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $ctx['dealer']->id,
         'items' => [itemId($ctx['package'], 'NPK')],
     ]);
@@ -318,6 +327,7 @@ it('still blocks a second voucher for the same entitlement while part-collected'
     $ctx = partialCtx();
     app(RedemptionService::class)->redeem([
         'voucher_id' => $ctx['voucher']->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $ctx['dealer']->id,
         'items' => [itemId($ctx['package'], 'NPK')],
     ]);
@@ -340,6 +350,7 @@ it('lets the chairperson collect for a member of their group, on the record', fu
     $response = actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'items' => [itemId($ctx['package'], 'NPK')],
             'collected_by' => 'GROUP_LEADER',
             'collected_by_farmer_id' => $ctx['chair']->id,
@@ -369,6 +380,7 @@ it('refuses a collector who is not a leader of that group', function () {
     actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'collected_by' => 'GROUP_LEADER',
             'collected_by_farmer_id' => $peer->id,
         ])
@@ -389,6 +401,7 @@ it('refuses a collector who is not a leader of that group', function () {
     actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'collected_by' => 'GROUP_LEADER',
             'collected_by_farmer_id' => $otherChair->id,
         ])
@@ -399,6 +412,7 @@ it('refuses a collector who is not a leader of that group', function () {
     actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'collected_by' => 'GROUP_LEADER',
             'collected_by_farmer_id' => $ctx['member']->id,
         ])
@@ -409,6 +423,7 @@ it('refuses a collector who is not a leader of that group', function () {
     actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'collected_by' => 'GROUP_LEADER',
         ])
         ->assertStatus(422)
@@ -424,6 +439,7 @@ it('refuses an unvalidated leader', function () {
     actingAs($ctx['dealerUser'], 'sanctum')
         ->postJson('/api/v1/redemptions', [
             'voucher_id' => $ctx['voucher']->id,
+            'verification_method' => 'NATIONAL_ID',
             'collected_by' => 'GROUP_LEADER',
             'collected_by_farmer_id' => $ctx['chair']->id,
         ])
@@ -439,6 +455,7 @@ it('shows each input as collected or outstanding, the transactions, and the lead
     $ctx = partialCtx();
     app(RedemptionService::class)->redeem([
         'voucher_id' => $ctx['voucher']->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $ctx['dealer']->id,
         'items' => [itemId($ctx['package'], 'NPK')],
     ]);
@@ -473,6 +490,7 @@ it('replays a request sent twice under one client_reference instead of handing o
     $ctx = partialCtx();
     $payload = [
         'voucher_id' => $ctx['voucher']->id,
+        'verification_method' => 'NATIONAL_ID',
         'items' => [itemId($ctx['package'], 'NPK')],
         'client_reference' => 'handset-1:visit-42',
     ];

@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\VerificationMethod;
+use App\Enums\VerificationPolicy;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\SetVerificationPolicyRequest;
 use App\Http\Requests\Api\V1\StoreRedemptionRequest;
 use App\Http\Resources\HandOverResource;
 use App\Http\Resources\RedemptionResource;
@@ -10,6 +13,8 @@ use App\Models\Redemption;
 use App\Services\Auditor;
 use App\Services\CsvExporter;
 use App\Services\RedemptionService;
+use App\Services\RedemptionVerificationService;
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +27,76 @@ class RedemptionController extends Controller
     public function __construct(
         private readonly RedemptionService $redemptions,
         private readonly CsvExporter $csv,
+        private readonly SettingsService $settings,
+        private readonly RedemptionVerificationService $verification,
     ) {}
+
+    /**
+     * What proof the counter must have today, and whether the programme could
+     * actually demand more.
+     *
+     * The coverage figure is the point of this endpoint. Switching to
+     * fingerprint-only looks like a straight improvement until you notice how
+     * many validated beneficiaries have no finger on file: every one of them
+     * moves onto the override path, which is one dealer's word instead of a
+     * document. So the number sits next to the switch, and the console shows
+     * it before the choice rather than after.
+     */
+    public function verificationPolicy(): JsonResponse
+    {
+        $policy = $this->settings->verificationPolicy();
+        $coverage = $this->verification->biometricCoverage();
+
+        return response()->json([
+            'data' => [
+                'policy' => $policy->value,
+                'policy_label' => $policy->label(),
+                'policy_description' => $policy->description(),
+                'accepted_methods' => array_map(
+                    fn (VerificationMethod $m): string => $m->value,
+                    $policy->acceptedMethods(),
+                ),
+                'options' => array_map(fn (VerificationPolicy $p): array => [
+                    'value' => $p->value,
+                    'label' => $p->label(),
+                    'description' => $p->description(),
+                ], VerificationPolicy::cases()),
+                'biometric_coverage' => $coverage,
+                // Said out loud rather than left for a reader to work out.
+                // Tightening the policy while this is true is a decision to
+                // push people onto overrides, and it should be taken knowingly.
+                'tightening_would_exclude' => $coverage['uncovered'],
+            ],
+            'meta' => [
+                // There is no setting that accepts a voucher number on its
+                // own, and the console says so where somebody might look for
+                // one.
+                'no_off_switch' => true,
+                'overrides' => [
+                    'permission' => 'redemptions.override_verification',
+                    'requires_reason' => true,
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Change the policy.
+     *
+     * Takes effect on the next hand-over and rewrites nothing: every
+     * redemption keeps a copy of the policy that was in force on its day, so
+     * tightening this does not turn yesterday's card checks into violations.
+     */
+    public function setVerificationPolicy(SetVerificationPolicyRequest $request): JsonResponse
+    {
+        $this->settings->setVerificationPolicy(
+            $request->policy(),
+            $request->user(),
+            (string) $request->validated('note'),
+        );
+
+        return $this->verificationPolicy();
+    }
 
     /**
      * Build the shared filtered query for `index()` and `export()`.
@@ -128,6 +202,14 @@ class RedemptionController extends Controller
             'Collected by' => fn (Redemption $r) => $r->collected_by === Redemption::COLLECTED_BY_GROUP_LEADER
                 ? trim(($r->collector?->full_name ?? 'group leader').' ('.strtolower((string) $r->collector?->office_role).')')
                 : 'farmer',
+            // How the person collecting was proved. Three columns rather than
+            // one, because the question M&E actually asks of this export is
+            // "which hand-overs went out with no second factor, and what
+            // reason was given" - and that has to be filterable in a
+            // spreadsheet, not buried in a sentence.
+            'Verified by' => fn (Redemption $r) => $r->verificationSummary(),
+            'Override' => fn (Redemption $r) => $r->verification_overridden ? 'YES' : 'no',
+            'Verification note' => fn (Redemption $r) => $r->verification_note,
             'Confirmed by' => fn (Redemption $r) => $r->redeemedBy?->name,
             'Confirmed by (email)' => fn (Redemption $r) => $r->redeemedBy?->email,
             'Channel' => fn (Redemption $r) => $r->channel,

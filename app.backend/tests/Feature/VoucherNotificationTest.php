@@ -99,6 +99,7 @@ it('alerts the beneficiary when a voucher is redeemed, naming the shop', functio
 
     app(RedemptionService::class)->redeem([
         'voucher_id' => $voucher->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $ctx['dealer']->id,
     ]);
 

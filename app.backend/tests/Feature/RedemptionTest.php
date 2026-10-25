@@ -117,7 +117,7 @@ it('lets a dealer redeem an ISSUED voucher (auto-resolves their dealer)', functi
     ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
 
     $response = actingAs($user, 'sanctum')
-        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id]);
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID']);
 
     $response->assertCreated()
         ->assertJsonPath('data.voucher.status', 'REDEEMED')
@@ -134,9 +134,9 @@ it('lets a dealer redeem an ISSUED voucher (auto-resolves their dealer)', functi
 it('rejects redemption of an already-REDEEMED voucher', function () {
     ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
 
-    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])->assertCreated();
+    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])->assertCreated();
     actingAs($user, 'sanctum')
-        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['voucher_id']);
 });
@@ -146,7 +146,7 @@ it('rejects redemption of a CANCELLED voucher', function () {
     $voucher->update(['status' => 'CANCELLED']);
 
     actingAs($user, 'sanctum')
-        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['voucher_id']);
 });
@@ -156,7 +156,7 @@ it('rejects redemption when the user has no linked dealer + audits the failure',
     $loneDealer = redeemerActor('dealer'); // unlinked
 
     $response = actingAs($loneDealer, 'sanctum')
-        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['agro_dealer_id']);
 
@@ -202,7 +202,7 @@ it('flags the dealer dashboard as not-unlinked when the user has a shop', functi
 
 it('lets an admin/officer/M&E list redemptions; dealer cannot list all', function () {
     ['voucher' => $voucher, 'dealerUser' => $dealerUser] = setupRedemptionCtx();
-    actingAs($dealerUser, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])->assertCreated();
+    actingAs($dealerUser, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])->assertCreated();
 
     actingAs(redeemerActor('admin'), 'sanctum')->getJson('/api/v1/redemptions')->assertOk();
     actingAs(redeemerActor('officer'), 'sanctum')->getJson('/api/v1/redemptions')->assertOk();
@@ -248,7 +248,7 @@ it('returns a rich lookup payload with package items, gates, and dealer match', 
 
 it('reports redemption details when looking up an already-redeemed voucher', function () {
     ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
-    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])->assertCreated();
+    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])->assertCreated();
 
     $response = actingAs($user, 'sanctum')
         ->getJson('/api/v1/vouchers/lookup?code='.$voucher->voucher_code)
@@ -272,7 +272,7 @@ it('uppercases the lookup code for case-insensitive match', function () {
 
 it('returns dealer dashboard with today count + recent redemptions', function () {
     ['voucher' => $voucher, 'dealerUser' => $user] = setupRedemptionCtx();
-    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id])->assertCreated();
+    actingAs($user, 'sanctum')->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])->assertCreated();
 
     $response = actingAs($user, 'sanctum')
         ->getJson('/api/v1/dealer/dashboard')

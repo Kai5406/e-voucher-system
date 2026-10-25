@@ -326,6 +326,14 @@ Route::prefix('v1')->group(function () {
         });
 
         // ── Redemptions ────────────────────────────────────────────────
+        // How much proof the counter must have. The read sits behind
+        // `redemptions.create` as well as `.view` because the dealer app has
+        // to know what will be demanded of it before it asks a farmer for
+        // anything, and a dealer does not hold `.view`.
+        Route::get('redemptions/verification-policy', [RedemptionController::class, 'verificationPolicy'])
+            ->middleware('permission:redemptions.view|redemptions.create');
+        Route::put('redemptions/verification-policy', [RedemptionController::class, 'setVerificationPolicy'])
+            ->middleware('permission:redemptions.update');
         Route::post('redemptions', [RedemptionController::class, 'store'])
             ->middleware('permission:redemptions.create');
         Route::get('redemptions/export', [RedemptionController::class, 'export'])

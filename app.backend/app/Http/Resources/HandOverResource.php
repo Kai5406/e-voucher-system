@@ -29,6 +29,9 @@ class HandOverResource extends JsonResource
         $dealer = $handOver->dealer();
         $user = $handOver->redeemedBy();
         $collector = $handOver->collector();
+        // Every row of one request shares the verification: it was one check,
+        // on one person, at one counter.
+        $firstRow = $handOver->redemptions->first();
 
         return [
             'voucher' => [
@@ -57,6 +60,18 @@ class HandOverResource extends JsonResource
                 'full_name' => $collector->full_name,
                 'farmer_code' => $collector->farmer_code,
                 'office_role' => $collector->office_role,
+            ] : null,
+            // One per request, like the dealer and the voucher: every row of a
+            // hand-over was verified by the same check on the same person.
+            // Printed on the slip, so the beneficiary's copy says how they
+            // were identified and not only what they were given.
+            'verification' => $firstRow !== null ? [
+                'method' => $firstRow->verification_method?->value,
+                'summary' => $firstRow->verificationSummary(),
+                'overridden' => (bool) $firstRow->verification_overridden,
+                'offline' => (bool) $firstRow->verification_offline,
+                'finger' => $firstRow->verification_finger,
+                'note' => $firstRow->verification_note,
             ] : null,
             'client_reference' => $handOver->clientReference(),
             'redeemed_at' => $handOver->redeemedAt(),

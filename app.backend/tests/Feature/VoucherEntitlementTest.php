@@ -193,6 +193,7 @@ it('keeps the entitlement occupied after redemption', function () {
     ]));
     app(RedemptionService::class)->redeem([
         'voucher_id' => $voucher->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $dealer->id,
     ]);
 
@@ -223,6 +224,7 @@ it('refuses to cancel a voucher that has already been redeemed', function () {
     ]));
     app(RedemptionService::class)->redeem([
         'voucher_id' => $voucher->id,
+        'verification_method' => 'NATIONAL_ID',
         'agro_dealer_id' => $dealer->id,
     ]);
 

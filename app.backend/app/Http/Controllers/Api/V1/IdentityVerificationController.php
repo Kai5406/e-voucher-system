@@ -49,6 +49,7 @@ class IdentityVerificationController extends Controller
 
         $farmer = $result['farmer'];
         $fingerprints = $result['fingerprints'];
+        $ticket = $result['ticket'];
 
         return response()->json([
             'data' => [
@@ -80,6 +81,16 @@ class IdentityVerificationController extends Controller
             ],
             'meta' => [
                 'fingerprints_served' => $fingerprints->count(),
+                // Quote this back when redeeming after a successful match. It
+                // is what turns "the device says the finger matched" into a
+                // claim anchored to a real, timed, attributable server event —
+                // see App\Models\VerificationTicket for what that does and
+                // does not establish.
+                //
+                // Null when nobody is enrolled: there was no template to match
+                // against, so there is nothing to vouch for.
+                'verification_ticket' => $ticket?->getKey(),
+                'verification_ticket_expires_at' => $ticket?->expires_at?->toIso8601String(),
                 // So a handset can tell "this person enrolled no fingers" from
                 // "the finger you asked for is not one of them". The first
                 // means fall back to another check; the second means ask for a

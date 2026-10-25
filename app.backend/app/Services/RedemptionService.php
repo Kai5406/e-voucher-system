@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Services\Sms\VoucherNotifier;
 use App\Support\Redemptions\HandOver;
+use App\Support\Redemptions\VerifiedBy;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,19 @@ use Illuminate\Validation\ValidationException;
  * farmer cannot be verified in person is for an office bearer of their group
  * to collect on their behalf, and that is only acceptable as a matter of
  * record: which leader, of which group, for which member.
+ *
+ * ## A voucher number is not a password
+ *
+ * Since phase 3, **how the collector was proved** is recorded on every row
+ * too, and a hand-over with nothing recorded is refused. That rule is not in
+ * this class: it is [RedemptionVerificationService], called inside the lock
+ * before any row is written, so that a verification refusal means nothing was
+ * handed over on the record. Read that class for what the proof does and does
+ * not establish.
+ *
+ * The reason it stopped being optional is the sequential voucher format.
+ * `V-7K2M9QX4` was its own password; `MZS014-0001` tells anybody holding it
+ * that `MZS014-0002` exists and belongs to the next person on the list.
  */
 class RedemptionService
 {
@@ -37,14 +51,19 @@ class RedemptionService
         'Your account is not linked to an agro-dealer shop. Ask an administrator to link your account in '.
         'Agro-dealers → your shop → Linked user.';
 
-    public function __construct(private readonly VoucherNotifier $notifier) {}
+    public function __construct(
+        private readonly VoucherNotifier $notifier,
+        private readonly RedemptionVerificationService $verification,
+    ) {}
 
     /**
      * Redeem a voucher, or part of one, at an agro-dealer.
      *
      * @param  array<string, mixed>  $data  voucher_id, items? (package_item ids; omitted = everything
      *                                      outstanding), collected_by?, collected_by_farmer_id?,
-     *                                      client_reference?, agro_dealer_id?, channel?, notes?, gps_lat/lng?
+     *                                      client_reference?, agro_dealer_id?, channel?, notes?, gps_lat/lng?,
+     *                                      verification_method, verification_ticket_id?, verification_score?,
+     *                                      verification_finger?, verification_note?, verification_offline?
      */
     public function redeem(array $data, ?User $redeemedBy = null): HandOver
     {
@@ -57,9 +76,24 @@ class RedemptionService
 
         $dealer = $this->resolveDealer($data, $redeemedBy);
 
+        // Who is at the counter is checked BEFORE the transaction opens, not
+        // inside it.
+        //
+        // That placement is deliberate and was a bug once: every refusal here
+        // is audited, and an audit row written inside a transaction that then
+        // rolls back on the refusal is a refusal nobody can see. "A run of
+        // wrong-person tickets from one account" is exactly the pattern the
+        // log exists to make visible, so it must outlive the refusal.
+        //
+        // Nothing here needs the row lock. The ticket is single-use by a
+        // conditional update when it is spent, and the policy, the permission
+        // and the reason are properties of the request rather than of the
+        // voucher's current state.
+        $verified = $this->verify($data, $redeemedBy);
+
         try {
             /** @var Collection<int, Redemption> $rows */
-            $rows = DB::transaction(fn (): Collection => $this->handOver($data, $dealer, $redeemedBy));
+            $rows = DB::transaction(fn (): Collection => $this->handOver($data, $dealer, $redeemedBy, $verified));
         } catch (UniqueConstraintViolationException $e) {
             // Two requests for the same hand-over raced past the checks above.
             // Either it is the same client retrying — return the original — or
@@ -93,6 +127,30 @@ class RedemptionService
     }
 
     /**
+     * Check the verification claim, outside the transaction.
+     *
+     * Skipped when the voucher is not open: a dealer whose beneficiary is
+     * holding a cancelled voucher needs to hear that, not a complaint about
+     * their fingerprint. The locked path refuses it a moment later with the
+     * reason that actually matters, and no ticket is spent in the meantime.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function verify(array $data, ?User $redeemedBy): ?VerifiedBy
+    {
+        /** @var Voucher $voucher */
+        $voucher = Voucher::query()->with('farmer')->findOrFail($data['voucher_id']);
+
+        if (! $voucher->isOpen()) {
+            return null;
+        }
+
+        [, $collector] = $this->resolveCollector($data, $voucher);
+
+        return $this->verification->check($data, $voucher, $collector, $redeemedBy);
+    }
+
+    /**
      * The inputs still owed on a voucher, in package order.
      *
      * @return Collection<int, PackageItem>
@@ -112,9 +170,11 @@ class RedemptionService
      * reason otherwise.
      *
      * @param  array<string, mixed>  $data
+     * @param  VerifiedBy|null  $verified  settled before the lock; null only when the voucher was
+     *                                     already closed, which the status check below refuses
      * @return Collection<int, Redemption>
      */
-    private function handOver(array $data, AgroDealer $dealer, ?User $redeemedBy): Collection
+    private function handOver(array $data, AgroDealer $dealer, ?User $redeemedBy, ?VerifiedBy $verified): Collection
     {
         /** @var Voucher $voucher */
         $voucher = Voucher::query()
@@ -147,6 +207,16 @@ class RedemptionService
 
         [$collectedBy, $collector] = $this->resolveCollector($data, $voucher);
 
+        // Verified before the lock was taken; see [verify]. A null means the
+        // voucher was closed when we looked, and the status check above has
+        // already refused — so reaching here with one is a bug, not a hand-over
+        // to wave through.
+        if ($verified === null) {
+            throw ValidationException::withMessages([
+                'voucher_id' => 'This voucher changed state while it was being redeemed. Look it up again.',
+            ]);
+        }
+
         $completes = $requested->count() === $outstanding->count();
         $now = now();
         $last = $requested->count() - 1;
@@ -164,6 +234,10 @@ class RedemptionService
             'redeemed_by_user_id' => $redeemedBy?->getKey(),
             'collected_by' => $collectedBy,
             'collected_by_farmer_id' => $collector?->id,
+            // Copied onto every row rather than held once per request: a row
+            // is the unit somebody audits, and a row that cannot say how its
+            // collector was verified is not auditable.
+            ...$verified->attributes(),
             'completes_voucher' => $completes && $i === $last,
             'client_reference' => $data['client_reference'] ?? null,
             'channel' => $data['channel'] ?? 'WEB',
@@ -180,6 +254,11 @@ class RedemptionService
             $voucher->status = Voucher::STATUS_PARTIALLY_REDEEMED;
         }
         $voucher->save();
+
+        // Spent only now that the rows exist. A fingerprint check is single
+        // use, but burning it on a request that then failed would send the
+        // beneficiary back to the scanner for a hand-over that never happened.
+        $this->verification->consume($verified, $voucher);
 
         return $rows;
     }

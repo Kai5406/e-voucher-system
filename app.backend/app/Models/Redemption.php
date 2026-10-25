@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\VerificationMethod;
+use App\Enums\VerificationPolicy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,6 +36,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'redeemed_by_user_id',
     'collected_by',
     'collected_by_farmer_id',
+    'verification_method',
+    'verification_policy',
+    'verification_ticket_id',
+    'verification_score',
+    'verification_finger',
+    'verification_note',
+    'verification_overridden',
+    'verification_offline',
     'completes_voucher',
     'client_reference',
     'channel',
@@ -67,6 +77,10 @@ class Redemption extends Model
             'gps_lat' => 'float',
             'gps_lng' => 'float',
             'completes_voucher' => 'boolean',
+            'verification_method' => VerificationMethod::class,
+            'verification_policy' => VerificationPolicy::class,
+            'verification_overridden' => 'boolean',
+            'verification_offline' => 'boolean',
             'redeemed_at' => 'datetime',
         ];
     }
@@ -103,5 +117,36 @@ class Redemption extends Model
     public function collector(): BelongsTo
     {
         return $this->belongsTo(Farmer::class, 'collected_by_farmer_id');
+    }
+
+    /**
+     * The server-issued record that the counter fetched this person's
+     * fingerprint template. Only present on a fingerprint hand-over that was
+     * made online.
+     */
+    public function verificationTicket(): BelongsTo
+    {
+        return $this->belongsTo(VerificationTicket::class, 'verification_ticket_id');
+    }
+
+    /**
+     * How the collector was proved, in one line, for a slip or a list row.
+     *
+     * A null method means exactly one thing: this hand-over happened before
+     * the programme required a second factor. It is said in those words,
+     * because a blank in this column reads as "nothing to see" and a tick
+     * would be a lie.
+     */
+    public function verificationSummary(): string
+    {
+        if ($this->verification_method === null) {
+            return 'Not recorded — handed over before verification was required';
+        }
+
+        return match (true) {
+            $this->verification_method === VerificationMethod::OVERRIDE => 'Override — no fingerprint or ID card',
+            $this->verification_method === VerificationMethod::FINGERPRINT && $this->verification_offline => 'Fingerprint matched on the device (offline)',
+            default => $this->verification_method->label(),
+        };
     }
 }
