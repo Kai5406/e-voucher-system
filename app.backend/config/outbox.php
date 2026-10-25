@@ -58,4 +58,26 @@ return [
     */
     'stuck_after_minutes' => (int) env('OUTBOX_STUCK_AFTER_MINUTES', 15),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Staleness Fallback
+    |--------------------------------------------------------------------------
+    | How long a queued message stays worth sending, for a trigger that does
+    | not declare its own window. Each trigger normally sets
+    | `stale_after_hours` in App\Support\Sms\SmsTriggerCatalog, because the
+    | right answer differs - a sign-in code is useless after an hour, while a
+    | voucher notice is still worth having a few days late.
+    |
+    | This exists because the outbox is durable and SMS_GATEWAY may sit on
+    | 'log' for months. Without an age limit, the day somebody points the
+    | platform at a real carrier the scheduler delivers the entire backlog:
+    | voucher notices about a season that has closed, sign-in codes from
+    | logins nobody remembers. Real airtime, real alarm.
+    |
+    | Age is therefore a recorded reason not to send, never a silent skip -
+    | swept messages land in the STALE state with their age on the row.
+    |
+    */
+    'stale_after_hours' => (int) env('OUTBOX_STALE_AFTER_HOURS', 168),
+
 ];

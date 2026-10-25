@@ -10,6 +10,7 @@ use App\Models\AuditEvent;
 use App\Models\OutboxMessage;
 use App\Models\User;
 use App\Services\Auditor;
+use App\Support\Sms\SmsTriggerCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -27,6 +28,7 @@ class OutboxService
     public function __construct(
         private readonly MessageTemplateService $templates,
         private readonly SmsGateway $gateway,
+        private readonly SmsTriggerCatalog $triggers,
     ) {}
 
     /**
@@ -283,6 +285,80 @@ class OutboxService
             'attempts' => $message->attempts,
             'error' => $error,
         ]);
+    }
+
+    /**
+     * Retire every queued message that is past its trigger's freshness window.
+     *
+     * The step that makes pointing the platform at a real carrier safe.
+     *
+     * The outbox is durable on purpose: a message is queued inside the
+     * transaction of the event that caused it, so intent to notify lives or
+     * dies with the business fact. The cost of that durability is a backlog
+     * whenever the gateway is off - and `SMS_GATEWAY=log` is the deliberate
+     * local default, so the backlog is months deep by the time anybody thinks
+     * about going live.
+     *
+     * Without this, the first scheduler tick after the switch delivers all of
+     * it: voucher notices about a closed season, redemption alerts nobody can
+     * now investigate, sign-in codes from logins two months ago. Real airtime,
+     * and an alarming message is worse than no message.
+     *
+     * Swept, not deleted, and not silently skipped. The row keeps its age and
+     * its reason, so "4,000 stale" is a visible statement that the gateway was
+     * off for a long time - which is the fact an operator needs before they
+     * decide what to re-fire by hand.
+     *
+     * @return int how many were retired
+     */
+    public function sweepStale(): int
+    {
+        $stale = OutboxMessage::query()->staleQueued()->get();
+
+        if ($stale->isEmpty()) {
+            return 0;
+        }
+
+        /** @var array<string, int> $byTrigger */
+        $byTrigger = [];
+
+        foreach ($stale as $message) {
+            $age = $message->ageInHours();
+            $byTrigger[$message->template_code] = ($byTrigger[$message->template_code] ?? 0) + 1;
+
+            $message->forceFill([
+                'state' => OutboxMessageStatus::STALE,
+                'error' => sprintf(
+                    'Not sent: queued %d hours ago, past the %d hour window for %s.',
+                    $age,
+                    $this->triggers->staleAfterHours($message->template_code),
+                    $message->template_code,
+                ),
+                'next_attempt_at' => null,
+            ])->save();
+        }
+
+        // One audit row for the run, not one per message. A sweep of four
+        // thousand is a single operational fact; four thousand rows would bury
+        // the log it is meant to be visible in.
+        Auditor::log(
+            action: 'notification.stale_swept',
+            subject: null,
+            meta: [
+                'retired' => $stale->count(),
+                'by_trigger' => $byTrigger,
+                'oldest_hours' => (int) $stale->max(fn (OutboxMessage $m): int => $m->ageInHours()),
+                'gateway' => config('sms.gateway'),
+            ],
+            module: 'notifications',
+        );
+
+        Log::channel('sms')->warning('Retired stale outbox messages', [
+            'retired' => $stale->count(),
+            'by_trigger' => $byTrigger,
+        ]);
+
+        return $stale->count();
     }
 
     /**

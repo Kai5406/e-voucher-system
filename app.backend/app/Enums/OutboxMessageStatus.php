@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Support\Sms\SmsTriggerCatalog;
+
 /**
  * Lifecycle of a message sitting in the outbox.
  *
@@ -41,6 +43,27 @@ enum OutboxMessageStatus: string
      */
     case UNREACHABLE = 'UNREACHABLE';
 
+    /**
+     * Too old to be worth sending.
+     *
+     * The state that makes switching on a real gateway safe. The outbox is
+     * durable by design: a message queues inside the transaction of the event
+     * that caused it, and waits. With `SMS_GATEWAY=log` it waits for ever, and
+     * a dev or staging environment accumulates months of them.
+     *
+     * The day somebody sets a live gateway, the scheduler's next run would
+     * deliver that whole backlog at once - "your voucher is ready" about a
+     * voucher issued in August, to a beneficiary who collected it in
+     * September, or a sign-in code from a login two months ago. Real airtime,
+     * real alarm, and a support call nobody can explain.
+     *
+     * So age is a reason not to send, and it is a recorded reason rather than
+     * a silent skip: each trigger declares how long its message stays worth
+     * sending (see {@see SmsTriggerCatalog}), and anything
+     * past that is swept to this state with its age in `error`.
+     */
+    case STALE = 'STALE';
+
     public function label(): string
     {
         return match ($this) {
@@ -51,6 +74,7 @@ enum OutboxMessageStatus: string
             self::EXHAUSTED => 'Exhausted',
             self::CANCELLED => 'Cancelled',
             self::UNREACHABLE => 'Unreachable',
+            self::STALE => 'Too old to send',
         };
     }
 
@@ -61,7 +85,8 @@ enum OutboxMessageStatus: string
     {
         return match ($this) {
             self::PENDING, self::FAILED => true,
-            self::SENDING, self::SENT, self::EXHAUSTED, self::CANCELLED, self::UNREACHABLE => false,
+            self::SENDING, self::SENT, self::EXHAUSTED, self::CANCELLED,
+            self::UNREACHABLE, self::STALE => false,
         };
     }
 
@@ -76,7 +101,13 @@ enum OutboxMessageStatus: string
     {
         return match ($this) {
             self::FAILED, self::EXHAUSTED, self::CANCELLED => true,
-            self::PENDING, self::SENDING, self::SENT, self::UNREACHABLE => false,
+            // STALE is excluded on purpose. A hand retry would re-send a
+            // message whose moment has passed, which is the thing the sweep
+            // exists to stop - and `retry()` resets the attempt counter, so
+            // the row would simply be swept again on the next run. If the
+            // message genuinely still matters, the event should be fired
+            // again, not the old row revived.
+            self::PENDING, self::SENDING, self::SENT, self::UNREACHABLE, self::STALE => false,
         };
     }
 
@@ -90,7 +121,11 @@ enum OutboxMessageStatus: string
     {
         return match ($this) {
             self::FAILED, self::EXHAUSTED, self::UNREACHABLE => true,
-            self::PENDING, self::SENDING, self::SENT, self::CANCELLED => false,
+            // STALE is a decision the system made correctly, not a problem
+            // waiting for a human. It is counted separately, because a pile of
+            // them says the gateway has been off for a while - which is worth
+            // knowing, but is not the same as a delivery that broke.
+            self::PENDING, self::SENDING, self::SENT, self::CANCELLED, self::STALE => false,
         };
     }
 

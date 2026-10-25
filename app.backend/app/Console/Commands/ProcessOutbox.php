@@ -45,6 +45,26 @@ class ProcessOutbox extends Command
             $this->components->warn("Released {$released} message(s) stuck in SENDING.");
         }
 
+        // Before anything is sent, retire what is too old to send.
+        //
+        // This is what stops the first run after a gateway switch delivering
+        // months of backlog. `due()` already excludes stale rows, so skipping
+        // the sweep would not send them - it would leave them queued for ever,
+        // counted as waiting, with nothing saying why they never move.
+        //
+        // Not on a dry run: a dry run must not change a single row, and the
+        // report below says how many would be retired instead.
+        if (! $dryRun) {
+            $retired = $outbox->sweepStale();
+            if ($retired > 0) {
+                $this->components->warn(
+                    "Retired {$retired} message(s) too old to send. They are kept, marked 'Too old to send'."
+                );
+            }
+        } elseif (($wouldRetire = OutboxMessage::query()->staleQueued()->count()) > 0) {
+            $this->components->warn("{$wouldRetire} message(s) would be retired as too old to send.");
+        }
+
         // An unconfigured SMS gateway holds up SMS only. Email has its own
         // transport and no reason to wait behind a carrier we have no
         // credentials for — blocking the whole run would strand every sign-in

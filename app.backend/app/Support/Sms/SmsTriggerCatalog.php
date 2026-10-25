@@ -3,6 +3,7 @@
 namespace App\Support\Sms;
 
 use App\Enums\MessageChannel;
+use App\Models\OutboxMessage;
 use App\Services\Sms\MessageTemplateService;
 use App\Support\PermissionsCatalog;
 
@@ -47,6 +48,10 @@ class SmsTriggerCatalog
             'VOUCHER_ISSUED' => [
                 'label' => 'Voucher issued',
                 'channels' => [MessageChannel::SMS],
+                // A week. For most beneficiaries this message IS the
+                // voucher, so it is worth sending a few days late - but not
+                // worth sending about a season that has moved on.
+                'stale_after_hours' => 168,
                 'description' => 'Sent the moment a voucher is allocated to a beneficiary. '
                     .'For most beneficiaries this message IS the voucher — there is no paper and no app — '
                     .'so it must carry both the code and the entitlement.',
@@ -68,6 +73,11 @@ class SmsTriggerCatalog
             'VOUCHER_REDEEMED' => [
                 'label' => 'Voucher redeemed',
                 'channels' => [MessageChannel::SMS],
+                // Three days. This is the beneficiary's one chance to notice
+                // a redemption they did not authorise, and a dispute raised
+                // the same week can still be investigated. Weeks later it
+                // alarms somebody about something nobody can now check.
+                'stale_after_hours' => 72,
                 'description' => 'Sent immediately after a redemption. This is the beneficiary\'s only chance to '
                     .'notice a redemption they did not authorise, so it must name the shop — '
                     .'"a transaction occurred" gives them nothing to dispute.',
@@ -87,6 +97,12 @@ class SmsTriggerCatalog
             'VOUCHER_PARTIALLY_REDEEMED' => [
                 'label' => 'Voucher partly redeemed',
                 'channels' => [MessageChannel::SMS],
+                // Three days, as above: it carries the same dispute window.
+                // It also states what is still owed, and that figure may have
+                // changed by the time a stale copy arrives - telling somebody
+                // they are owed urea they already collected is worse than
+                // telling them nothing.
+                'stale_after_hours' => 72,
                 'description' => 'Sent after a visit that collected some of the package but not all of it. '
                     .'It must say what is still owed: this message is the only written record the farmer '
                     .'holds of what they can still collect, and it is what they show at the next visit.',
@@ -107,6 +123,10 @@ class SmsTriggerCatalog
             'VOUCHER_CANCELLED' => [
                 'label' => 'Voucher cancelled',
                 'channels' => [MessageChannel::SMS],
+                // A week. The point is to stop somebody walking to a shop, so
+                // late is still useful - but a cancellation notice for last
+                // season's voucher is only confusing.
+                'stale_after_hours' => 168,
                 'description' => 'Sent when a voucher is cancelled, so the beneficiary does not travel to a shop '
                     .'with a voucher that will be refused on arrival.',
                 'default_body' => 'Dear {farmer_name}, FISP voucher {voucher_code} has been cancelled and can no longer '
@@ -123,6 +143,12 @@ class SmsTriggerCatalog
                 // holding the redemption app, email to someone at the console.
                 'channels' => [MessageChannel::SMS, MessageChannel::EMAIL],
                 'default_subject' => '{code} is your E-Voucher sign-in code',
+                // One hour, and that is generous: the code itself expires in
+                // minutes. A sign-in code arriving the next day cannot be used
+                // and reads as somebody else trying to get into the account -
+                // which is exactly the alarm this trigger's warning line is
+                // meant to raise honestly.
+                'stale_after_hours' => 1,
                 'description' => 'Sent to a user signing in from a device the platform does not recognise. '
                     .'Keep the warning line: it is how a clerk learns their password has leaked.',
                 'default_body' => '{code} is your E-Voucher sign-in code. It expires in {minutes} minutes. '
@@ -156,6 +182,40 @@ class SmsTriggerCatalog
     public function get(?string $code): ?array
     {
         return $this->all()[$code] ?? null;
+    }
+
+    /**
+     * How long a queued message for this trigger stays worth sending, in hours.
+     *
+     * Per trigger because the answer genuinely differs: a sign-in code is
+     * useless after an hour, while "your voucher is ready" is still worth
+     * having a few days late. An unknown trigger falls back to the config
+     * default rather than to "for ever" - a message nobody can place must not
+     * be the one that gets sent regardless of age.
+     */
+    public function staleAfterHours(?string $code): int
+    {
+        $declared = $this->all()[$code]['stale_after_hours'] ?? null;
+
+        return (int) ($declared ?? config('outbox.stale_after_hours', 168));
+    }
+
+    /**
+     * Trigger code → freshness window in hours, for the whole catalog.
+     *
+     * Built once and handed to {@see OutboxMessage::scopeFresh}
+     * so the age rule is one SQL pass rather than a check per row.
+     *
+     * @return array<string, int>
+     */
+    public function staleAfterHoursMap(): array
+    {
+        $map = [];
+        foreach ($this->all() as $code => $_) {
+            $map[$code] = $this->staleAfterHours($code);
+        }
+
+        return $map;
     }
 
     /**

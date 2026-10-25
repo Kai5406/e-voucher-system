@@ -33,6 +33,26 @@ class DeliverOutboxMessageJob implements ShouldQueue
             return;
         }
 
+        // Too old to be worth sending. Checked here as well as in the
+        // processor's `due()` scope, because this job does not go through that
+        // scope — it was handed an id and would otherwise deliver whatever it
+        // finds.
+        //
+        // It bites when the queue worker has been down. The jobs keep piling
+        // up in the queue table, and the moment a worker starts it runs all of
+        // them: sign-in codes from yesterday's logins, going out to people who
+        // are not signing in. Those read as somebody else trying to get into
+        // the account, which is the one message this platform must not send by
+        // accident.
+        //
+        // Declining rather than retiring the row: the sweep in
+        // `OutboxService::sweepStale()` records the decision properly, with
+        // the age and one audit row per run. Two places writing the same state
+        // would double-count it.
+        if ($message->hasGoneStale()) {
+            return;
+        }
+
         // Lost the race with the scheduled processor — it owns this one now.
         if (! $outbox->claim($message)) {
             return;
