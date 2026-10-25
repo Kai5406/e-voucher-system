@@ -1,6 +1,11 @@
 import { api } from "../../lib/api";
 import { downloadFile, todayStamp } from "../../lib/download";
-import type { HandOverResult, RedemptionRecord } from "./types";
+import type {
+  HandOverResult,
+  RedemptionRecord,
+  VerificationMethod,
+  VerificationPolicy,
+} from "./types";
 import type { VoucherRecord } from "../vouchers/types";
 
 export interface RedemptionPayload {
@@ -9,6 +14,19 @@ export interface RedemptionPayload {
   items?: string[];
   collected_by?: "FARMER" | "GROUP_LEADER";
   collected_by_farmer_id?: string;
+  /**
+   * How the person collecting was proved. Required — the server refuses a
+   * hand-over that does not say, because a voucher number stopped being a
+   * password the day sequential numbers became possible.
+   */
+  verification_method: VerificationMethod;
+  /** From `verify/identity`; what anchors a fingerprint claim to a real server event. */
+  verification_ticket_id?: string;
+  verification_offline?: boolean;
+  verification_score?: number;
+  verification_finger?: string;
+  /** Required for an override, where it is the whole point of the record. */
+  verification_note?: string;
   agro_dealer_id?: string;
   channel?: "WEB" | "USSD" | "APP";
   notes?: string;
@@ -61,5 +79,44 @@ export async function lookupVoucher(code: string): Promise<VoucherRecord> {
 
 export async function redeemVoucher(payload: RedemptionPayload): Promise<HandOverResult> {
   const { data } = await api.post<{ data: HandOverResult }>("/v1/redemptions", payload);
+  return data.data;
+}
+
+export interface VerificationPolicyState {
+  policy: VerificationPolicy;
+  policy_label: string;
+  policy_description: string;
+  accepted_methods: VerificationMethod[];
+  options: { value: VerificationPolicy; label: string; description: string }[];
+  biometric_coverage: {
+    enrolled: number;
+    validated: number;
+    percent: number;
+    uncovered: number;
+  };
+  /**
+   * Validated beneficiaries with no finger on file. Tightening the policy
+   * while this is above zero pushes every one of them onto the override path,
+   * which is one dealer's word instead of a document — so the number is shown
+   * before the choice, not after.
+   */
+  tightening_would_exclude: number;
+}
+
+export async function getVerificationPolicy(): Promise<VerificationPolicyState> {
+  const { data } = await api.get<{ data: VerificationPolicyState }>(
+    "/v1/redemptions/verification-policy",
+  );
+  return data.data;
+}
+
+export async function setVerificationPolicy(
+  policy: VerificationPolicy,
+  note: string,
+): Promise<VerificationPolicyState> {
+  const { data } = await api.put<{ data: VerificationPolicyState }>(
+    "/v1/redemptions/verification-policy",
+    { policy, note },
+  );
   return data.data;
 }

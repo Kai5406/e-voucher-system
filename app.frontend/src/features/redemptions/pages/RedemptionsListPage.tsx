@@ -9,6 +9,7 @@ import FilterChips, { type FilterDef } from "../../../components/resource/Filter
 import ExportButton from "../../../components/resource/ExportButton";
 import ReceiptLongIcon from "@mui/icons-material/esm/ReceiptLong";
 import { exportRedemptionsCsv, pageRedemptions } from "../api";
+import VerificationPolicyCard from "../components/VerificationPolicyCard";
 import type { RedemptionRecord } from "../types";
 import { PACKAGE_TYPE_LABELS } from "../../packages/types";
 
@@ -155,6 +156,39 @@ export default function RedemptionsListPage() {
         ),
     },
     {
+      // The second factor. A null method is not a blank: it says the row
+      // predates the rule, because a reader who cannot tell "checked" from
+      // "never asked" assumes the first.
+      field: "verification",
+      headerName: "Verified by",
+      flex: 1,
+      minWidth: 180,
+      sortable: false,
+      renderCell: (params) => {
+        const v = params.row.verification;
+        if (!v) return <Typography sx={{ fontSize: 12, color: "text.disabled" }}>—</Typography>;
+        return (
+          <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+            <Typography
+              sx={{
+                fontSize: 13,
+                fontWeight: v.overridden ? 700 : 500,
+                color: v.overridden ? "warning.dark" : !v.recorded ? "text.disabled" : "text.primary",
+                lineHeight: 1.3,
+              }}
+            >
+              {v.summary}
+            </Typography>
+            {v.note && (
+              <Typography sx={{ fontSize: 11.5, color: "text.secondary", lineHeight: 1.3 }}>
+                {v.note}
+              </Typography>
+            )}
+          </Box>
+        );
+      },
+    },
+    {
       field: "redeemed_by",
       headerName: "Confirmed by",
       flex: 1,
@@ -196,6 +230,10 @@ export default function RedemptionsListPage() {
   return (
     <>
       <PageHeader title="Redemptions" subtitle="Audit trail of every voucher redemption across the programme." />
+
+      {/* What a counter must prove before it hands anything over. Sits above
+          the log because it explains what the "Verified by" column can say. */}
+      <VerificationPolicyCard />
 
       <Box
         sx={{

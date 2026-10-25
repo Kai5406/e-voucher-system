@@ -245,6 +245,29 @@ export default function DoneScreen({
             </Box>
           )}
           {collector && <ReceiptRow label="Collected by" value={collector} />}
+          {/* How the collector was identified. On the beneficiary's own copy,
+              so the slip says who was checked and not only what was given —
+              and so an override is visible to the person it was used on. */}
+          {handOver?.verification && (
+            <ReceiptRow
+              label="Identified by"
+              value={
+                <Box sx={{ textAlign: "right" }}>
+                  <Box sx={{ color: handOver.verification.overridden ? "warning.dark" : undefined }}>
+                    {handOver.verification.summary}
+                  </Box>
+                  {handOver.verification.note && (
+                    <Box
+                      component="span"
+                      sx={{ fontSize: 11, fontWeight: 400, color: "text.disabled" }}
+                    >
+                      {handOver.verification.note}
+                    </Box>
+                  )}
+                </Box>
+              }
+            />
+          )}
           <Divider sx={{ my: 0.5 }} />
           {season && <ReceiptRow label="Season" value={season.name} />}
           {dealerName && <ReceiptRow label="Dealer" value={dealerName} />}

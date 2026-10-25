@@ -21,7 +21,9 @@ import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
 import LocationOnIcon from "@mui/icons-material/esm/LocationOn";
 import WarningAmberIcon from "@mui/icons-material/esm/WarningAmber";
 import GateChecklist from "../components/GateChecklist";
-import type { CollectedBy, LookupResult } from "../types";
+import VerificationPanel, { type VerificationChoice } from "../components/VerificationPanel";
+import { useAuth } from "../../../../context/AuthContext";
+import type { CollectedBy, LookupResult, VerificationMethod } from "../types";
 import { PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES, type PackageTypeTone } from "../../../packages/types";
 
 export interface RedemptionChoice {
@@ -29,6 +31,9 @@ export interface RedemptionChoice {
   items?: string[];
   collected_by: CollectedBy;
   collected_by_farmer_id?: string;
+  /** How the collector was proved. The server refuses a hand-over without it. */
+  verification_method: VerificationMethod;
+  verification_note?: string;
 }
 
 function initials(name: string): string {
@@ -122,9 +127,11 @@ export default function ReviewScreen({
     redemptions,
     group_leaders: leaders,
     dealer_match,
+    verification,
     gates,
     ready_to_redeem,
   } = result;
+  const { can } = useAuth();
 
   const tone = STATUS_TONE[voucher.status] ?? STATUS_TONE.ISSUED;
   const open = voucher.status === "ISSUED" || voucher.status === "PARTIALLY_REDEEMED";
@@ -150,16 +157,37 @@ export default function ReviewScreen({
   const [collectedBy, setCollectedBy] = useState<CollectedBy>("FARMER");
   const [leaderId, setLeaderId] = useState<string>("");
 
+  // How the person at the counter was checked. Nothing is pre-selected: a
+  // default here would be a check nobody performed, recorded as one.
+  const [checked, setChecked] = useState<VerificationChoice>({ method: null, note: "" });
+
+  // Whoever is actually standing there is who has to be proved. When a leader
+  // collects for a member, it is the LEADER's identity that matters — the
+  // member is not present and their finger is not available.
+  const leader = leaders.find((l) => l.id === leaderId) ?? null;
+  const subjectName =
+    collectedBy === "GROUP_LEADER" ? (leader?.full_name ?? "The group leader") : (farmer?.full_name ?? "The farmer");
+  const subjectFingers =
+    collectedBy === "GROUP_LEADER"
+      ? (leaderId ? (verification.leader_fingers[leaderId] ?? []) : [])
+      : verification.beneficiary_fingers;
+
   const nothingChosen = selected.length === 0;
   const leaderMissing = collectedBy === "GROUP_LEADER" && !leaderId;
   const allOutstanding = selected.length === outstanding.length;
+  const notChecked = checked.method === null;
+  const overrideNoteMissing = checked.method === "OVERRIDE" && checked.note.trim().length < 10;
 
-  const confirm = () =>
+  const confirm = () => {
+    if (checked.method === null) return;
     onConfirm({
       items: allOutstanding ? undefined : selected,
       collected_by: collectedBy,
       collected_by_farmer_id: collectedBy === "GROUP_LEADER" ? leaderId : undefined,
+      verification_method: checked.method,
+      verification_note: checked.note.trim() || undefined,
     });
+  };
 
   return (
     <Stack spacing={2.5}>
@@ -590,6 +618,20 @@ export default function ReviewScreen({
         </Box>
       )}
 
+      {/* Sits after "who is collecting" on purpose: the answer to that
+          question decides whose identity has to be proved. */}
+      {open && (
+        <VerificationPanel
+          verification={verification}
+          subjectName={subjectName}
+          subjectFingers={subjectFingers}
+          value={checked}
+          onChange={setChecked}
+          mayOverride={can("redemptions.override_verification")}
+          disabled={busy}
+        />
+      )}
+
       {error && <Alert severity="error">{error}</Alert>}
 
       {/* Action bar */}
@@ -614,7 +656,9 @@ export default function ReviewScreen({
           size="large"
           color="primary"
           startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <CheckCircleIcon />}
-          disabled={!ready_to_redeem || busy || nothingChosen || leaderMissing}
+          disabled={
+            !ready_to_redeem || busy || nothingChosen || leaderMissing || notChecked || overrideNoteMissing
+          }
           onClick={confirm}
           sx={{ fontWeight: 700, fontSize: 14, py: 1.25, minWidth: 220 }}
         >

@@ -66,6 +66,46 @@ export interface LookupGroupLeader {
 
 export type CollectedBy = "FARMER" | "GROUP_LEADER";
 
+/** How the person at the counter was proved. Mirrors `App\Enums\VerificationMethod`. */
+export type VerificationMethod = "FINGERPRINT" | "NATIONAL_ID" | "OVERRIDE";
+
+/** How much proof the programme demands. Mirrors `App\Enums\VerificationPolicy`. */
+export type VerificationPolicy = "SECOND_FACTOR" | "BIOMETRIC";
+
+export interface VerificationMethodOption {
+  value: VerificationMethod;
+  label: string;
+  description: string;
+}
+
+/**
+ * What the counter must prove before it can hand anything over, and what this
+ * beneficiary can actually offer.
+ *
+ * The second half is the useful part. A policy of "fingerprint only" is no
+ * help to a dealer who cannot tell whether the person in front of them was
+ * ever enrolled, and finding that out at Confirm-time means a queue waiting
+ * while somebody telephones an officer.
+ */
+export interface LookupVerification {
+  policy: VerificationPolicy;
+  policy_label: string;
+  policy_description: string;
+  accepted_methods: VerificationMethodOption[];
+  /** Finger positions on file. Never a template — that is a separate endpoint. */
+  beneficiary_fingers: string[];
+  beneficiary_enrolled: boolean;
+  /** Keyed by group-leader farmer id: when a leader collects, the LEADER is who must be proved. */
+  leader_fingers: Record<string, string[]>;
+}
+
+/** How one hand-over's collector was proved, as a history line shows it. */
+export interface RedemptionVerification {
+  method: VerificationMethod | null;
+  summary: string;
+  overridden: boolean;
+}
+
 export interface LookupSeason {
   id: string;
   name: string;
@@ -86,6 +126,8 @@ export interface LookupRedemption {
   collected_by: CollectedBy;
   collector: { id: string; full_name: string; office_role: string | null } | null;
   dealer: { shop_name: string; shop_code: string; district: string } | null;
+  /** A null method means this hand-over predates the rule — never a tick. */
+  verification: RedemptionVerification;
 }
 
 export interface LookupDealerMatch {
@@ -122,6 +164,7 @@ export interface LookupResult {
   redemptions: LookupRedemption[];
   group_leaders: LookupGroupLeader[];
   dealer_match: LookupDealerMatch | null;
+  verification: LookupVerification;
   gates: LookupGates;
   ready_to_redeem: boolean;
 }

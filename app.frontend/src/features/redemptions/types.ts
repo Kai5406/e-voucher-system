@@ -27,6 +27,35 @@ export interface RedemptionUserRef {
   email: string;
 }
 
+export type VerificationMethod = "FINGERPRINT" | "NATIONAL_ID" | "OVERRIDE";
+
+export type VerificationPolicy = "SECOND_FACTOR" | "BIOMETRIC";
+
+/**
+ * How the collector was proved to be the person entitled.
+ *
+ * `method` is null only for hand-overs written before the programme required a
+ * second factor. Render `summary` rather than inventing wording for that: a
+ * blank in this field reads as "nothing to see", and a tick would be a lie.
+ */
+export interface RedemptionVerification {
+  method: VerificationMethod | null;
+  method_label: string | null;
+  summary: string;
+  policy: VerificationPolicy | null;
+  /** The matcher's own score, as the device reported it. Diagnostic only. */
+  score: number | null;
+  finger: string | null;
+  note: string | null;
+  /** Handed over with no second factor at all, by somebody who had to be permitted to. */
+  overridden: boolean;
+  /** Matched against a template already on the handset, with no server to corroborate it. */
+  offline: boolean;
+  ticket_id: string | null;
+  /** False only for rows written before phase 3. */
+  recorded: boolean;
+}
+
 /**
  * One input handed over — the unit of redemption. A voucher collected in full
  * has as many of these as its package has items, however many visits it took.
@@ -52,6 +81,7 @@ export interface RedemptionRecord {
   collected_by_farmer_id: string | null;
   /** True on the one row that handed over the last outstanding input. */
   completes_voucher: boolean;
+  verification: RedemptionVerification;
   /** Shared by every row written in the same request. */
   client_reference: string | null;
   collector?: RedemptionCollectorRef | null;
@@ -95,4 +125,13 @@ export interface HandOverResult {
   redeemed_at: string | null;
   agro_dealer: RedemptionDealerRef | null;
   redeemed_by: RedemptionUserRef | null;
+  /** One per request: every row was verified by the same check on the same person. */
+  verification: {
+    method: VerificationMethod | null;
+    summary: string;
+    overridden: boolean;
+    offline: boolean;
+    finger: string | null;
+    note: string | null;
+  } | null;
 }
