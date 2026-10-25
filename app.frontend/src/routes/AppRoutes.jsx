@@ -4,6 +4,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "../pages/Login";
 import Dashboard from "../pages/Dashboard";
 import RedemptionPortalPage from "../features/redemptions/pages/RedemptionPortalPage";
+import IdentityCheckPage from "../features/identity-check/pages/IdentityCheckPage";
 import ProfilePage from "../features/profile/pages/ProfilePage";
 import AuditLogPage from "../features/audit/pages/AuditLogPage";
 import ReportsIndexPage from "../features/reports/pages/ReportsIndexPage";
@@ -53,6 +54,18 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={["redemptions.create"]}>
               <RedemptionPortalPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Gated on the same permission as the endpoint it calls: this screen
+            fetches a beneficiary's stored fingerprint, which is the one piece
+            of biometric data the API ever hands back. */}
+        <Route
+          path="identity-check"
+          element={
+            <ProtectedRoute permissions={["farmers.verify_identity"]}>
+              <IdentityCheckPage />
             </ProtectedRoute>
           }
         />
