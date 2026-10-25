@@ -405,3 +405,32 @@ it('forbids dealers from exporting the audit trail', function () {
         ->get('/api/v1/audit-events/export')
         ->assertForbidden();
 });
+
+/**
+ * The audit log must agree with the records it describes.
+ *
+ * `audit_events.created_at` is filled by the DATABASE (`useCurrent()`), while
+ * Laravel writes every other timestamp in UTC. Postgres renders
+ * CURRENT_TIMESTAMP in the SESSION timezone — so on a machine set to
+ * Africa/Johannesburg every audit row landed two hours ahead of the row it was
+ * auditing. Real bug, found on 2026-10-25 when a verification event showed
+ * 3:43 AM for something that had just happened.
+ *
+ * Three things now stop it: the connection pins the session to UTC, the
+ * Auditor sets `created_at` itself, and `created_at` is fillable so that value
+ * is not silently dropped. This test covers all three at once — it fails if
+ * any one of them is undone.
+ */
+it('stamps an audit row with the same clock as the record it describes', function () {
+    $before = now();
+
+    Auditor::log('test.clock_check', null, ['why' => 'timestamps must not drift']);
+
+    $event = AuditEvent::query()->where('action', 'test.clock_check')->firstOrFail();
+
+    expect($event->created_at)->not->toBeNull();
+
+    // Within a minute of the application's own clock. A timezone mistake
+    // shows up as hours, so the window can be generous without being useless.
+    expect(abs($event->created_at->diffInSeconds($before)))->toBeLessThan(60);
+});

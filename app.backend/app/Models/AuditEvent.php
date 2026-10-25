@@ -21,6 +21,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
     'meta',
     'ip',
     'user_agent',
+    // Written by the Auditor rather than left to the column's
+    // `useCurrent()` default, which Postgres renders in the SESSION
+    // timezone while Laravel writes everything else in UTC. Without this
+    // entry the Auditor's value is silently dropped and the database default
+    // wins - which is exactly the bug it is there to prevent.
+    'created_at',
 ])]
 class AuditEvent extends Model
 {

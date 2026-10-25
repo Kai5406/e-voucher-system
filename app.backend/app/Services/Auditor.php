@@ -52,6 +52,19 @@ class Auditor
                 'meta' => empty($meta) ? null : $meta,
                 'ip' => $request?->ip(),
                 'user_agent' => substr((string) $request?->userAgent(), 0, 255) ?: null,
+                // Set here, not left to the column's `useCurrent()` default.
+                //
+                // That default is `CURRENT_TIMESTAMP`, which Postgres renders
+                // in the session timezone, while Laravel writes every other
+                // timestamp in UTC. On a machine set to Africa/Johannesburg
+                // that put every audit row two hours ahead of the record it
+                // was describing. An audit log that disagrees with the thing
+                // it audits is worse than no audit log: it is read as true.
+                //
+                // The connection now pins the session to UTC as well. This
+                // line is the second lock on the same door, because the one
+                // table that must never drift is this one.
+                'created_at' => now(),
             ]);
         } catch (\Throwable) {
             // Swallow — never let auditing break a business operation.

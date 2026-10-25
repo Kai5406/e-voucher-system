@@ -97,6 +97,23 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+
+            /*
+             * The session timezone, and it is not cosmetic.
+             *
+             * Three columns are filled by the DATABASE rather than by Laravel
+             * - `audit_events.created_at`, `sms_logs.created_at` and
+             * `failed_jobs.failed_at` all use `useCurrent()`. Their value is
+             * `CURRENT_TIMESTAMP`, which Postgres renders in the SESSION
+             * timezone, while Laravel writes every other timestamp in UTC.
+             *
+             * Without this line the session inherits the server's zone. On a
+             * machine set to Africa/Johannesburg that put every audit row
+             * TWO HOURS ahead of the rows written in the same request - an
+             * audit log that disagreed with the thing it was auditing, which
+             * is the one property an audit log cannot afford to lose.
+             */
+            'timezone' => env('DB_TIMEZONE', 'UTC'),
         ],
 
         /*
