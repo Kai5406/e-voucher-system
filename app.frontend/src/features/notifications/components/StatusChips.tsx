@@ -23,6 +23,10 @@ const OUTBOX_TONE: Record<OutboxState, Tone> = {
   EXHAUSTED: "error",
   CANCELLED: "default",
   UNREACHABLE: "error",
+  // Not an error. The system declined to send something whose moment had
+  // passed, which is the correct decision - colouring it red would send
+  // somebody looking for a fault that is not there.
+  STALE: "warning",
 };
 
 const OUTBOX_HINT: Record<OutboxState, string> = {
@@ -34,6 +38,8 @@ const OUTBOX_HINT: Record<OutboxState, string> = {
   CANCELLED: "Withdrawn before it went out.",
   UNREACHABLE:
     "There was no usable phone number or email on the recipient's record. Retrying will not help — correct the record first.",
+  STALE:
+    "Queued too long to still be worth sending, so it was retired instead of delivered. A pile of these means the gateway was switched off for a while. Retrying would send a message whose moment has passed — fire the event again if it still matters.",
 };
 
 export function OutboxStateChip({ state, label }: { state: OutboxState; label?: string }) {

@@ -231,19 +231,33 @@ export default function OutboxViewPage() {
           )}
 
           {message.error && (
-            <Alert severity={message.state === "FAILED" ? "warning" : "error"}>
+            <Alert
+              severity={
+                message.state === "FAILED" || message.state === "STALE" ? "warning" : "error"
+              }
+            >
               <Typography sx={{ fontSize: 13, fontWeight: 700, mb: 0.5 }}>
                 {message.state === "UNREACHABLE"
                   ? "Nobody was reachable at this address"
                   : message.state === "EXHAUSTED"
                     ? "Out of retries — this needs a human"
-                    : "Last attempt failed"}
+                    : message.state === "STALE"
+                      ? "Too old to send, so it was not sent"
+                      : "Last attempt failed"}
               </Typography>
               <Typography sx={{ fontSize: 13 }}>{message.error}</Typography>
               {message.state === "UNREACHABLE" && (
                 <Typography sx={{ fontSize: 13, mt: 1 }}>
                   The message below was never sent. Whoever this was for still believes nothing
                   was issued to them — correct the number on their record, then re-issue.
+                </Typography>
+              )}
+              {message.state === "STALE" && (
+                <Typography sx={{ fontSize: 13, mt: 1 }}>
+                  This was queued while SMS was switched off, and by the time it could have gone
+                  out it was no longer true enough to send. Retrying is not offered: it would
+                  deliver a message whose moment has passed. If it still matters, cause the event
+                  again.
                 </Typography>
               )}
             </Alert>

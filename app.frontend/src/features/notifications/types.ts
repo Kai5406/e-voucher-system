@@ -18,7 +18,8 @@ export type OutboxState =
   | "FAILED"
   | "EXHAUSTED"
   | "CANCELLED"
-  | "UNREACHABLE";
+  | "UNREACHABLE"
+  | "STALE";
 
 /** Mirrors App\Enums\SmsDeliveryStatus — the carrier's answer, normalised. */
 export type SmsDeliveryState =
@@ -89,6 +90,8 @@ export interface OutboxStats {
   unreachable: number;
   /** Pending + sending. */
   queued: number;
+  /** Retired unsent because they were too old. A pile means SMS was off. */
+  stale: number;
 }
 
 export interface SmsLogVoucherRef {

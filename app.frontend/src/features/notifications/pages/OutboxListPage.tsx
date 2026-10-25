@@ -34,6 +34,10 @@ const STATE_TILES: { key: OutboxState; label: string; tone: CountItem["tone"] }[
   { key: "EXHAUSTED", label: "Exhausted", tone: "error" },
   { key: "UNREACHABLE", label: "Unreachable", tone: "error" },
   { key: "CANCELLED", label: "Cancelled", tone: "default" },
+  // Last, and amber rather than red: the system made this call on purpose.
+  // It earns a tile because the count is the honest answer to "has SMS been
+  // off?", which nothing else on this page states.
+  { key: "STALE", label: "Too old to send", tone: "warning" },
 ];
 
 function when(value: string | null): string {

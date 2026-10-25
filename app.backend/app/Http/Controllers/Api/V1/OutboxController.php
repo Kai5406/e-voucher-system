@@ -155,6 +155,11 @@ class OutboxController extends Controller
                 'unreachable' => $byState[OutboxMessageStatus::UNREACHABLE->value],
                 'queued' => $byState[OutboxMessageStatus::PENDING->value]
                     + $byState[OutboxMessageStatus::SENDING->value],
+                // Retired unsent because they were too old. Called out
+                // separately because the count answers a question nothing
+                // else on the page answers: has SMS been switched off, and
+                // for how long. It is not a fault and not an action.
+                'stale' => $byState[OutboxMessageStatus::STALE->value],
             ],
         ]);
     }
