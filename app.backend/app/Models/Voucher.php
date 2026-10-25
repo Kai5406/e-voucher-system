@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\VoucherCodeFormat;
 use App\Models\Concerns\CoversInputAxes;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -27,6 +28,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'redeemed_at',
     'expires_at',
     'allocated_by_id',
+    // Which format the number is in, and whether it came off a pre-generated
+    // roster line. Both are read by the renumbering path.
+    'voucher_code_format',
+    'code_from_roster',
 ])]
 class Voucher extends Model
 {
@@ -52,6 +57,8 @@ class Voucher extends Model
             'issued_at' => 'datetime',
             'redeemed_at' => 'datetime',
             'expires_at' => 'datetime',
+            'voucher_code_format' => VoucherCodeFormat::class,
+            'code_from_roster' => 'boolean',
         ];
     }
 

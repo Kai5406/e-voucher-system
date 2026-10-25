@@ -35,6 +35,10 @@ class PermissionsService
             'seasons.view',
             'packages.view',
             'vouchers.view',
+            // An officer sees which format is in use, because it changes what
+            // they tell a beneficiary about their number. They cannot change
+            // it, generate numbers or renumber anything.
+            'voucher_numbering.view',
             'dealers.view',
             'redemptions.view',
             'notifications.view',
@@ -57,6 +61,7 @@ class PermissionsService
         'mne' => [
             'groups.view',
             'farmers.view',
+            'voucher_numbering.view',
             'seasons.view',
             'packages.view',
             'vouchers.view',

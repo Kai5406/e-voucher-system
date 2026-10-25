@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\SmsLogController;
 use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\VoucherController;
+use App\Http\Controllers\Api\V1\VoucherNumberingController;
 use App\Http\Controllers\Webhooks\SmsDeliveryWebhookController;
 use App\Models\ExtensionPlanningArea;
 use App\Models\GroupVillageHead;
@@ -231,6 +232,30 @@ Route::prefix('v1')->group(function () {
         // a list of IDs, and the audit log will show it.
         Route::post('verify/identity', [IdentityVerificationController::class, 'show'])
             ->middleware(['permission:farmers.verify_identity', 'throttle:20,1']);
+
+        // ── Voucher numbering ───────────────────────────────────────────
+        //
+        // Everything destructive here is dry-run-first, like the roster
+        // import: `dry_run` defaults to true, so the easy call is the safe
+        // one and a caller has to ask for a write.
+        Route::get('voucher-numbering', [VoucherNumberingController::class, 'show'])
+            ->middleware('permission:voucher_numbering.view');
+        Route::get('voucher-numbering/runs', [VoucherNumberingController::class, 'runs'])
+            ->middleware('permission:voucher_numbering.view');
+        Route::get('voucher-numbering/runs/{recalibration}', [VoucherNumberingController::class, 'runShow'])
+            ->middleware('permission:voucher_numbering.view');
+
+        Route::post('voucher-numbering/format', [VoucherNumberingController::class, 'setFormat'])
+            ->middleware('permission:voucher_numbering.set_format');
+        Route::post('voucher-numbering/generate', [VoucherNumberingController::class, 'generate'])
+            ->middleware('permission:voucher_numbering.generate');
+
+        // Renumbering existing vouchers. Separate permission, granted to
+        // nobody by default, and throttled: a run walks every voucher in
+        // scope and re-seals every QR payload, so this is not an endpoint to
+        // let anybody hammer.
+        Route::post('voucher-numbering/recalibrate', [VoucherNumberingController::class, 'recalibrate'])
+            ->middleware(['permission:voucher_numbering.recalibrate', 'throttle:10,1']);
 
         // ── Seasons ─────────────────────────────────────────────────────
         Route::middleware('permission:seasons.view')->group(function () {

@@ -13,6 +13,7 @@ use App\Models\Redemption;
 use App\Models\Voucher;
 use App\Services\Auditor;
 use App\Services\CsvExporter;
+use App\Services\VoucherLookupService;
 use App\Services\VoucherService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +27,7 @@ class VoucherController extends Controller
     public function __construct(
         private readonly VoucherService $vouchers,
         private readonly CsvExporter $csv,
+        private readonly VoucherLookupService $lookup,
     ) {}
 
     /**
@@ -159,24 +161,32 @@ class VoucherController extends Controller
      */
     public function lookup(Request $request): JsonResponse
     {
-        $code = strtoupper(trim((string) $request->query('code', '')));
+        $code = VoucherLookupService::normalise($request->query('code'));
         abort_if($code === '', 422, 'A voucher code is required.');
 
-        $voucher = Voucher::query()
-            ->with([
-                'farmer.group.district',
-                'farmer.group.epa',
-                'farmer.village',
-                'farmer.section',
-                'package.items',
-                'season',
-                'redemptions.agroDealer.district',
-                'redemptions.collector',
-            ])
-            ->where('voucher_code', $code)
-            ->first();
+        // Through the lookup service, not a direct where() on voucher_code.
+        // A beneficiary may be holding a number the programme has since
+        // renumbered — printed on a sheet, sent in an SMS, copied into a
+        // notebook — and none of those copies changed when the database did.
+        // Refusing them would turn a decision taken in an office into a person
+        // sent home from a counter they travelled to reach.
+        $voucher = $this->lookup->find($code, [
+            'farmer.group.district',
+            'farmer.group.epa',
+            'farmer.village',
+            'farmer.section',
+            'package.items',
+            'season',
+            'redemptions.agroDealer.district',
+            'redemptions.collector',
+        ]);
 
         abort_if($voucher === null, 404, 'Voucher not found.');
+
+        // Whether the dealer is holding an old number. Told rather than
+        // silently corrected, so they can fix the beneficiary's paperwork
+        // instead of leaving two numbers in circulation for ever.
+        $searchedRetiredCode = $this->lookup->isRetired($code);
 
         $farmer = $voucher->farmer;
         $group = $farmer?->group;
@@ -235,6 +245,10 @@ class VoucherController extends Controller
             'data' => [
                 // back-compat top-level fields
                 'voucher_code' => $voucher->voucher_code,
+                // Set when the dealer typed a number this voucher used to carry.
+                // The current code is above; this says what they searched with.
+                'searched_code' => $code,
+                'searched_code_retired' => $searchedRetiredCode,
                 'status' => $voucher->status,
 
                 'voucher' => [

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RosterMatchMethod;
 use App\Enums\RosterMatchState;
+use App\Enums\VoucherCodeFormat;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -29,6 +30,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'source_name', 'source_gender', 'source_national_id',
     'search_name', 'search_national_id', 'national_id_well_formed', 'gender',
     'district_id', 'epa_id', 'section_id',
+    // Pre-generated so a sheet can be printed before anybody is enrolled. A
+    // number on a roster line grants nothing; see the migration.
+    'voucher_code', 'voucher_code_format', 'voucher_code_sequence',
+    'voucher_code_generated_at', 'voucher_code_run_id',
 ])]
 class RosterEntry extends Model
 {
@@ -47,6 +52,9 @@ class RosterEntry extends Model
             'match_state' => RosterMatchState::class,
             'match_method' => RosterMatchMethod::class,
             'matched_at' => 'datetime',
+            'voucher_code_format' => VoucherCodeFormat::class,
+            'voucher_code_sequence' => 'integer',
+            'voucher_code_generated_at' => 'datetime',
         ];
     }
 
@@ -90,7 +98,27 @@ class RosterEntry extends Model
         return $query->where('source_fo_code', $foCode);
     }
 
+    /** Lines that already carry a pre-generated voucher number. */
+    public function scopeNumbered(Builder $query): Builder
+    {
+        return $query->whereNotNull('voucher_code');
+    }
+
+    /** Lines still waiting for one. What a generation run works through. */
+    public function scopeUnnumbered(Builder $query): Builder
+    {
+        return $query->whereNull('voucher_code');
+    }
+
     /* ─────────────────────────── helpers ──────────────────────────────── */
+
+    /**
+     * Whether this line carries a number that could be printed on a sheet.
+     */
+    public function isNumbered(): bool
+    {
+        return $this->voucher_code !== null;
+    }
 
     /**
      * Whether the reference data in the file resolved to real rows. A row

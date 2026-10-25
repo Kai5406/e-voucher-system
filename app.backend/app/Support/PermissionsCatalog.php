@@ -73,6 +73,28 @@ class PermissionsCatalog
                 ],
             ],
             [
+                'key' => 'voucher_numbering',
+                'label' => 'Voucher numbering',
+                'view' => 'voucher_numbering.view',
+                'update' => 'voucher_numbering.update',
+                'actions' => [
+                    // Changing the format for NEW numbers. Safe on its own:
+                    // nothing already issued changes.
+                    ['key' => 'voucher_numbering.set_format', 'label' => 'Change the number format'],
+
+                    // Putting sequential numbers onto roster lines so a sheet
+                    // can be printed. Additive - it fills blanks and leaves
+                    // existing numbers alone.
+                    ['key' => 'voucher_numbering.generate', 'label' => 'Generate numbers onto the roster'],
+
+                    // Renumbering vouchers that already exist. The dangerous
+                    // one: codes already on sheets and in SMS messages stop
+                    // being current. Its own grant, given to nobody by
+                    // default, so an admin has to hand it out on purpose.
+                    ['key' => 'voucher_numbering.recalibrate', 'label' => 'Renumber existing vouchers'],
+                ],
+            ],
+            [
                 'key' => 'seasons',
                 'label' => 'Seasons',
                 'view' => 'seasons.view',
