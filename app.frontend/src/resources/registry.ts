@@ -22,6 +22,7 @@ import { redemptionsResource } from "../features/redemptions/resource";
 import { rosterResource } from "../features/roster/resource";
 import { seasonsResource } from "../features/seasons/resource";
 import { usersResource } from "../features/users/resource";
+import { voucherNumberingResource } from "../features/voucher-numbering/resource";
 import { vouchersResource } from "../features/vouchers/resource";
 
 /** The single list of all resources — drives routes and navigation. */
@@ -33,6 +34,8 @@ export const resources: ResourceConfig[] = [
   seasonsResource,
   packagesResource,
   vouchersResource,
+  // How a voucher number is made, and renumbering when that changes.
+  voucherNumberingResource,
   dealersResource,
   redemptionsResource,
   // Notifications — the outbox, the carrier's delivery log, and the wording.
