@@ -34,6 +34,14 @@ export interface RedemptionChoice {
   /** How the collector was proved. The server refuses a hand-over without it. */
   verification_method: VerificationMethod;
   verification_note?: string;
+  /**
+   * The server's record that it served this beneficiary's template a moment
+   * ago. A FINGERPRINT claim without one is refused, which is what stops the
+   * method being a checkbox.
+   */
+  verification_ticket_id?: string;
+  verification_score?: number;
+  verification_finger?: string;
 }
 
 function initials(name: string): string {
@@ -171,6 +179,19 @@ export default function ReviewScreen({
     collectedBy === "GROUP_LEADER"
       ? (leaderId ? (verification.leader_fingers[leaderId] ?? []) : [])
       : verification.beneficiary_fingers;
+  const subjectId = collectedBy === "GROUP_LEADER" ? (leaderId || null) : (farmer?.id ?? null);
+
+  /*
+   * Changing who is collecting throws away the check already done.
+   *
+   * A fingerprint ticket names one beneficiary, and the server refuses one
+   * issued for somebody else - but it would refuse it at Confirm-time, with a
+   * queue waiting, rather than here where the choice was made. The same goes
+   * for a card check: it was performed on a different person.
+   */
+  useEffect(() => {
+    setChecked({ method: null, note: "" });
+  }, [collectedBy, leaderId]);
 
   const nothingChosen = selected.length === 0;
   const leaderMissing = collectedBy === "GROUP_LEADER" && !leaderId;
@@ -186,6 +207,9 @@ export default function ReviewScreen({
       collected_by_farmer_id: collectedBy === "GROUP_LEADER" ? leaderId : undefined,
       verification_method: checked.method,
       verification_note: checked.note.trim() || undefined,
+      verification_ticket_id: checked.ticketId,
+      verification_score: checked.score,
+      verification_finger: checked.finger,
     });
   };
 
@@ -622,6 +646,7 @@ export default function ReviewScreen({
           question decides whose identity has to be proved. */}
       {open && (
         <VerificationPanel
+          subjectId={subjectId}
           verification={verification}
           subjectName={subjectName}
           subjectFingers={subjectFingers}

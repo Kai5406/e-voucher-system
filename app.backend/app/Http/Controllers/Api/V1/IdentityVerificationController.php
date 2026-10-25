@@ -35,11 +35,20 @@ class IdentityVerificationController extends Controller
      */
     public function show(VerifyIdentityRequest $request): JsonResponse
     {
-        $result = $this->verification->forClaimedIdentity(
-            (string) $request->validated('national_id'),
-            $request->finger(),
-            $request->user(),
-        );
+        // Two ways to name one person, never a way to name several. A
+        // redemption counter already knows who the voucher is for, so it says
+        // so by id; a counter working from a card says so by the number on it.
+        $result = $request->farmerId() !== null
+            ? $this->verification->forKnownBeneficiary(
+                $request->farmerId(),
+                $request->finger(),
+                $request->user(),
+            )
+            : $this->verification->forClaimedIdentity(
+                (string) $request->validated('national_id'),
+                $request->finger(),
+                $request->user(),
+            );
 
         if ($result === null) {
             return response()->json([

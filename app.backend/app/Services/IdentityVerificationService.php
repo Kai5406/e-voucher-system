@@ -104,6 +104,68 @@ class IdentityVerificationService
             return null;
         }
 
+        return $this->serve($farmer, $finger, $actor, $normalised);
+    }
+
+    /**
+     * The same thing, for a beneficiary the caller has already been given.
+     *
+     * A redemption counter is the case this exists for. The voucher names its
+     * beneficiary, so by the time a finger goes on the pad the server has
+     * already said who this is; asking the dealer to also type a national ID
+     * would add a step without adding proof, and shipping national IDs in the
+     * voucher lookup so the browser could quote them back would spread them
+     * across every lookup for no gain.
+     *
+     * Still 1:1. One person, named exactly, no search, and the ticket is bound
+     * to that one beneficiary exactly as above.
+     *
+     * @return array{
+     *     farmer: Farmer,
+     *     fingerprints: Collection<int, FarmerFingerprint>,
+     *     ticket: ?VerificationTicket
+     * }|null
+     */
+    public function forKnownBeneficiary(
+        string $farmerId,
+        ?FingerPosition $finger = null,
+        ?User $actor = null,
+    ): ?array {
+        $farmer = Farmer::query()
+            ->whereKey($farmerId)
+            ->with(['group:id,name,group_code', 'village:id,name'])
+            ->first();
+
+        if ($farmer === null) {
+            $this->audit($actor, null, $finger, 0, 'no_such_beneficiary', $farmerId);
+
+            return null;
+        }
+
+        return $this->serve($farmer, $finger, $actor, (string) ($farmer->national_id ?? $farmerId));
+    }
+
+    /**
+     * Everything after "which beneficiary": the templates, the audit row and
+     * the ticket.
+     *
+     * Shared so the two ways of naming a person cannot drift into two
+     * different sets of rules about what leaves the server.
+     *
+     * @return array{
+     *     farmer: Farmer,
+     *     fingerprints: Collection<int, FarmerFingerprint>,
+     *     ticket: ?VerificationTicket
+     * }
+     */
+    private function serve(
+        Farmer $farmer,
+        ?FingerPosition $finger,
+        ?User $actor,
+        string $claimedId,
+    ): array {
+        $normalised = $claimedId;
+
         $query = $farmer->fingerprints()->getQuery();
 
         if ($finger !== null) {

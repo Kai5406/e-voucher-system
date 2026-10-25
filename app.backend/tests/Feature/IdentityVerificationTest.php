@@ -7,6 +7,7 @@ use App\Models\Farmer;
 use App\Models\FarmerFingerprint;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\VerificationTicket;
 use App\Services\FarmerService;
 use App\Services\GroupService;
 use App\Services\PermissionsService;
@@ -77,6 +78,81 @@ it('serves the template for a claimed national ID', function () {
     expect($response->json('data.beneficiary.full_name'))->toBe('Lemson Ziwa')
         ->and($response->json('data.fingerprints.0.template'))->not->toBeNull()
         ->and($response->json('meta.fingerprints_served'))->toBe(1);
+});
+
+it('serves the same beneficiary when named by id instead', function () {
+    // The redemption counter's way of asking. The voucher already named its
+    // beneficiary, so the claim is made by id rather than by asking the dealer
+    // to type a national ID the browser was never given.
+    $farmer = verifyFarmer();
+    verifyPrint($farmer, FingerPosition::RIGHT_THUMB);
+
+    $response = actingAs(verifyUser('dealer'))
+        ->postJson('/api/v1/verify/identity', ['farmer_id' => $farmer->getKey()])
+        ->assertOk();
+
+    expect($response->json('data.beneficiary.full_name'))->toBe('Lemson Ziwa')
+        ->and($response->json('data.fingerprints.0.template'))->not->toBeNull()
+        ->and($response->json('meta.verification_ticket'))->not->toBeNull();
+});
+
+it('issues a ticket bound to the beneficiary named by id', function () {
+    // The whole value of the id path rests on this: a ticket that named
+    // somebody else would let one person's finger pay out another's voucher.
+    $farmer = verifyFarmer();
+    verifyPrint($farmer, FingerPosition::RIGHT_THUMB);
+
+    $response = actingAs(verifyUser('dealer'))
+        ->postJson('/api/v1/verify/identity', ['farmer_id' => $farmer->getKey()])
+        ->assertOk();
+
+    $ticket = VerificationTicket::query()->find($response->json('meta.verification_ticket'));
+
+    expect($ticket)->not->toBeNull()
+        ->and($ticket->farmer_id)->toBe($farmer->getKey());
+});
+
+it('refuses a claim that names a person two different ways', function () {
+    // An ambiguous claim is worse than no claim: it invites a request that
+    // looks up one person and issues a ticket for another.
+    $farmer = verifyFarmer();
+    verifyPrint($farmer, FingerPosition::RIGHT_THUMB);
+
+    actingAs(verifyUser('dealer'))
+        ->postJson('/api/v1/verify/identity', [
+            'national_id' => 'PDK119AW',
+            'farmer_id' => $farmer->getKey(),
+        ])
+        ->assertStatus(422);
+});
+
+it('gives the same answer for an unknown id as for an unknown national ID', function () {
+    actingAs(verifyUser('dealer'))
+        ->postJson('/api/v1/verify/identity', [
+            'farmer_id' => '019a0000-0000-7000-8000-000000000000',
+        ])
+        ->assertNotFound();
+});
+
+it('records a lookup by id as carefully as one by national ID', function () {
+    $farmer = verifyFarmer();
+    verifyPrint($farmer, FingerPosition::RIGHT_THUMB);
+
+    actingAs(verifyUser('dealer'))
+        ->postJson('/api/v1/verify/identity', ['farmer_id' => $farmer->getKey()])
+        ->assertOk();
+
+    $event = AuditEvent::query()
+        ->where('action', 'farmer.fingerprint.served_for_verification')
+        ->latest('id')
+        ->first();
+
+    expect($event)->not->toBeNull()
+        ->and($event->meta['result'])->toBe('served')
+        ->and($event->meta['templates_served'])->toBe(1)
+        // Still answers "who was asked about", which is the point of keeping
+        // the record at all.
+        ->and($event->meta['claimed_national_id'])->toBe('PDK119AW');
 });
 
 it('serves only the finger that was asked for', function () {

@@ -29,13 +29,23 @@ interface LookupResponse {
  * without distinguishing them — the server does that deliberately, and the
  * difference lives in the audit log.
  */
-export async function lookupByNationalId(
-  nationalId: string,
-  finger?: string,
-): Promise<IdentityLookup> {
+export interface IdentityClaim {
+  /** The number on the card the person produced. */
+  nationalId?: string;
+  /**
+   * The beneficiary the server already named — a voucher's, at a redemption
+   * counter. Exactly one of the two, never both: an ambiguous claim is worse
+   * than no claim, and the server refuses it.
+   */
+  farmerId?: string;
+  finger?: string;
+}
+
+export async function lookupIdentity(claim: IdentityClaim): Promise<IdentityLookup> {
   const { data } = await api.post<LookupResponse>("/v1/verify/identity", {
-    national_id: nationalId,
-    ...(finger ? { finger } : {}),
+    ...(claim.nationalId ? { national_id: claim.nationalId } : {}),
+    ...(claim.farmerId ? { farmer_id: claim.farmerId } : {}),
+    ...(claim.finger ? { finger: claim.finger } : {}),
   });
 
   return {
@@ -45,6 +55,14 @@ export async function lookupByNationalId(
     verificationTicketExpiresAt: data.meta.verification_ticket_expires_at,
     enrolledFingers: data.meta.enrolled_fingers,
   };
+}
+
+/** The card-in-hand case, kept as its own name because that is how it reads. */
+export async function lookupByNationalId(
+  nationalId: string,
+  finger?: string,
+): Promise<IdentityLookup> {
+  return lookupIdentity({ nationalId, finger });
 }
 
 /** The server's own sentence, which is usually better than anything invented here. */

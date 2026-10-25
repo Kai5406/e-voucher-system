@@ -9,6 +9,15 @@ import VerificationPolicyCard from "../redemptions/components/VerificationPolicy
 import type { LookupVerification } from "../redemptions/portal/types";
 import * as redemptionApi from "../redemptions/api";
 
+// No fingerprint bridge on this machine unless a test says otherwise. That is
+// the state every expectation below was written against, and it keeps these
+// tests off the network.
+vi.mock("../../lib/scannerBridge", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/scannerBridge")>()),
+  scannerStatus: vi.fn().mockResolvedValue(null),
+  verifyFinger: vi.fn(),
+}));
+
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() };
 vi.mock("../../lib/toast", () => ({
   useToast: () => toast,
@@ -57,6 +66,7 @@ function renderPanel(
         verification={verification}
         subjectName="John Phiri"
         subjectFingers={verification.beneficiary_fingers}
+        subjectId="farmer-1"
         value={value}
         onChange={onChange}
         mayOverride={false}
@@ -107,11 +117,16 @@ describe("the verification step", () => {
     expect(screen.getByText(/Hand over with no second factor/i)).toBeInTheDocument();
   });
 
-  it("says plainly that a browser cannot scan a finger, under the fingerprint-only rule", () => {
+  it("says why there is no fingerprint option on a PC without a scanner", async () => {
+    // This used to say a browser cannot scan a finger at all. It can now, over
+    // a bridge running on the same computer - so the honest message is about
+    // THIS machine, not about browsers.
     renderPanel(biometricOnly, { mayOverride: false });
 
+    await waitFor(() =>
+      expect(screen.getByText(/no fingerprint scanner is set up on this computer/i)).toBeInTheDocument(),
+    );
     // Better than greying out a radio button and letting the dealer guess why.
-    expect(screen.getByText(/cannot be scanned in a web browser/i)).toBeInTheDocument();
     expect(screen.getByText(/nothing this screen can check/i)).toBeInTheDocument();
   });
 
@@ -130,6 +145,7 @@ describe("the verification step", () => {
           verification={secondFactor}
           subjectName="John Phiri"
           subjectFingers={["RIGHT_THUMB"]}
+          subjectId="farmer-1"
           value={{ method: "OVERRIDE", note: "" }}
           onChange={vi.fn()}
           mayOverride

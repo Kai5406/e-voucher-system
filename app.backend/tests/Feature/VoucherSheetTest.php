@@ -388,7 +388,10 @@ it('carries the print reference and a watermark on the paper', function () {
     expect($html)->toContain($print->reference());
     expect($html)->toContain('CONFIDENTIAL');
     expect($html)->toContain('class="watermark"');
-    expect($html)->toContain($user->name);
+    // e(), not the raw name. Blade escapes what it prints, so a factory name
+    // with an apostrophe in it - O'Hara - reaches the page as O&#039;Hara and
+    // this assertion failed on roughly one run in twenty.
+    expect($html)->toContain(e($user->name));
 });
 
 it('prints the people who have no number in their own section', function () {

@@ -106,6 +106,9 @@ export default function RedemptionPortalPage() {
         collected_by_farmer_id: choice.collected_by_farmer_id,
         verification_method: choice.verification_method,
         verification_note: choice.verification_note,
+        verification_ticket_id: choice.verification_ticket_id,
+        verification_score: choice.verification_score,
+        verification_finger: choice.verification_finger,
       });
       setHandOver(done);
       setRedeemedAt(done.redeemed_at ?? new Date().toISOString());
