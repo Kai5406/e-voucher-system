@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
@@ -72,33 +72,78 @@ export default function IdentityCheckPage() {
   const [checkingBridge, setCheckingBridge] = useState(true);
 
   const [scanning, setScanning] = useState(false);
+  // Read by the polling timer, which must not be rebuilt every time a scan
+  // starts or stops.
+  const scanningRef = useRef(false);
   const [result, setResult] = useState<MatchResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
 
   /**
-   * Ask the computer whether it has a scanner before anything else.
+   * Ask the computer whether it has a scanner.
    *
    * On screen from the start, because "no scanner on this PC" is something to
    * learn before typing an ID and fetching somebody's biometric data, not
    * after.
+   *
+   * `quiet` is for the checks nobody asked for. A background poll that threw
+   * the panel back to "Looking…" every few seconds would be worse than not
+   * polling at all.
    */
-  const refreshBridge = useCallback(async () => {
-    setCheckingBridge(true);
+  const refreshBridge = useCallback(async (quiet = false) => {
+    if (!quiet) {
+      setCheckingBridge(true);
+      // Only a deliberate "Check again" forgets the cached port. A background
+      // poll that re-probed four ports every time would spend most of its
+      // effort rediscovering what it already knew.
+      forgetBridge();
+    }
     setBridgeProblem(null);
-    forgetBridge();
     try {
       setBridge(await scannerStatus());
     } catch (error) {
       setBridge(null);
       setBridgeProblem(error instanceof BridgeError ? error.message : "Could not reach the scanner software.");
     } finally {
-      setCheckingBridge(false);
+      if (!quiet) setCheckingBridge(false);
     }
   }, []);
 
+  /**
+   * Keep looking, so the operator never has to press a button to be told the
+   * truth.
+   *
+   * The first check happens while the page is still loading its bundle and its
+   * own data, which is exactly when a probe is slowest — so a single attempt
+   * at mount is not enough, and the first version of this screen showed "not
+   * found" until somebody pressed Check again.
+   *
+   * It also means plugging the reader in, or starting the bridge, is noticed
+   * on its own. Polling a loopback port costs nothing; a dealer staring at a
+   * wrong answer costs a queue.
+   */
   useEffect(() => {
     void refreshBridge();
-  }, [refreshBridge]);
+
+    const tick = () => {
+      // Not during a read. The bridge answers status while scanning, but
+      // flipping this panel mid-scan would only distract.
+      if (!scanningRef.current) void refreshBridge(true);
+    };
+
+    // Often while there is nothing to use, rarely once there is: the first
+    // case is somebody waiting for it to appear, the second is only watching
+    // for it to disappear.
+    const interval = window.setInterval(tick, bridge?.reader === "READY" ? 20_000 : 5_000);
+
+    // Coming back to the tab is the moment most likely to follow "let me plug
+    // it in", so it is worth a check that does not wait for the next tick.
+    window.addEventListener("focus", tick);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", tick);
+    };
+  }, [refreshBridge, bridge?.reader]);
 
   const find = async () => {
     const claimed = nationalId.trim();
@@ -126,6 +171,7 @@ export default function IdentityCheckPage() {
     if (!lookup) return;
 
     setScanning(true);
+    scanningRef.current = true;
     setScanError(null);
     setResult(null);
 
@@ -143,6 +189,7 @@ export default function IdentityCheckPage() {
       setScanError(error instanceof BridgeError ? error.message : "The scan failed.");
     } finally {
       setScanning(false);
+      scanningRef.current = false;
     }
   };
 

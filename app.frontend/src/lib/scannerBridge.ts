@@ -27,8 +27,16 @@ const PORTS = [4499, 4500, 4501, 4502];
 
 const WIRE_VERSION = 1;
 
-/** Long enough for a loopback round trip, short enough not to stall a page. */
-const PROBE_TIMEOUT_MS = 1500;
+/**
+ * Long enough for a loopback round trip, short enough not to stall a page.
+ *
+ * Raised from 1.5s after the first real use: the very first probe runs while
+ * the browser is still fetching the bundle and the page's own API calls, and
+ * the scanner showed as missing until somebody pressed "Check again". The
+ * round trip is a millisecond when the machine is idle; the budget is for when
+ * it is not.
+ */
+const PROBE_TIMEOUT_MS = 4000;
 
 /** The bridge waits for a finger, so this has to outlast its own timeout. */
 const SCAN_TIMEOUT_MS = 40_000;

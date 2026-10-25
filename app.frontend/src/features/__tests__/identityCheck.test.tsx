@@ -229,6 +229,28 @@ describe("identity check on a PC", () => {
     );
   });
 
+  it("notices the scanner arriving without anybody pressing a button", async () => {
+    // The real sequence: the page loads while the browser is still busy, the
+    // first probe comes back with nothing, and then the bridge is there. An
+    // operator should not have to work out that a button will fix it.
+    const status = vi
+      .spyOn(bridge, "scannerStatus")
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(ready);
+
+    render(wrap(<IdentityCheckPage />));
+    await waitFor(() =>
+      expect(screen.getByText(/no fingerprint scanner software is running/i)).toBeTruthy(),
+    );
+
+    // Coming back to the tab is the moment that usually follows "let me plug
+    // it in", so it re-checks there rather than waiting for the next tick.
+    fireEvent.focus(window);
+
+    await waitFor(() => expect(screen.getByText("Ready")).toBeTruthy());
+    expect(status.mock.calls.length).toBeGreaterThan(1);
+  });
+
   it("explains a refused origin, because only re-running the installer fixes it", async () => {
     vi.spyOn(bridge, "scannerStatus").mockRejectedValue(
       new BridgeError("FORBIDDEN_ORIGIN", bridge.bridgeErrorMessage("FORBIDDEN_ORIGIN")),
