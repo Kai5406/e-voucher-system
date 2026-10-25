@@ -87,6 +87,14 @@ class PermissionsCatalog
                     // existing numbers alone.
                     ['key' => 'voucher_numbering.generate', 'label' => 'Generate numbers onto the roster'],
 
+                    // Printing the per-FO sheet. Its own grant, separate from
+                    // viewing it on screen, because the paper is the copy that
+                    // can be lost, photographed or sold - and under the
+                    // SEQUENTIAL format one sheet is a complete list of an
+                    // FO's guessable codes. The screen copy cannot leave the
+                    // building; the sheet is built to.
+                    ['key' => 'voucher_numbering.print_sheet', 'label' => 'Print a voucher number sheet'],
+
                     // Renumbering vouchers that already exist. The dangerous
                     // one: codes already on sheets and in SMS messages stop
                     // being current. Its own grant, given to nobody by

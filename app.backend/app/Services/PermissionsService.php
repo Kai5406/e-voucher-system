@@ -39,6 +39,13 @@ class PermissionsService
             // they tell a beneficiary about their number. They cannot change
             // it, generate numbers or renumber anything.
             'voucher_numbering.view',
+            // The officer is the person who carries the sheet to the village,
+            // so they print it. NOT granted to dealer: a dealer holding every
+            // number in an FO is the exact shape of the fraud the second
+            // factor at the counter exists to catch, and there is no reason to
+            // hand them the list as well. NOT granted to mne either - an
+            // observer reads the print history, not the codes.
+            'voucher_numbering.print_sheet',
             'dealers.view',
             'redemptions.view',
             'notifications.view',

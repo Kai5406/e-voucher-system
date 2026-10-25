@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\VoucherController;
 use App\Http\Controllers\Api\V1\VoucherNumberingController;
+use App\Http\Controllers\Api\V1\VoucherSheetController;
 use App\Http\Controllers\Webhooks\SmsDeliveryWebhookController;
 use App\Models\ExtensionPlanningArea;
 use App\Models\GroupVillageHead;
@@ -256,6 +257,28 @@ Route::prefix('v1')->group(function () {
         // let anybody hammer.
         Route::post('voucher-numbering/recalibrate', [VoucherNumberingController::class, 'recalibrate'])
             ->middleware(['permission:voucher_numbering.recalibrate', 'throttle:10,1']);
+
+        // ── The printed per-FO voucher sheet ────────────────────────────
+        //
+        // The backup channel for telling a beneficiary their number, since the
+        // programme expects never to get an SMS gateway. Reading a sheet on
+        // screen and printing one are different permissions: the printed copy
+        // is the one that leaves the building.
+        //
+        // `prints` is registered before `{foCode}` or an FO called "prints"
+        // would never be reachable.
+        Route::get('voucher-sheets', [VoucherSheetController::class, 'index'])
+            ->middleware('permission:voucher_numbering.view');
+        Route::get('voucher-sheets/prints', [VoucherSheetController::class, 'prints'])
+            ->middleware('permission:voucher_numbering.view');
+        Route::get('voucher-sheets/{foCode}', [VoucherSheetController::class, 'show'])
+            ->middleware('permission:voucher_numbering.view');
+
+        // Throttled as well as permissioned. Each call renders a PDF of a
+        // whole FO and writes a print record; nobody has a reason to ask for
+        // forty of them a minute, and if they do it is worth slowing down.
+        Route::get('voucher-sheets/{foCode}/pdf', [VoucherSheetController::class, 'pdf'])
+            ->middleware(['permission:voucher_numbering.print_sheet', 'throttle:20,1']);
 
         // ── Seasons ─────────────────────────────────────────────────────
         Route::middleware('permission:seasons.view')->group(function () {
