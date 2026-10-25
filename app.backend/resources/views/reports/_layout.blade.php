@@ -67,6 +67,14 @@
   }
   .pdf-footer .left { float: left; }
   .pdf-footer .right { float: right; }
+  /* DomPDF resolves `counter(page)` per page but returns 0 for
+     `counter(pages)`, so the total cannot come from CSS. A caller that wants
+     "of N" renders twice and passes the count in as `$pageTotal`; the sheet
+     does, because a page missing from a list of voucher numbers has to be
+     noticeable. Everything else prints an honest "Page 3". */
+  .pdf-footer .pager:after {
+    content: "Page " counter(page){!! isset($pageTotal) ? ' " of '.(int) $pageTotal.'"' : '' !!};
+  }
 
   /* ── Section + typography ──────────────────────────────────────── */
   .eyebrow {
@@ -239,7 +247,15 @@
     margin-top: 6mm;
     border-radius: 0 1.5mm 1.5mm 0;
   }
+  .note.stop {
+    background: #fde0e0;
+    border-left-color: #9b1c1c;
+    color: #7a1616;
+  }
 </style>
+{{-- Pages that are not reports (the voucher sheet) add their own rules here
+     rather than duplicating this whole stylesheet. --}}
+@yield('styles')
 </head>
 <body>
 
@@ -253,22 +269,18 @@
 </div>
 
 <div class="pdf-footer">
-  <span class="left">SAPP II e-Voucher · @yield('title') · confidential</span>
-  <span class="right">Page <span class="pageNumber"></span> of <span class="pageCount"></span></span>
+  <span class="left">SAPP II e-Voucher · @yield('title') · @yield('footer_note', 'confidential')</span>
+  {{-- Page numbers come from CSS counters, which DomPDF supports. The
+       <span class="pageNumber"> trick does not work here - that is
+       wkhtmltopdf/Puppeteer syntax, and it silently printed "Page  of ". --}}
+  <span class="right pager"></span>
 </div>
 
-<p class="eyebrow">Report</p>
+<p class="eyebrow">@yield('eyebrow', 'Report')</p>
 <h1 class="page-title">@yield('title')</h1>
 <p class="page-subtitle">@yield('subtitle')</p>
 
 @yield('body')
-
-<script type="text/php">
-  if (isset($pdf)) {
-    $font = $fontMetrics->getFont('Helvetica', 'normal');
-    $pdf->page_text(540, 800, "{PAGE_NUM}/{PAGE_COUNT}", $font, 8, [0.39, 0.45, 0.55]);
-  }
-</script>
 
 </body>
 </html>

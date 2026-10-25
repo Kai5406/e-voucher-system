@@ -69,6 +69,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Display Timezone
+    |--------------------------------------------------------------------------
+    |
+    | Everything is STORED in UTC above, and that does not change: a database
+    | whose timestamps depend on where the server is standing is the bug that
+    | put the audit log two hours ahead of the records it described.
+    |
+    | This is the other half of the same problem. A PDF somebody prints and
+    | reads has to show the time on the wall beside them, not the time at
+    | Greenwich - a sheet stamped 05:57 when the clock says 07:57 is a sheet
+    | nobody trusts. Used only when formatting dates for people.
+    |
+    */
+
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Africa/Blantyre'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

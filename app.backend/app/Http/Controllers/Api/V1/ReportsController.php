@@ -232,7 +232,10 @@ class ReportsController extends Controller
     private function pdfMeta(Request $request): array
     {
         return [
-            'generated_at' => now()->format('d M Y H:i'),
+            // Local time, not UTC. The app stores in UTC and must keep doing
+            // so; a report somebody prints has to agree with the clock on
+            // their wall. See `app.display_timezone`.
+            'generated_at' => now()->timezone(config('app.display_timezone'))->format('d M Y H:i'),
             'generated_by' => $request->user()?->name ?? 'system',
         ];
     }
