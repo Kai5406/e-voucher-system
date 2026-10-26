@@ -18,6 +18,20 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // This app is deployed behind a TLS terminator it does not own — the
+        // ministry's nginx, which holds the certificate for the public name
+        // and forwards over plain HTTP on the loopback. Without this, every
+        // URL the app writes down says http://, and three of those matter:
+        // the SMS delivery webhook the carrier posts back to, the links in
+        // sign-in emails, and the secure flag on the session cookie.
+        //
+        // Trusting every proxy is safe here and only here, because the
+        // container's port is published on 127.0.0.1 only. Nothing but that
+        // nginx can reach it, so there is no untrusted hop to spoof the
+        // header. Publish the port on a public interface and this becomes
+        // wrong — the two settings belong together.
+        $middleware->trustProxies(at: '*');
+
         $middleware->api(append: [
             SecurityHeaders::class,
         ]);
