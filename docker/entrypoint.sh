@@ -73,6 +73,14 @@ if [ "${MAIL_MAILER:-log}" = "log" ]; then
     echo "[evoucher]          written to storage/logs/mail-YYYY-MM-DD.log."
 fi
 
+if [ "${AUTH_REQUIRE_SECOND_FACTOR:-true}" = "false" ]; then
+    echo "[evoucher] *** WARNING: AUTH_REQUIRE_SECOND_FACTOR=false ***"
+    echo "[evoucher]     A CORRECT PASSWORD ALONE SIGNS IN, and also binds the"
+    echo "[evoucher]     device it came from. There is no second factor on this"
+    echo "[evoucher]     deployment. This is for demonstrations only — turn it"
+    echo "[evoucher]     back on before any real beneficiary data is loaded."
+fi
+
 if [ "${SMS_GATEWAY:-log}" = "log" ]; then
     echo "[evoucher] NOTE: SMS_GATEWAY=log — messages are recorded but not sent."
 fi

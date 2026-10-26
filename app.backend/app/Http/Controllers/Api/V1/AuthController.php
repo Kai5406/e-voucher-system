@@ -84,6 +84,19 @@ class AuthController extends Controller
             return $this->issueToken($user, $email, 'device_recognised');
         }
 
+        // The demonstration switch. Off by default and documented in
+        // config/auth.php: with no second factor a correct password alone
+        // both signs in AND claims the device, because the code is normally
+        // what authorises the binding. Audited with its own `via` value so
+        // the trail says which sign-ins happened without one.
+        if (config('auth.require_second_factor') !== true) {
+            if (filled($deviceId)) {
+                $this->devices->bind($user, $deviceId);
+            }
+
+            return $this->issueToken($user, $email, 'second_factor_disabled');
+        }
+
         return $this->challengeResponse($this->challenges->issue($user, $deviceId));
     }
 

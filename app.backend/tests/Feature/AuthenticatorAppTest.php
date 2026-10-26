@@ -365,3 +365,53 @@ it('reports honestly what this installation can deliver', function () {
         ->and($status['authenticator']['enabled'])->toBeFalse()
         ->and($status['available'])->toBe([]);
 });
+
+/* ───────────────────── the demonstration switch ─────────────────────── */
+
+it('still demands a second factor by default', function () {
+    $user = totpUser();
+
+    postJson('/api/v1/auth/login', [
+        'email' => $user->email,
+        'password' => 'correct-horse',
+    ])->assertStatus(202);
+});
+
+it('signs in on the password alone when the second factor is switched off', function () {
+    // The narrow case this exists for: a demonstration on a server with no
+    // mail transport, no SMS credit and nobody enrolled, where the only way
+    // in would otherwise be reading a code out of a log file on stage.
+    config()->set('auth.require_second_factor', false);
+
+    $user = totpUser();
+
+    postJson('/api/v1/auth/login', [
+        'email' => $user->email,
+        'password' => 'correct-horse',
+    ])->assertOk()->assertJsonStructure(['token']);
+});
+
+it('still refuses a wrong password with the second factor switched off', function () {
+    config()->set('auth.require_second_factor', false);
+
+    $user = totpUser();
+
+    postJson('/api/v1/auth/login', [
+        'email' => $user->email,
+        'password' => 'not-the-password',
+    ])->assertStatus(422);
+});
+
+it('binds the device too, because nothing else is authorising it', function () {
+    config()->set('auth.require_second_factor', false);
+
+    $user = totpUser();
+
+    postJson('/api/v1/auth/login', [
+        'email' => $user->email,
+        'password' => 'correct-horse',
+        'device_id' => 'demo-handset-1',
+    ])->assertOk();
+
+    expect($user->refresh()->device_id)->toBe('demo-handset-1');
+});

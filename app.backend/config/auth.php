@@ -15,6 +15,27 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Second Factor
+    |--------------------------------------------------------------------------
+    | Whether a sign-in from an unrecognised device must answer a one-time
+    | code before it is given a token.
+    |
+    | Defaults to TRUE and should stay true anywhere real beneficiary data
+    | lives. It exists as a switch for one narrow case: a demonstration on a
+    | server that has no mail transport, no SMS credit and nobody enrolled in
+    | an authenticator app, where the only way in would otherwise be reading
+    | a code out of a log file in front of an audience.
+    |
+    | With it off, a correct password alone yields a token AND binds the
+    | device — the binding is normally what the code authorises, so turning
+    | this off means any password that leaks also silently claims a handset.
+    | The entrypoint shouts about it on every boot for that reason.
+    */
+
+    'require_second_factor' => env('AUTH_REQUIRE_SECOND_FACTOR', true),
+
     'defaults' => [
         'guard' => env('AUTH_GUARD', 'web'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
