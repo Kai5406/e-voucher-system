@@ -32,6 +32,18 @@ return Application::configure(basePath: dirname(__DIR__))
         // wrong — the two settings belong together.
         $middleware->trustProxies(at: '*');
 
+        // Never redirect an unauthenticated caller to a sign-in page, because
+        // there is no such page on this side: the console is a single-page
+        // app served as static files, and its sign-in lives in the browser.
+        //
+        // Laravel's default is to redirect to a route named `login`, which
+        // this application has never defined. Anything that asked for an API
+        // URL without an `Accept: application/json` header — a browser
+        // address bar, an uptime monitor, a security scanner — therefore got
+        // a 500 and an exception in the log instead of a plain 401. Returning
+        // null makes it answer 401 to everyone.
+        $middleware->redirectGuestsTo(fn () => null);
+
         $middleware->api(append: [
             SecurityHeaders::class,
         ]);
