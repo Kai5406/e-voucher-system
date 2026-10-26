@@ -19,9 +19,34 @@ class VerifyLoginChallengeRequest extends FormRequest
     {
         return [
             'challenge_id' => ['required', 'uuid'],
-            // Digits only: the code is generated as six digits, and accepting
-            // anything else just invites a slower hash comparison per guess.
-            'code' => ['required', 'string', 'digits:6'],
+            // Six digits, or a recovery code.
+            //
+            // The shape is still pinned — accepting anything at all invites a
+            // slower comparison per guess — but it can no longer be `digits:6`.
+            // Somebody who has lost the phone holding their authenticator app
+            // types a recovery code into this same field, and a rule that only
+            // allowed six digits refused it before it ever reached the
+            // verifier. That is the one moment the recovery code exists for.
+            'code' => ['required', 'string', 'regex:/^(\d{6}|[A-Za-z0-9]{5}-[A-Za-z0-9]{5})$/'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'code.regex' => 'Enter the 6-digit code, or one of your recovery codes.',
+        ];
+    }
+
+    /**
+     * People paste the code with the space the app shows it with.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('code')) {
+            $this->merge([
+                'code' => trim(preg_replace('/\s+/', '', (string) $this->input('code')) ?? ''),
+            ]);
+        }
     }
 }

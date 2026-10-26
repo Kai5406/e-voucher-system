@@ -18,6 +18,7 @@ import FormField from "../../../components/resource/FormField";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { changePassword, updateProfile } from "../api";
+import TwoFactorCard from "../components/TwoFactorCard";
 
 type ProfileTab = "profile" | "security" | "permissions";
 
@@ -176,6 +177,7 @@ export default function ProfilePage() {
       )}
 
       {tab === "security" && (
+        <Stack spacing={3}>
         <Card sx={{ maxWidth: 560 }}>
           <CardContent sx={{ p: 3 }}>
             <Typography
@@ -257,6 +259,8 @@ export default function ProfilePage() {
             </Stack>
           </CardContent>
         </Card>
+        <TwoFactorCard />
+        </Stack>
       )}
 
       {tab === "permissions" && (

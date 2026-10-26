@@ -17,11 +17,46 @@ enum TwoFactorChannel: string
 
     case EMAIL = 'EMAIL';
 
+    /**
+     * An authenticator app on the user's own phone.
+     *
+     * Unlike the other two this delivers nothing. The code is already on the
+     * phone, computed from a shared secret and the clock, which is exactly
+     * why it is here: it is the only second factor that works with no SMTP
+     * relay, no SMS credit and no network.
+     */
+    case TOTP = 'TOTP';
+
     public function label(): string
     {
         return match ($this) {
             self::SMS => 'SMS',
             self::EMAIL => 'Email',
+            self::TOTP => 'Authenticator app',
+        };
+    }
+
+    /**
+     * Whether a code has to be sent somewhere for this channel to work.
+     *
+     * The distinction matters well beyond delivery: a channel that sends
+     * nothing has no destination to mask, no resend to offer and no cooldown
+     * to enforce.
+     */
+    public function delivers(): bool
+    {
+        return $this !== self::TOTP;
+    }
+
+    /**
+     * What to tell the user to do, in their own words.
+     */
+    public function instruction(?string $maskedDestination): string
+    {
+        return match ($this) {
+            self::SMS => "We sent a code by SMS to {$maskedDestination}.",
+            self::EMAIL => "We sent a code by email to {$maskedDestination}.",
+            self::TOTP => 'Open your authenticator app and type the code it shows.',
         };
     }
 
@@ -37,6 +72,8 @@ enum TwoFactorChannel: string
         return match ($this) {
             self::SMS => $this->maskPhone($destination),
             self::EMAIL => $this->maskEmail($destination),
+            // Nothing was sent anywhere, so there is nothing to point at.
+            self::TOTP => 'your authenticator app',
         };
     }
 

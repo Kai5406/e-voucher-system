@@ -1,10 +1,13 @@
 import axios from "axios";
 import type {
   AuthUser,
+  AuthenticatorEnrolment,
   LoginChallenge,
   LoginCredentials,
   LoginResult,
   Session,
+  TwoFactorChannel,
+  TwoFactorStatus,
 } from "../types/auth";
 
 const STORAGE_KEY = "evoucher_auth";
@@ -144,4 +147,69 @@ export async function logout(): Promise<void> {
   } finally {
     clearSession();
   }
+}
+
+/* ───────────────────────── second factor ──────────────────────────── */
+
+/**
+ * Answer the challenge a different way, without retyping the password.
+ *
+ * Returns a NEW challenge: the old one is consumed server-side, so the caller
+ * must replace the one it is holding rather than keep both.
+ */
+export async function switchChallengeChannel(
+  challengeId: string,
+  channel: TwoFactorChannel,
+): Promise<LoginChallenge> {
+  const { data } = await api.post<ChallengeResponse>("/v1/auth/login/channel", {
+    challenge_id: challengeId,
+    channel,
+  });
+
+  return data.challenge;
+}
+
+/** What this account has set up, and what this server can actually deliver. */
+export async function fetchTwoFactorStatus(): Promise<TwoFactorStatus> {
+  const { data } = await api.get<TwoFactorStatus>("/v1/auth/two-factor");
+
+  return data;
+}
+
+/** Step one of enrolling an authenticator app. */
+export async function startAuthenticatorEnrolment(): Promise<AuthenticatorEnrolment> {
+  const { data } = await api.post<AuthenticatorEnrolment>(
+    "/v1/auth/two-factor/authenticator",
+  );
+
+  return data;
+}
+
+/**
+ * Step two: prove the app works. The recovery codes come back exactly once —
+ * the caller must show them before navigating away, because they cannot be
+ * fetched again, only replaced.
+ */
+export async function confirmAuthenticatorEnrolment(code: string): Promise<string[]> {
+  const { data } = await api.post<{ recovery_codes: string[] }>(
+    "/v1/auth/two-factor/authenticator/confirm",
+    { code },
+  );
+
+  return data.recovery_codes;
+}
+
+/** Turn the authenticator off. Needs the password. */
+export async function disableAuthenticator(password: string): Promise<void> {
+  await api.delete("/v1/auth/two-factor/authenticator", { data: { password } });
+}
+
+/** Replace the recovery codes, invalidating the old set. */
+export async function regenerateRecoveryCodes(password: string): Promise<string[]> {
+  const { data } = await api.post<{ recovery_codes: string[] }>(
+    "/v1/auth/two-factor/recovery-codes",
+    { password },
+  );
+
+  return data.recovery_codes;
 }

@@ -8,7 +8,18 @@ import VerifiedUserRoundedIcon from "@mui/icons-material/esm/VerifiedUserRounded
 import { useNavigate } from "react-router-dom";
 import BrandLogo from "../components/brand/BrandLogo";
 import { useAuth } from "../context/AuthContext";
-import type { LoginChallenge, Session } from "../types/auth";
+import { switchChallengeChannel } from "../lib/api";
+import type { LoginChallenge, Session, TwoFactorChannel } from "../types/auth";
+
+/**
+ * Enough typed to be worth submitting: six digits from an app or an SMS, or
+ * a recovery code. Deliberately not a strict format check — the server is
+ * the judge, and a client that refuses to submit leaves the user with no
+ * way to find out why.
+ */
+function codeLooksComplete(code: string): boolean {
+  return /^\d{6}$/.test(code) || /^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$/.test(code);
+}
 
 interface Highlight {
   icon: ReactNode;
@@ -68,6 +79,11 @@ export default function Login() {
     [navigate],
   );
 
+  // Everything this account could use instead of what it is being asked for.
+  const otherChannels = (challenge?.available_channels ?? []).filter(
+    (choice) => choice.channel !== challenge?.channel,
+  );
+
   // Counts the resend button back down to enabled.
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -83,7 +99,10 @@ export default function Login() {
 
       if (result.status === "challenge") {
         setChallenge(result.challenge);
-        setCooldown(result.challenge.resend_after_seconds);
+        // Null for an authenticator app, which makes its own new code every
+        // thirty seconds. Treated as 0 so the counter never ticks on a
+        // button that is not there.
+        setCooldown(result.challenge.resend_after_seconds ?? 0);
         setNotice(result.message);
         return;
       }
@@ -106,13 +125,38 @@ export default function Login() {
     }
   };
 
+  /**
+   * Answer the same challenge a different way.
+   *
+   * The server consumes the old challenge and returns a new one, so this
+   * replaces what we are holding rather than keeping both — holding the old
+   * id would mean verifying against a challenge that is already spent.
+   */
+  const onSwitchChannel = async (channel: TwoFactorChannel) => {
+    if (!challenge) return;
+    setError(null);
+    try {
+      const next = await switchChallengeChannel(challenge.id, channel);
+      setChallenge(next);
+      setCode("");
+      setCooldown(next.resend_after_seconds ?? 0);
+      setNotice(
+        next.channel === "TOTP"
+          ? "Type the code from your authenticator app."
+          : `A code is on its way to ${next.destination}.`,
+      );
+    } catch (err) {
+      setError(errorMessage(err, "Could not switch to that method."));
+    }
+  };
+
   const onResend = async () => {
     if (!challenge) return;
     setError(null);
     try {
       const refreshed = await resendChallenge(challenge.id);
       setChallenge(refreshed);
-      setCooldown(refreshed.resend_after_seconds);
+      setCooldown(refreshed.resend_after_seconds ?? 0);
       setNotice(`A new code is on its way to ${refreshed.destination}.`);
     } catch (err) {
       setError(errorMessage(err, "Could not send another code just yet."));
@@ -278,9 +322,23 @@ export default function Login() {
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 4 }}>
             {challenge
-              ? `We sent a 6-digit code to ${challenge.destination}. Enter it to finish signing in.`
+              ? challenge.channel === "TOTP"
+                ? "Open your authenticator app and type the code it is showing."
+                : `We sent a 6-digit code to ${challenge.destination}. Enter it to finish signing in.`
               : "Sign in to continue to your dashboard."}
           </Typography>
+
+          {challenge?.delivery_is_logged && (
+            /* Said out loud rather than hidden. On a server with no mail
+               transport and no SMS gateway the code is only written to a log
+               file — which is not a second factor, and an administrator who
+               is not told believes it is. */
+            <Alert severity="warning" sx={{ mb: 3 }}>
+              This server has no email or SMS set up yet, so your code was only
+              written to the server log. Ask your administrator for it, then set
+              up an authenticator app so this stops happening.
+            </Alert>
+          )}
 
           {error && (
             <Alert severity="error" sx={{ mb: 3 }}>
@@ -301,9 +359,17 @@ export default function Login() {
             <form onSubmit={onVerify}>
               <Stack spacing={2.5}>
                 <TextField
-                  label="Verification code"
+                  label={challenge.channel === "TOTP" ? "Code from your app" : "Verification code"}
                   value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  onChange={(e) =>
+                    setCode(
+                      // A recovery code is letters, digits and a hyphen, and
+                      // it is typed into this same box — at the one moment it
+                      // exists for, when the phone is gone. Stripping
+                      // non-digits here used to make that impossible.
+                      e.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 11),
+                    )
+                  }
                   /* one-time-code lets iOS and Android offer the SMS straight
                      from the keyboard instead of making the user switch apps */
                   autoComplete="one-time-code"
@@ -312,13 +378,13 @@ export default function Login() {
                   required
                   fullWidth
                   helperText={`Expires ${new Date(challenge.expires_at).toLocaleTimeString()} · ${challenge.attempts_remaining} attempts left`}
-                  inputProps={{ maxLength: 6, style: { letterSpacing: 8, fontSize: 22 } }}
+                  inputProps={{ maxLength: 11, style: { letterSpacing: 6, fontSize: 22 } }}
                 />
                 <Button
                   type="submit"
                   variant="contained"
                   size="large"
-                  disabled={loading || code.length !== 6}
+                  disabled={loading || !codeLooksComplete(code)}
                   sx={{ py: 1.3 }}
                 >
                   {loading ? "Verifying…" : "Verify and sign in"}
@@ -327,10 +393,36 @@ export default function Login() {
                   <Button size="small" onClick={onStartOver} disabled={loading}>
                     Use a different account
                   </Button>
-                  <Button size="small" onClick={onResend} disabled={loading || cooldown > 0}>
-                    {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
-                  </Button>
+                  {/* An authenticator app makes a new code every thirty
+                      seconds on its own, so there is nothing to resend and a
+                      button offering it would only confuse. */}
+                  {challenge.can_resend && (
+                    <Button size="small" onClick={onResend} disabled={loading || cooldown > 0}>
+                      {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                    </Button>
+                  )}
                 </Stack>
+
+                {otherChannels.length > 0 && (
+                  <Box>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                      Can't get that code?
+                    </Typography>
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      {otherChannels.map((choice) => (
+                        <Button
+                          key={choice.channel}
+                          size="small"
+                          variant="outlined"
+                          disabled={loading}
+                          onClick={() => onSwitchChannel(choice.channel)}
+                        >
+                          Use {choice.label.toLowerCase()}
+                        </Button>
+                      ))}
+                    </Stack>
+                  </Box>
+                )}
               </Stack>
             </form>
           ) : (

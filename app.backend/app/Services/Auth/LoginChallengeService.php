@@ -40,30 +40,24 @@ class LoginChallengeService
 
     public function __construct(
         private readonly NotificationDispatcher $sms,
+        private readonly TwoFactorChannels $channels,
+        private readonly TotpService $totp,
     ) {}
 
     /**
-     * Pick the delivery channel from the surface the login came from.
+     * Pick the delivery channel.
      *
-     * A request carrying a device ID is the redemption app: the person is
-     * holding the phone, so SMS lands in front of them. A request without one
-     * is the web console, where an inbox is the thing actually open. Each falls
-     * back to the other when the preferred destination is missing, so an
-     * account without a phone can still be recovered from the web.
+     * The decision moved to {@see TwoFactorChannels}, which weighs two things
+     * this class should not know about: whether the installation has a gateway
+     * or a mail transport that actually reaches a person, and whether this
+     * user has enrolled an authenticator app. The surface the login came from
+     * still matters — a request carrying a device ID is the redemption app,
+     * where the person is holding the phone — but it is no longer the only
+     * input.
      */
     public function channelFor(User $user, ?string $deviceId): TwoFactorChannel
     {
-        // A phone that is present but unusable (truncated, mistyped) is the same
-        // as no phone for this purpose — falling back to email beats sending a
-        // code into the void and telling the clerk to check a handset that will
-        // never buzz.
-        $hasUsablePhone = $this->sms->normalize($user->phone) !== null;
-
-        if (filled($deviceId)) {
-            return $hasUsablePhone ? TwoFactorChannel::SMS : TwoFactorChannel::EMAIL;
-        }
-
-        return filled($user->email) ? TwoFactorChannel::EMAIL : TwoFactorChannel::SMS;
+        return $this->channels->defaultFor($user, $deviceId);
     }
 
     /**
@@ -73,9 +67,27 @@ class LoginChallengeService
      * several live codes on one account multiplies the guessing surface for no
      * benefit, and users invariably type the newest one anyway.
      */
-    public function issue(User $user, ?string $deviceId): LoginChallenge
-    {
-        $channel = $this->channelFor($user, $deviceId);
+    public function issue(
+        User $user,
+        ?string $deviceId,
+        ?TwoFactorChannel $chosen = null,
+    ): LoginChallenge {
+        // A chosen channel is honoured only if this user may actually use it.
+        // Trusting the request would let a client ask for SMS on an account
+        // with no phone, and the person would wait for a message that was
+        // never going anywhere.
+        $channel = $chosen !== null && $this->channels->isAvailable($user, $chosen, $deviceId)
+            ? $chosen
+            : $this->channelFor($user, $deviceId);
+
+        // An authenticator app sends nothing: the code is already on the
+        // user's phone. There is no destination, no delivery and no resend,
+        // and the row exists only to carry the attempt count, the device
+        // binding and the audit trail.
+        if ($channel === TwoFactorChannel::TOTP) {
+            return $this->issueTotp($user, $deviceId);
+        }
+
         $destination = $this->destinationFor($user, $channel);
 
         if ($destination === null) {
@@ -130,6 +142,44 @@ class LoginChallengeService
     }
 
     /**
+     * A challenge the user answers from their own authenticator app.
+     *
+     * No code is generated here and none is stored. `code_hash` stays null,
+     * which is also the flag {@see verify()} reads to decide which of the two
+     * verifications to run — a row with no hash cannot be answered by a hash
+     * comparison, so there is no path where a null hash could be matched.
+     */
+    private function issueTotp(User $user, ?string $deviceId): LoginChallenge
+    {
+        $this->invalidatePending($user);
+
+        $challenge = LoginChallenge::create([
+            'user_id' => $user->getKey(),
+            'channel' => TwoFactorChannel::TOTP,
+            'destination' => null,
+            'code_hash' => null,
+            'device_id' => $deviceId,
+            'expires_at' => now()->addSeconds(self::TTL_SECONDS),
+            'ip' => request()?->ip(),
+            'user_agent' => substr((string) request()?->userAgent(), 0, 255) ?: null,
+        ]);
+
+        Auditor::log(
+            action: 'auth.challenge_issued',
+            subject: $user,
+            meta: [
+                'channel' => TwoFactorChannel::TOTP->value,
+                'destination' => null,
+                'device_id' => $deviceId,
+            ],
+            actor: $user,
+            module: 'auth',
+        );
+
+        return $challenge;
+    }
+
+    /**
      * Re-send the code for an existing pending challenge.
      *
      * Deliberately re-uses the same challenge row with a fresh code rather than
@@ -138,6 +188,16 @@ class LoginChallengeService
      */
     public function resend(LoginChallenge $challenge): LoginChallenge
     {
+        if (! $challenge->channel->delivers()) {
+            // There is nothing to resend. Saying so beats silently issuing a
+            // new row, which would reset nothing the user can see and would
+            // quietly hand them a fresh attempt budget.
+            throw ValidationException::withMessages([
+                'challenge_id' => 'Your authenticator app makes a new code every '
+                    .'thirty seconds. Wait for the next one and type that.',
+            ]);
+        }
+
         if (! $challenge->isPending()) {
             throw ValidationException::withMessages([
                 'challenge_id' => 'This verification has expired. Sign in again to get a new code.',
@@ -196,7 +256,11 @@ class LoginChallengeService
         // cannot be used to get a free guess.
         $challenge->increment('attempts');
 
-        if (! Hash::check($code, $challenge->code_hash)) {
+        $passed = $challenge->channel === TwoFactorChannel::TOTP
+            ? $this->totp->verify($challenge->user, $code)
+            : filled($challenge->code_hash) && Hash::check($code, $challenge->code_hash);
+
+        if (! $passed) {
             $this->auditFailure($challenge, 'Incorrect code.');
 
             throw $this->rejection();

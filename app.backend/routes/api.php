@@ -76,6 +76,10 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/login', [AuthController::class, 'login']);
         Route::post('auth/login/verify', [AuthController::class, 'verifyChallenge']);
         Route::post('auth/login/resend', [AuthController::class, 'resendChallenge']);
+        // Answer the same challenge a different way, without retyping the
+        // password. The challenge id carries the half-finished sign-in, and
+        // whether the chosen channel is usable is decided on the server.
+        Route::post('auth/login/channel', [AuthController::class, 'switchChannel']);
     });
 
     Route::middleware('auth:sanctum')->group(function () {
@@ -83,6 +87,16 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::patch('auth/profile', [AuthController::class, 'updateProfile']);
         Route::post('auth/change-password', [AuthController::class, 'changePassword']);
+
+        // Second-factor settings. Not permission-gated: these act on the
+        // caller's own account only, and a user who could not manage their
+        // own second factor would have to ask an administrator to do it for
+        // them — which defeats the point of it being a second factor.
+        Route::get('auth/two-factor', [AuthController::class, 'twoFactorStatus']);
+        Route::post('auth/two-factor/authenticator', [AuthController::class, 'startTotpEnrolment']);
+        Route::post('auth/two-factor/authenticator/confirm', [AuthController::class, 'confirmTotpEnrolment']);
+        Route::delete('auth/two-factor/authenticator', [AuthController::class, 'disableTotp']);
+        Route::post('auth/two-factor/recovery-codes', [AuthController::class, 'regenerateRecoveryCodes']);
 
         // ── Districts (read-only reference) ─────────────────────────────
         // Lives outside the permission-gated module groups: any authenticated

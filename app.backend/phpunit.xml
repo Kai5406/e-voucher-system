@@ -19,6 +19,13 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- A fixed key so the suite is self-contained. Encrypted columns
+             (the authenticator secret and its recovery codes) cannot be
+             cast without one, and a test run must not depend on whatever
+             .env happens to be lying next to it. This value protects
+             nothing: it only ever encrypts rows in an in-memory SQLite
+             database that is thrown away at the end of the run. -->
+        <env name="APP_KEY" value="base64:ZXZvdWNoZXItdGVzdC1rZXktMzItYnl0ZXMtbG9uZyE="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

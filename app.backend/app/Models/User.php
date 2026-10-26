@@ -14,7 +14,13 @@ use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'phone', 'password', 'user_type'])]
-#[Hidden(['password', 'remember_token'])]
+// The authenticator secret is a credential: anybody holding it can mint
+// valid codes for this account forever. It must never reach an API response
+// — not even the owner's own profile, which is why it is hidden here rather
+// than left to each resource to remember. The recovery codes are the same
+// thing in a different shape, and are shown exactly once at the moment they
+// are generated.
+#[Hidden(['password', 'remember_token', 'totp_secret', 'totp_recovery_codes'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -55,6 +61,15 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'device_bound_at' => 'datetime',
             'password' => 'hashed',
+
+            // Encrypted, not hashed, because both sides have to derive the
+            // same six digits from it. That protects a database dump on its
+            // own; anybody holding the dump AND the APP_KEY can mint codes,
+            // exactly as they could already mint sessions.
+            'totp_secret' => 'encrypted',
+            'totp_confirmed_at' => 'datetime',
+            'totp_last_used_step' => 'integer',
+            'totp_recovery_codes' => 'encrypted:array',
         ];
     }
 }

@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Enums\TwoFactorChannel;
 use App\Http\Requests\Api\V1\ChangePasswordRequest;
+use App\Http\Requests\Api\V1\ConfirmTotpRequest;
+use App\Http\Requests\Api\V1\DisableTotpRequest;
 use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Requests\Api\V1\ResendLoginChallengeRequest;
+use App\Http\Requests\Api\V1\SwitchChallengeChannelRequest;
 use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use App\Http\Requests\Api\V1\VerifyLoginChallengeRequest;
 use App\Http\Resources\UserResource;
@@ -15,6 +19,8 @@ use App\Models\User;
 use App\Services\Auditor;
 use App\Services\Auth\DeviceBindingService;
 use App\Services\Auth\LoginChallengeService;
+use App\Services\Auth\TotpService;
+use App\Services\Auth\TwoFactorChannels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -25,6 +31,8 @@ class AuthController extends Controller
     public function __construct(
         private readonly DeviceBindingService $devices,
         private readonly LoginChallengeService $challenges,
+        private readonly TwoFactorChannels $twoFactor,
+        private readonly TotpService $totp,
     ) {}
 
     /**
@@ -77,6 +85,175 @@ class AuthController extends Controller
         }
 
         return $this->challengeResponse($this->challenges->issue($user, $deviceId));
+    }
+
+    /**
+     * Answer the same challenge a different way.
+     *
+     * Somebody who picked email and then remembered the inbox is on the
+     * laptop they left at home should not have to type their password again
+     * to switch to their authenticator app. The old challenge is consumed and
+     * a new one issued on the chosen channel, which also means the attempt
+     * budget starts fresh — acceptable, because switching requires having
+     * already proved the password in this flow.
+     */
+    public function switchChannel(SwitchChallengeChannelRequest $request): JsonResponse
+    {
+        $challenge = LoginChallenge::with('user')->find($request->validated('challenge_id'));
+
+        if ($challenge === null || ! $challenge->isPending()) {
+            throw ValidationException::withMessages([
+                'challenge_id' => 'This verification has expired. Sign in again.',
+            ]);
+        }
+
+        $channel = TwoFactorChannel::from((string) $request->validated('channel'));
+        $user = $challenge->user;
+
+        if (! $this->twoFactor->isAvailable($user, $channel, $challenge->device_id)) {
+            throw ValidationException::withMessages([
+                'channel' => 'That way of verifying is not set up on this account.',
+            ]);
+        }
+
+        return $this->challengeResponse(
+            $this->challenges->issue($user, $challenge->device_id, $channel),
+        );
+    }
+
+    /**
+     * Step one of enrolling an authenticator app: hand back a secret.
+     *
+     * Refused outright when one is already confirmed. Otherwise "show me the
+     * QR code again" would mint a new secret and silently break the app the
+     * user is already relying on — and, worse, would be a way for somebody
+     * with a borrowed session to replace a second factor they cannot read.
+     */
+    public function startTotpEnrolment(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($this->totp->isEnabled($user)) {
+            throw ValidationException::withMessages([
+                'totp' => 'An authenticator app is already set up for this account. '
+                    .'Turn it off first if you want to use a different phone.',
+            ]);
+        }
+
+        $secret = $this->totp->beginEnrolment($user);
+
+        return response()->json([
+            'provisioning_uri' => $this->totp->provisioningUri($user, $secret),
+            // Beside the QR code, always. A phone with a broken camera or no
+            // camera permission is ordinary, and without this those people
+            // cannot enrol at all.
+            'manual_key' => $this->totp->readableSecret($secret),
+        ]);
+    }
+
+    /**
+     * Step two: prove the app works, and get the recovery codes.
+     *
+     * The codes are returned exactly once. They are a way past the second
+     * factor, so they are not retrievable afterwards — only replaceable.
+     */
+    public function confirmTotpEnrolment(ConfirmTotpRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $codes = $this->totp->confirmEnrolment($user, (string) $request->validated('code'));
+
+        if ($codes === null) {
+            throw ValidationException::withMessages([
+                'code' => 'That code did not match. Check your phone\'s clock is correct, '
+                    .'then type the code showing now.',
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'Your authenticator app is now set up.',
+            'recovery_codes' => $codes,
+        ]);
+    }
+
+    /**
+     * Turn the authenticator off. Requires the password, because an attacker
+     * on a borrowed session removing a second factor is precisely the thing
+     * the second factor is there to stop.
+     */
+    public function disableTotp(DisableTotpRequest $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! Hash::check($request->validated('password'), $user->password)) {
+            Auditor::log(
+                action: 'auth.totp_disable_failed',
+                subject: $user,
+                meta: ['error' => 'Password did not match.'],
+                actor: $user,
+                outcome: AuditEvent::OUTCOME_FAILURE,
+                module: 'auth',
+            );
+
+            throw ValidationException::withMessages([
+                'password' => 'Password is incorrect.',
+            ]);
+        }
+
+        $this->totp->disable($user);
+
+        return response()->json(['message' => 'Authenticator app turned off.']);
+    }
+
+    /**
+     * Replace the recovery codes, invalidating the old set.
+     */
+    public function regenerateRecoveryCodes(DisableTotpRequest $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! Hash::check($request->validated('password'), $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => 'Password is incorrect.',
+            ]);
+        }
+
+        return response()->json([
+            'recovery_codes' => $this->totp->regenerateRecoveryCodes($user),
+        ]);
+    }
+
+    /**
+     * What second factors this account has, and what this installation can
+     * actually deliver.
+     *
+     * The console needs both halves to render an honest settings page: it
+     * must not offer "send me an email" on a deployment with no mail
+     * transport, and it must be able to say WHY the option is missing rather
+     * than silently hiding it.
+     */
+    public function twoFactorStatus(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'authenticator' => [
+                'enabled' => $this->totp->isEnabled($user),
+                'confirmed_at' => $user->totp_confirmed_at,
+                'recovery_codes_remaining' => $this->totp->recoveryCodesRemaining($user),
+            ],
+            'email' => [
+                'configured' => $this->twoFactor->emailConfigured(),
+                'usable' => $this->twoFactor->emailUsableFor($user),
+            ],
+            'sms' => [
+                'configured' => $this->twoFactor->smsConfigured(),
+                'usable' => $this->twoFactor->smsUsableFor($user),
+            ],
+            'available' => array_map(
+                fn (TwoFactorChannel $c) => $c->value,
+                $this->twoFactor->availableFor($user),
+            ),
+        ]);
     }
 
     /**
@@ -230,16 +407,44 @@ class AuthController extends Controller
      */
     private function challengeResponse(LoginChallenge $challenge): JsonResponse
     {
+        $user = $challenge->user;
+        $masked = filled($challenge->destination)
+            ? $challenge->channel->mask($challenge->destination)
+            : null;
+
         return response()->json([
-            'message' => 'Verification required. We sent a code to your '
-                .strtolower($challenge->channel->label()).'.',
+            'message' => $challenge->channel->instruction($masked),
             'challenge' => [
                 'id' => $challenge->id,
                 'channel' => $challenge->channel->value,
-                'destination' => $challenge->channel->mask($challenge->destination),
+                'destination' => $masked ?? $challenge->channel->mask(''),
                 'expires_at' => $challenge->expires_at,
                 'attempts_remaining' => LoginChallenge::MAX_ATTEMPTS - $challenge->attempts,
-                'resend_after_seconds' => LoginChallengeService::RESEND_COOLDOWN_SECONDS,
+                // An authenticator app makes its own new code every thirty
+                // seconds, so there is nothing to resend and no cooldown to
+                // wait out. Null rather than 0, so a client cannot read it as
+                // "you may resend immediately".
+                'resend_after_seconds' => $challenge->channel->delivers()
+                    ? LoginChallengeService::RESEND_COOLDOWN_SECONDS
+                    : null,
+                'can_resend' => $challenge->channel->delivers(),
+                // What else this person could use instead, so the console can
+                // offer the switch without a second round trip.
+                'available_channels' => array_map(
+                    fn (TwoFactorChannel $c) => [
+                        'channel' => $c->value,
+                        'label' => $c->label(),
+                    ],
+                    $this->twoFactor->availableFor($user, $challenge->device_id),
+                ),
+                // True when nothing is properly configured and the code was
+                // only written to a log. Said out loud rather than hidden:
+                // the alternative is an operator who believes this
+                // deployment has two-factor authentication when it does not.
+                'delivery_is_logged' => $this->twoFactor->fallbackIsLogged(
+                    $user,
+                    $challenge->device_id,
+                ),
             ],
         ], 202);
     }
