@@ -16,14 +16,16 @@ return [
     | Fingers
     |--------------------------------------------------------------------------
     | How many distinct fingers an enrolment needs before the beneficiary is
-    | considered biometrically enrolled. Two, so that a hand injured between
-    | enrolment and redemption does not lock somebody out of their own voucher.
+    | considered biometrically enrolled. Three, raised from two at PMU's
+    | request in October 2026: two thumbs left nobody a spare, and a hand
+    | injured between enrolment and redemption locked people out of their own
+    | voucher. A third finger is the cheapest insurance against that.
     |
     | It is a minimum, not a cap: an officer may capture more, and more is
     | better. Nothing refuses an enrolment for having too few — the count only
     | decides who appears on the follow-up list.
     */
-    'required_fingers' => (int) env('BIOMETRIC_REQUIRED_FINGERS', 2),
+    'required_fingers' => (int) env('BIOMETRIC_REQUIRED_FINGERS', 3),
 
     /*
     |--------------------------------------------------------------------------

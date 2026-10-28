@@ -32,6 +32,10 @@ class PermissionsService
             // here or below.
             'farmers.enrol_biometrics',
             'farmers.verify_identity',
+            // The officer takes the photograph, so they can see the one they
+            // took — otherwise they cannot tell a good capture from a bad one
+            // until somebody at a counter cannot use it.
+            'farmers.view_photo',
             'seasons.view',
             'packages.view',
             'vouchers.view',
@@ -68,6 +72,10 @@ class PermissionsService
         'mne' => [
             'groups.view',
             'farmers.view',
+            // An observer verifying that an enrolment is a real person needs
+            // to be able to look at the photograph. That is most of what the
+            // photograph is for.
+            'farmers.view_photo',
             'voucher_numbering.view',
             'seasons.view',
             'packages.view',

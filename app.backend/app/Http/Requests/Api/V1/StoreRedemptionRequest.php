@@ -92,9 +92,24 @@ class StoreRedemptionRequest extends FormRequest
             'client_reference' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9:._-]+$/'],
 
             'channel' => ['nullable', 'string', 'in:WEB,USSD,APP'],
-            'gps_lat' => ['nullable', 'numeric', 'between:-90,90'],
-            'gps_lng' => ['nullable', 'numeric', 'between:-180,180'],
+            // Where the hand-over happened. The same rule as registration:
+            // required of a counter handset, optional from the console. A
+            // redemption and the registration it pays out against should both
+            // be placeable on a map, or neither is worth plotting.
+            'gps_lat' => ['required_with:client_reference', 'nullable', 'numeric', 'between:-90,90'],
+            'gps_lng' => ['required_with:client_reference', 'nullable', 'numeric', 'between:-180,180'],
             'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'gps_lat.required_with' => 'This hand-over carries no GPS point. Record the location on the handset and send it again.',
+            'gps_lng.required_with' => 'This hand-over carries no GPS point. Record the location on the handset and send it again.',
         ];
     }
 }

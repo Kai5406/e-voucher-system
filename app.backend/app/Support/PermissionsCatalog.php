@@ -51,7 +51,15 @@ class PermissionsCatalog
                     ['key' => 'farmers.create', 'label' => 'Create farmers'],
                     ['key' => 'farmers.delete', 'label' => 'Delete farmers'],
                     ['key' => 'farmers.validate', 'label' => 'Validate / reject farmers'],
-                    ['key' => 'farmers.enrol_biometrics', 'label' => 'Capture fingerprints'],
+                    ['key' => 'farmers.enrol_biometrics', 'label' => 'Capture fingerprints and the photograph'],
+
+                    // Seeing a beneficiary's face is its own grant, separate
+                    // from seeing their record. farmers.view covers a name, a
+                    // village and a phone number — programme data. A
+                    // photograph of a named person is not the same kind of
+                    // thing, and the role that needs one does not
+                    // automatically need the other.
+                    ['key' => 'farmers.view_photo', 'label' => 'See beneficiary photographs'],
 
                     // Two separate grants for reading a template, because the
                     // two things somebody might want it for are not remotely

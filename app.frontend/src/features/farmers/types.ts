@@ -59,6 +59,13 @@ export interface FarmerRecord {
   office_role: OfficeRole | null;
   gps_lat: number | null;
   gps_lng: number | null;
+  /**
+   * Whether a photograph is on file. Never the path and never the bytes: the
+   * path would leak the server's storage layout, and the image has one route
+   * of its own behind its own permission.
+   */
+  has_photo: boolean;
+  photo_captured_at: string | null;
   validation_status: ValidationStatus;
   allocation_status?: AllocationStatus | null;
   validation_note: string | null;

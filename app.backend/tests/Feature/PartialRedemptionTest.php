@@ -145,6 +145,10 @@ it('writes one transaction per input even when the whole package goes out at onc
             'voucher_id' => $ctx['voucher']->id,
             'verification_method' => 'NATIONAL_ID',
             'client_reference' => 'handset-1:visit-7',
+            // Compulsory from a counter handset since October 2026, the same
+            // as registration.
+            'gps_lat' => -13.9626,
+            'gps_lng' => 33.7741,
         ])
         ->assertCreated();
 
@@ -493,6 +497,8 @@ it('replays a request sent twice under one client_reference instead of handing o
         'verification_method' => 'NATIONAL_ID',
         'items' => [itemId($ctx['package'], 'NPK')],
         'client_reference' => 'handset-1:visit-42',
+        'gps_lat' => -13.9626,
+        'gps_lng' => 33.7741,
     ];
 
     $first = actingAs($ctx['dealerUser'], 'sanctum')->postJson('/api/v1/redemptions', $payload)->assertCreated();

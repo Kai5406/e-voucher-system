@@ -157,7 +157,7 @@ class BiometricService
 
     public function requiredFingers(): int
     {
-        return max(1, (int) config('biometrics.required_fingers', 2));
+        return max(1, (int) config('biometrics.required_fingers', 3));
     }
 
     /**

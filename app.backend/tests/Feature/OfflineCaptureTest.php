@@ -69,8 +69,42 @@ function offlineFarmerPayload(string $groupId, string $reference, array $overrid
         'gender' => 'F',
         'age' => 41,
         'household_size' => 6,
+        // Compulsory from a handset since October 2026. In the payload rather
+        // than in each test, because it is now part of what the registration
+        // app always sends — a test that leaves it out is not testing an older
+        // client, it is testing a client that cannot exist.
+        'gps_lat' => -13.9626,
+        'gps_lng' => 33.7741,
     ], $overrides);
 }
+
+it('refuses a capture from a handset with no georeference', function () {
+    // The point is the one field the officer cannot supply later: by the time
+    // a 422 comes back they have left the village. So the app refuses first
+    // and this is the server's copy of the same rule.
+    $group = offlineGroup();
+    $payload = offlineFarmerPayload($group->id, 'c1d2e3f4-a5b6-4789-9abc-def012345678');
+    unset($payload['gps_lat'], $payload['gps_lng']);
+
+    actingAs(offlineActor(), 'sanctum')
+        ->postJson('/api/v1/farmers', $payload)
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['gps_lat', 'gps_lng']);
+});
+
+it('still accepts a desk registration with no georeference', function () {
+    // The console has no `client_reference`, because only a handset needs a
+    // retry to be a replay. A clerk correcting a record from an office has no
+    // honest point to give, and a required field there would teach somebody to
+    // invent one.
+    $group = offlineGroup();
+    $payload = offlineFarmerPayload($group->id, 'unused');
+    unset($payload['client_reference'], $payload['gps_lat'], $payload['gps_lng']);
+
+    actingAs(offlineActor(), 'sanctum')
+        ->postJson('/api/v1/farmers', $payload)
+        ->assertCreated();
+});
 
 it('creates a farmer on first push and replays it on retry', function () {
     $group = offlineGroup();

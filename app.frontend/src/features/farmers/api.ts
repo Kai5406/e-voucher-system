@@ -60,6 +60,22 @@ export async function getFarmer(id: string): Promise<FarmerRecord> {
   return data.data;
 }
 
+/**
+ * The beneficiary's photograph, as a blob.
+ *
+ * A blob rather than a URL for an `<img src>`. The route is behind
+ * `farmers.view_photo` and needs the bearer token, which a plain `src` does
+ * not send — it would 401 and render a broken-image icon with no explanation.
+ * It also means there is no URL to paste into a chat and open without the
+ * grant.
+ */
+export async function getFarmerPhoto(id: string): Promise<Blob> {
+  const { data } = await api.get<Blob>(`/v1/farmers/${id}/photo`, {
+    responseType: "blob",
+  });
+  return data;
+}
+
 export async function createFarmer(payload: FarmerPayload): Promise<FarmerRecord> {
   const { data } = await api.post<{ data: FarmerRecord }>("/v1/farmers", payload);
   return data.data;

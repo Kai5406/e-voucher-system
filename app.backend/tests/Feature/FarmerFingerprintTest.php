@@ -144,7 +144,13 @@ it('keeps different fingers side by side', function () {
     $farmer = bioFarmer();
     $officer = bioUser('officer');
 
-    foreach ([FingerPosition::RIGHT_THUMB, FingerPosition::LEFT_THUMB] as $finger) {
+    $fingers = [
+        FingerPosition::RIGHT_THUMB,
+        FingerPosition::LEFT_THUMB,
+        FingerPosition::RIGHT_INDEX,
+    ];
+
+    foreach ($fingers as $finger) {
         actingAs($officer, 'sanctum')
             ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", bioPayload([
                 'finger' => $finger->value,
@@ -155,7 +161,7 @@ it('keeps different fingers side by side', function () {
     actingAs($officer, 'sanctum')
         ->getJson("/api/v1/farmers/{$farmer->id}/fingerprints")
         ->assertOk()
-        ->assertJsonCount(2, 'data')
+        ->assertJsonCount(3, 'data')
         ->assertJsonPath('meta.enrolled', true);
 });
 
@@ -362,18 +368,27 @@ it('lets an M&E user see that fingers are on file but not capture one', function
 |--------------------------------------------------------------------------
 */
 
-it('needs two different fingers before somebody counts as enrolled', function () {
-    // Two separate fingers, so a hand injured between enrolment and redemption
-    // does not lock somebody out of their own voucher.
+it('needs three different fingers before somebody counts as enrolled', function () {
+    // Three separate fingers since October 2026. Two thumbs left nobody a
+    // spare: a hand injured between enrolment and redemption locked people out
+    // of their own voucher, and the third finger is the insurance.
+    //
+    // Asserted one capture at a time, because the number that matters is the
+    // one where `isEnrolled` flips. A test that only checked the end state
+    // would still pass if the floor silently fell back to two.
     $farmer = bioFarmer();
     $biometrics = new BiometricService;
 
+    expect($biometrics->requiredFingers())->toBe(3);
     expect($biometrics->isEnrolled($farmer))->toBeFalse();
 
     $biometrics->capture($farmer, bioPayload());
     expect($biometrics->isEnrolled($farmer->fresh()))->toBeFalse();
 
     $biometrics->capture($farmer, bioPayload(['finger' => FingerPosition::LEFT_THUMB->value]));
+    expect($biometrics->isEnrolled($farmer->fresh()))->toBeFalse();
+
+    $biometrics->capture($farmer, bioPayload(['finger' => FingerPosition::RIGHT_INDEX->value]));
     expect($biometrics->isEnrolled($farmer->fresh()))->toBeTrue();
 });
 

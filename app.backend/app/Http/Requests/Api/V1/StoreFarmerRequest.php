@@ -153,10 +153,32 @@ class StoreFarmerRequest extends FormRequest
                     }
                 },
             ],
-            'gps_lat' => ['nullable', 'numeric', 'between:-90,90'],
-            'gps_lng' => ['nullable', 'numeric', 'between:-180,180'],
+            // Georeference. Required of a field handset and optional from a
+            // desk, and `client_reference` is what tells the two apart: only
+            // the mobile apps send one, because only they need a retry to be a
+            // replay. PMU made the point mandatory at registration in October
+            // 2026, so an officer who is standing next to the farmer must
+            // record where that was. A clerk correcting a record from an
+            // office has no honest point to give, and a required field there
+            // would only teach somebody to invent one.
+            'gps_lat' => ['required_with:client_reference', 'nullable', 'numeric', 'between:-90,90'],
+            'gps_lng' => ['required_with:client_reference', 'nullable', 'numeric', 'between:-180,180'],
             'validation_status' => ['nullable', 'string', 'in:PENDING,VALIDATED,REJECTED,DEREGISTERED'],
             'validation_note' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            // The default reads "The gps lat field is required when client
+            // reference is present", which names two things an officer has
+            // never heard of to explain one they can fix.
+            'gps_lat.required_with' => 'This registration carries no GPS point. Record the location on the handset and send it again.',
+            'gps_lng.required_with' => 'This registration carries no GPS point. Record the location on the handset and send it again.',
         ];
     }
 }

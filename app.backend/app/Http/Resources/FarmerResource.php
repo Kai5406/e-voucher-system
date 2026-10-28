@@ -96,6 +96,13 @@ class FarmerResource extends JsonResource
             'office_role' => $this->office_role,
             'gps_lat' => $this->gps_lat,
             'gps_lng' => $this->gps_lng,
+            // Whether a photograph is on file, never the path and never the
+            // bytes. The path would leak the server's storage layout and the
+            // bytes would put a face into every export, log and spreadsheet
+            // this row ends up in. The image has one route of its own, behind
+            // its own permission.
+            'has_photo' => filled($this->photo_path),
+            'photo_captured_at' => $this->photo_captured_at,
             'validation_status' => $this->validation_status,
             'allocation_status' => $this->allocation_status,
             'validation_note' => $this->validation_note,

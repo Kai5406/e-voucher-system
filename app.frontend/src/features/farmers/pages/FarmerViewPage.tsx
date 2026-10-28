@@ -25,6 +25,7 @@ import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
 import CancelIcon from "@mui/icons-material/esm/Cancel";
 import BlockIcon from "@mui/icons-material/esm/Block";
 import { changeFarmerValidation, getFarmer } from "../api";
+import FarmerPhoto from "../components/FarmerPhoto";
 import PageHeader from "../../../components/resource/PageHeader";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
@@ -240,6 +241,20 @@ export default function FarmerViewPage() {
           <Stack spacing={3}>
             <Box>
               <SectionTitle>Identity</SectionTitle>
+              <Stack direction="row" spacing={3} sx={{ mb: 2 }}>
+                {/*
+                  The photograph first, and beside the name rather than
+                  below it. It is there to be compared against a person or a
+                  record, and a picture somebody has to scroll to find is a
+                  picture nobody checks.
+                */}
+                <FarmerPhoto
+                  farmerId={farmer.id}
+                  hasPhoto={farmer.has_photo}
+                  capturedAt={farmer.photo_captured_at}
+                  width={132}
+                />
+              </Stack>
               <Stack spacing={2}>
                 <Field label="Name">
                   <Typography>{farmer.full_name}</Typography>

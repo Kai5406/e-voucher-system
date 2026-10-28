@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\FarmerController;
 use App\Http\Controllers\Api\V1\FarmerFingerprintController;
+use App\Http\Controllers\Api\V1\FarmerPhotoController;
 use App\Http\Controllers\Api\V1\GroupController;
 use App\Http\Controllers\Api\V1\IdentityVerificationController;
 use App\Http\Controllers\Api\V1\ImportBatchController;
@@ -234,7 +235,21 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:farmers.enrol_biometrics')->group(function () {
             Route::post('farmers/{farmer}/fingerprints', [FarmerFingerprintController::class, 'store']);
             Route::delete('farmers/{farmer}/fingerprints/{finger}', [FarmerFingerprintController::class, 'destroy']);
+
+            // The photograph that backs up the fingerprint. Taking it is part
+            // of the same act of enrolment, so it is the same grant.
+            Route::post('farmers/{farmer}/photo', [FarmerPhotoController::class, 'store']);
+            Route::delete('farmers/{farmer}/photo', [FarmerPhotoController::class, 'destroy']);
         });
+
+        // Reading one is NOT farmers.view. A name, a village and a phone
+        // number are programme data; a photograph of a named person is a
+        // different kind of thing, and somebody who needs the first does not
+        // automatically need the second. Served through the API rather than
+        // from a public directory so that every read passes this check and
+        // lands in the access log.
+        Route::get('farmers/{farmer}/photo', [FarmerPhotoController::class, 'show'])
+            ->middleware('permission:farmers.view_photo');
 
         // The one route that returns a template, for one claimed beneficiary.
         //

@@ -36,6 +36,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'office_role',
     'gps_lat',
     'gps_lng',
+    // The photograph's path, size and hash. The bytes are on the `local`
+    // disk and never in this table; see FarmerPhotoService.
+    'photo_path',
+    'photo_captured_at',
+    'photo_bytes',
+    'photo_sha256',
     'validation_status',
     'validation_note',
     'validated_by_id',
@@ -59,6 +65,8 @@ class Farmer extends Model
             'farm_size_ha' => 'float',
             'gps_lat' => 'float',
             'gps_lng' => 'float',
+            'photo_captured_at' => 'datetime',
+            'photo_bytes' => 'integer',
         ];
     }
 
