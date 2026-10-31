@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'client_reference',
@@ -85,6 +86,16 @@ class Farmer extends Model
     public function fingerprints(): HasMany
     {
         return $this->hasMany(FarmerFingerprint::class);
+    }
+
+    /**
+     * The line of PMU's beneficiary list this person was matched to, if any.
+     * None is a real answer: somebody verified in the field who is not on
+     * the list, waiting for SAPP to decide.
+     */
+    public function rosterEntry(): HasOne
+    {
+        return $this->hasOne(RosterEntry::class);
     }
 
     /**

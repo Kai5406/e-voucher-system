@@ -12,12 +12,14 @@ use App\Http\Resources\FarmerResource;
 use App\Models\Farmer;
 use App\Services\AllocationStatusService;
 use App\Services\Auditor;
+use App\Services\BiometricService;
 use App\Services\CsvExporter;
 use App\Services\FarmerService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -59,6 +61,27 @@ class FarmerController extends Controller
         if ($groupId = $request->query('group_id')) {
             $query->where('group_id', $groupId);
         }
+
+        // The fingerprint desk's queue: people the handset verified without
+        // the fingers the programme needs, because its scanner would not read
+        // or the officer sent them to the desk on purpose.
+        if ($request->query('fingers') === 'pending') {
+            $query->has('fingerprints', '<', app(BiometricService::class)->requiredFingers());
+        }
+
+        // SAPP's decision list. A person verified in the field who is not on
+        // PMU's list is still captured; this is where somebody decides.
+        if ($onList = $request->query('on_list')) {
+            $onList === 'no'
+                ? $query->whereDoesntHave('rosterEntry')
+                : $query->whereHas('rosterEntry');
+        }
+
+        if ($since = $request->query('since')) {
+            $query->where('created_at', '>=', Carbon::parse($since)->startOfDay());
+        }
+
+        $query->withCount('fingerprints');
 
         $sort = $request->query('sort', '-created_at');
         $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';

@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\SeasonController;
 use App\Http\Controllers\Api\V1\SmsLogController;
 use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\VerificationController;
 use App\Http\Controllers\Api\V1\VoucherController;
 use App\Http\Controllers\Api\V1\VoucherNumberingController;
 use App\Http\Controllers\Api\V1\VoucherSheetController;
@@ -419,6 +420,11 @@ Route::prefix('v1')->group(function () {
             Route::get('roster/progress', [RosterController::class, 'progress']);
             Route::post('roster/suggest', [RosterController::class, 'suggest']);
             Route::get('roster/{rosterEntry}', [RosterController::class, 'show']);
+
+            // Field verification: is the scanned card on the list, and the
+            // FOs the handset keeps offline. See VerificationController.
+            Route::get('verification/fos', [VerificationController::class, 'fos']);
+            Route::post('verification/lookup', [VerificationController::class, 'lookup']);
         });
         Route::middleware('permission:roster.match')->group(function () {
             Route::post('roster/bind', [RosterController::class, 'bind']);

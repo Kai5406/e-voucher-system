@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'device_serial',
     'captured_at',
     'captured_by_id',
+    'captured_via',
+    'identity_check',
     'client_reference',
 ])]
 class FarmerFingerprint extends Model

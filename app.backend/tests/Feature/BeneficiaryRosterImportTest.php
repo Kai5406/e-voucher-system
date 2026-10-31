@@ -80,9 +80,10 @@ function enrolledFarmer(): Farmer
 {
     $district = District::where('code', 'MZS')->sole();
 
-    $group = Group::create([
+    // firstOrCreate: since 2026-10-31 a committed list makes this FO's group
+    // itself (FoGroupService), and the farmer joins that one.
+    $group = Group::firstOrCreate(['group_code' => 'MZS014'], [
         'name' => 'Chipalato',
-        'group_code' => 'MZS014',
         'type' => 'CLUB',
         'district_id' => $district->id,
         'epa_id' => ExtensionPlanningArea::where('name', 'Emfeni')->sole()->id,
@@ -291,4 +292,16 @@ it('tallies the data-cleaning worklist in the batch summary', function () {
         ->and($roster['unresolved_district'])->toBe(1)
         ->and($roster['farmer_organisations'])->toBe(6)
         ->and($roster['sheets'])->toBe(2);
+});
+
+it('makes the FO groups when a list is committed, and none on a dry run', function () {
+    runRoster(ImportMode::DryRun);
+    expect(Group::query()->count())->toBe(0);
+
+    $batch = runRoster(ImportMode::Commit);
+
+    $fos = RosterEntry::query()->whereNotNull('source_fo_code')->distinct()->count('source_fo_code');
+    expect($fos)->toBeGreaterThan(0)
+        ->and(Group::query()->whereIn('group_code', RosterEntry::query()->pluck('source_fo_code'))->count())->toBe($fos)
+        ->and($batch->summary['per_level']['fo_groups']['created'])->toBe($fos);
 });

@@ -4,10 +4,13 @@ namespace App\Http\Requests\Api\V1;
 
 use App\Enums\FingerPosition;
 use App\Enums\TemplateFormat;
+use App\Models\Farmer;
+use App\Rules\NationalId;
 use App\Services\BiometricService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Validation for one fingerprint capture.
@@ -41,6 +44,12 @@ class StoreFingerprintRequest extends FormRequest
         if ($this->has('template_format')) {
             $this->merge(['template_format' => strtoupper((string) $this->input('template_format'))]);
         }
+
+        foreach (['captured_via', 'identity_check'] as $field) {
+            if ($this->filled($field)) {
+                $this->merge([$field => strtoupper((string) $this->input($field))]);
+            }
+        }
     }
 
     /**
@@ -73,7 +82,63 @@ class StoreFingerprintRequest extends FormRequest
 
             // Offline replay key, as everywhere else in the capture path.
             'client_reference' => ['nullable', 'string', 'max:64'],
+
+            // The fingerprint desk. A finger taken at a PC, minutes after the
+            // handset saw the beneficiary and by a different officer, has to
+            // say how that officer knew it was the same person. Without this
+            // the desk is where somebody's cousin enrols in their place.
+            'captured_via' => ['nullable', 'string', 'in:'.implode(',', self::CAPTURED_VIA)],
+            'identity_check' => [
+                'nullable',
+                'required_if:captured_via,DESK',
+                'string',
+                'in:'.implode(',', self::IDENTITY_CHECKS),
+            ],
+            'confirm_national_id' => ['nullable', 'required_if:identity_check,NATIONAL_ID', 'string', 'max:32'],
         ];
+    }
+
+    public const CAPTURED_VIA = ['HANDSET', 'DESK'];
+
+    public const IDENTITY_CHECKS = ['PHOTO', 'NATIONAL_ID'];
+
+    /**
+     * The two identity checks, held to what they claim.
+     *
+     * PHOTO is refused for a beneficiary with no portrait on file: there is
+     * nothing to compare a face against, and a ticked box with nothing behind
+     * it is worse than no box. NATIONAL_ID must be the number on file, typed
+     * from the card in the person's hand.
+     *
+     * @return array<int, \Closure>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $farmer = $this->route('farmer');
+            if (! $farmer instanceof Farmer) {
+                return;
+            }
+
+            $check = $this->input('identity_check');
+
+            if ($check === 'PHOTO' && blank($farmer->photo_path)) {
+                $validator->errors()->add(
+                    'identity_check',
+                    'There is no photo on file for this person, so a face cannot be checked. Type the National ID from their card instead.',
+                );
+            }
+
+            if ($check === 'NATIONAL_ID'
+                // Spaces and hyphens forgiven: the card prints the number in
+                // groups, and a desk officer types what they see.
+                && NationalId::normalise(preg_replace('/[\s-]+/', '', (string) $this->input('confirm_national_id'))) !== $farmer->national_id) {
+                $validator->errors()->add(
+                    'confirm_national_id',
+                    'That National ID is not the one on file for this person. Check the card. If it really differs, this may be somebody else.',
+                );
+            }
+        }];
     }
 
     /**
@@ -83,6 +148,8 @@ class StoreFingerprintRequest extends FormRequest
     {
         return [
             'captured_at.before_or_equal' => 'That capture is dated in the future. Check the clock on the scanning device.',
+            'identity_check.required_if' => 'Say how you know this is the right person: check the face against the photo, or type the National ID from the card.',
+            'confirm_national_id.required_if' => 'Type the National ID from their card.',
         ];
     }
 }

@@ -70,6 +70,8 @@ class BiometricService
                 $print->captured_at = $data['captured_at'] ?? now();
                 $print->captured_by_id = $capturedBy?->getKey();
                 $print->client_reference = $data['client_reference'] ?? null;
+                $print->captured_via = $data['captured_via'] ?? 'HANDSET';
+                $print->identity_check = $data['identity_check'] ?? null;
                 $print->save();
 
                 // The template is never in the audit payload. The event that
@@ -83,6 +85,8 @@ class BiometricService
                         'template_format' => $format->value,
                         'quality' => $print->quality,
                         'device_serial' => $print->device_serial,
+                        'captured_via' => $print->captured_via,
+                        'identity_check' => $print->identity_check,
                     ],
                     $capturedBy,
                 );

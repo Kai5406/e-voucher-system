@@ -10,6 +10,7 @@ use App\Models\AuditEvent;
 use App\Models\ImportBatch;
 use App\Models\User;
 use App\Services\Auditor;
+use App\Services\FoGroupService;
 use App\Services\Imports\Parsers\BeneficiaryRosterParser;
 use App\Services\Imports\Parsers\ImportParser;
 use Illuminate\Database\Eloquent\Builder;
@@ -205,6 +206,14 @@ class ImportService
 
             try {
                 $parser->run($reader, $format, $context);
+
+                // Inside the same transaction, so a list and its FO groups
+                // land together or not at all. See FoGroupService.
+                if (! $context->dryRun && ! $context->isCancelled()
+                    && $batch->type === ImportType::BeneficiaryRoster) {
+                    $context->perLevel['fo_groups'] = app(FoGroupService::class)->ensureForRoster();
+                }
+
                 $context->dryRun || $context->isCancelled() ? DB::rollBack() : DB::commit();
             } catch (Throwable $e) {
                 DB::rollBack();
