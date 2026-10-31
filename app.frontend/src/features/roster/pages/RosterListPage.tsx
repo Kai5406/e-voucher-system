@@ -32,7 +32,7 @@ import RosterRowDialog from "../components/RosterRowDialog";
 const FILTERS: FilterDef[] = [
   {
     key: "match_state",
-    label: "Marry-up",
+    label: "Verified?",
     options: [
       { value: "UNMATCHED", label: "Not yet found" },
       { value: "MATCHED", label: "Found" },
@@ -223,7 +223,7 @@ export default function RosterListPage() {
     },
     {
       field: "match_state",
-      headerName: "Marry-up",
+      headerName: "Verified?",
       width: 170,
       sortable: false,
       renderCell: (params) => (
