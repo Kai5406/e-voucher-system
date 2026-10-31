@@ -23,6 +23,7 @@ import PageHeader from "../../../components/resource/PageHeader";
 import FarmerPhoto from "../../farmers/components/FarmerPhoto";
 import type { FarmerRecord } from "../../farmers/types";
 import { FINGER_CODE } from "../../identity-check/types";
+import AnotherFinger, { FINGER_NAMES } from "../../identity-check/AnotherFinger";
 import { BridgeError, captureFinger, scannerStatus, type BridgeStatus } from "../../../lib/scannerBridge";
 import { deskQueue, fingersOnFile, saveDeskFinger, type FingersOnFile, type IdentityCheck } from "../api";
 
@@ -45,13 +46,6 @@ import { deskQueue, fingersOnFile, saveDeskFinger, type FingersOnFile, type Iden
  * that low gave a template too small to ever match; storing one would enrol
  * somebody who can then never be verified.
  */
-
-const FINGER_LABEL: Record<string, string> = {
-  RIGHT_THUMB: "Right thumb",
-  LEFT_THUMB: "Left thumb",
-  RIGHT_INDEX: "Right index",
-  LEFT_INDEX: "Left index",
-};
 
 /** Same floor as the handset: below it the frame is dim, not a finger. */
 export const MIN_USABLE_QUALITY = 20;
@@ -264,7 +258,7 @@ function DeskPerson({
           ? { ...prev, onFile: [...prev.onFile, finger], missing: prev.missing.filter((f) => f !== finger) }
           : prev,
       );
-      setMessage({ tone: "success", text: `${FINGER_LABEL[finger] ?? finger} saved (quality ${reading.quality}).` });
+      setMessage({ tone: "success", text: `${FINGER_NAMES[finger] ?? finger} saved (quality ${reading.quality}).` });
     } catch (error) {
       setMessage({ tone: "error", text: refusal(error, "The fingerprint was not saved.") });
     } finally {
@@ -318,10 +312,10 @@ function DeskPerson({
               <CircularProgress size={20} />
             ) : (
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                {[...fingers.onFile.filter((f) => FINGER_LABEL[f]), ...fingers.missing].map((finger) => {
+                {[...new Set([...fingers.onFile, ...fingers.missing])].map((finger) => {
                   const done = fingers.onFile.includes(finger);
                   return done ? (
-                    <Chip key={finger} color="success" icon={<CheckCircleIcon />} label={FINGER_LABEL[finger] ?? finger} />
+                    <Chip key={finger} color="success" icon={<CheckCircleIcon />} label={FINGER_NAMES[finger] ?? finger} />
                   ) : (
                     <Button
                       key={finger}
@@ -330,10 +324,16 @@ function DeskPerson({
                       disabled={!check || !scannerReady || scanning !== null || complete}
                       onClick={() => void take(finger)}
                     >
-                      {FINGER_LABEL[finger] ?? finger}
+                      {FINGER_NAMES[finger] ?? finger}
                     </Button>
                   );
                 })}
+                {/* Any other finger, also after the three required are on file. */}
+                <AnotherFinger
+                  exclude={[...fingers.onFile, ...fingers.missing]}
+                  disabled={!check || !scannerReady || scanning !== null}
+                  onPick={(finger) => void take(finger)}
+                />
               </Stack>
             )}
 

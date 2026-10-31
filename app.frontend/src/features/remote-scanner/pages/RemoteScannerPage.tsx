@@ -17,6 +17,7 @@ import FingerprintIcon from "@mui/icons-material/esm/Fingerprint";
 import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
 import PageHeader from "../../../components/resource/PageHeader";
 import { FINGER_CODE } from "../../identity-check/types";
+import AnotherFinger, { FINGER_NAMES } from "../../identity-check/AnotherFinger";
 import { BridgeError, captureFinger, scannerStatus, type BridgeStatus } from "../../../lib/scannerBridge";
 import {
   cancelRequest,
@@ -40,13 +41,6 @@ import {
  * back to the handset, which submits them with the beneficiary at its next
  * sync.
  */
-
-const FINGER_LABEL: Record<string, string> = {
-  RIGHT_THUMB: "Right thumb",
-  LEFT_THUMB: "Left thumb",
-  RIGHT_INDEX: "Right index",
-  LEFT_INDEX: "Left index",
-};
 
 /** Same floor as the handset and the fingerprint desk. */
 export const MIN_USABLE_QUALITY = 20;
@@ -289,6 +283,9 @@ function RequestPanel({
   const [scanning, setScanning] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error" | "warning"; text: string } | null>(null);
+  // Fingers beyond the ones the phone asked for. They go back with the rest.
+  const [extra, setExtra] = useState<string[]>([]);
+  const shown = [...request.fingers, ...extra];
 
   const allTaken = request.fingers.every((f) => captures[f]);
 
@@ -392,13 +389,13 @@ function RequestPanel({
 
             <Typography sx={{ fontWeight: 700, mt: 2, mb: 1 }}>2. Fingerprints</Typography>
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-              {request.fingers.map((finger) =>
+              {shown.map((finger) =>
                 captures[finger] ? (
                   <Chip
                     key={finger}
                     color="success"
                     icon={<CheckCircleIcon />}
-                    label={`${FINGER_LABEL[finger] ?? finger} · ${captures[finger].quality}`}
+                    label={`${FINGER_NAMES[finger] ?? finger} · ${captures[finger].quality}`}
                     onDelete={() =>
                       setCaptures((prev) => {
                         const next = { ...prev };
@@ -415,10 +412,18 @@ function RequestPanel({
                     disabled={!faceMatches || !scannerReady || scanning !== null || sending}
                     onClick={() => void take(finger)}
                   >
-                    {FINGER_LABEL[finger] ?? finger}
+                    {FINGER_NAMES[finger] ?? finger}
                   </Button>
                 ),
               )}
+              <AnotherFinger
+                exclude={shown}
+                disabled={!faceMatches || !scannerReady || scanning !== null || sending}
+                onPick={(finger) => {
+                  setExtra((prev) => [...prev, finger]);
+                  void take(finger);
+                }}
+              />
             </Stack>
 
             {message && (
