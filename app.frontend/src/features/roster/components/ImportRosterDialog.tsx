@@ -165,7 +165,7 @@ export default function ImportRosterDialog({
             <Typography sx={{ fontSize: 12.5, lineHeight: 1.6 }}>
               A dry run does everything a real load does and then undoes
               itself, so what you see afterwards is exactly what a real load
-              would produce. Nothing is written until you press Load for real.
+              would produce. Nothing is written until you press Commit.
             </Typography>
           </Alert>
 
@@ -290,7 +290,7 @@ export default function ImportRosterDialog({
             onClick={() => void start("commit")}
             disabled={busy}
           >
-            Load for real
+            Commit
           </Button>
         )}
       </DialogActions>
