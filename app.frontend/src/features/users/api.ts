@@ -7,6 +7,8 @@ export interface UserPayload {
   user_type: UserType;
   roles: string[];
   password?: string;
+  /** Null clears it. Omitted leaves it as it is. */
+  working_district_id?: string | null;
 }
 
 export interface ListUsersParams {

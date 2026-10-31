@@ -8,6 +8,7 @@ import {
   Autocomplete,
   Box,
   Chip,
+  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -21,10 +22,12 @@ import StoreIcon from "@mui/icons-material/esm/Store";
 import AgricultureIcon from "@mui/icons-material/esm/Agriculture";
 import PublicIcon from "@mui/icons-material/esm/Public";
 import CategoryIcon from "@mui/icons-material/esm/Category";
+import PlaceOutlinedIcon from "@mui/icons-material/esm/PlaceOutlined";
 import FormField from "../../../components/resource/FormField";
 import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
 import { userSchema, type UserFormValues } from "../schema";
 import { listRoles } from "../api";
+import { useDistricts } from "../../districts/useDistricts";
 import type { UserType } from "../types";
 
 interface UserFormProps {
@@ -37,6 +40,7 @@ interface UserFormProps {
 export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }: UserFormProps) {
   const navigate = useNavigate();
   const [roles, setRoles] = useState<string[]>([]);
+  const { districts } = useDistricts();
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
@@ -54,6 +58,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
       user_type: "INTERNAL",
       roles: [],
       password: "",
+      working_district_id: "",
       ...defaultValues,
     },
   });
@@ -221,6 +226,37 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
               </FormField>
             )}
           />
+        </FormSection>
+
+        <FormSection
+          icon={PlaceOutlinedIcon}
+          title="Working district"
+          description="For field officers. The verification app works only in this district, and the officer cannot change it on the phone. Change it here to move them; the phone follows on its next refresh."
+        >
+          <FormField
+            label="Working district"
+            hideLabel
+            error={errors.working_district_id?.message}
+            hint="Leave as None for staff who do not work in the field. A phone with None asks the officer to choose once."
+          >
+            <TextField
+              select
+              hiddenLabel
+              fullWidth
+              size="small"
+              {...register("working_district_id")}
+              value={watch("working_district_id") ?? ""}
+              error={Boolean(errors.working_district_id)}
+              inputProps={{ "aria-label": "Working district" }}
+            >
+              <MenuItem value="">None</MenuItem>
+              {districts.map((d) => (
+                <MenuItem key={d.id} value={d.id}>
+                  {d.name}
+                </MenuItem>
+              ))}
+            </TextField>
+          </FormField>
         </FormSection>
 
         <FormSection

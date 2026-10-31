@@ -305,3 +305,22 @@ it('makes the FO groups when a list is committed, and none on a dry run', functi
         ->and(Group::query()->whereIn('group_code', RosterEntry::query()->pluck('source_fo_code'))->count())->toBe($fos)
         ->and($batch->summary['per_level']['fo_groups']['created'])->toBe($fos);
 });
+
+it('puts back place links that were lost, on the list and on the FO groups', function () {
+    // The old re-seed nulled every link to a place on each deploy. The names
+    // stay in the source_* columns, so the links can be rebuilt from them.
+    runRoster();
+    $placed = RosterEntry::query()->whereNotNull('district_id')->count();
+    $before = RosterEntry::where('source_section', 'Katungubiri')->sole();
+
+    RosterEntry::query()->update(['district_id' => null, 'epa_id' => null, 'section_id' => null]);
+    Group::query()->update(['district_id' => null, 'epa_id' => null]);
+
+    $this->artisan('roster:relink-places')->assertSuccessful();
+
+    $after = RosterEntry::where('source_section', 'Katungubiri')->sole();
+    expect(RosterEntry::query()->whereNotNull('district_id')->count())->toBe($placed)
+        ->and($after->section_id)->toBe($before->section_id)
+        ->and(RosterEntry::where('source_district', 'Atlantis')->sole()->district_id)->toBeNull()
+        ->and(Group::query()->where('group_code', $after->source_fo_code)->sole()->epa_id)->toBe($after->epa_id);
+});

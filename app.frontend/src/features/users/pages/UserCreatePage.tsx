@@ -8,7 +8,7 @@ export default function UserCreatePage() {
   const navigate = useNavigate();
 
   const submit = async (values: UserFormValues) => {
-    await createUser(values);
+    await createUser({ ...values, working_district_id: values.working_district_id || null });
     navigate("/users");
   };
 

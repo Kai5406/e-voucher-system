@@ -20,6 +20,7 @@ class UserService
                 'email' => $data['email'],
                 'password' => $data['password'],
                 'user_type' => $data['user_type'],
+                'working_district_id' => $data['working_district_id'] ?? null,
             ]);
 
             $user->syncRoles($data['roles']);
@@ -50,6 +51,12 @@ class UserService
                 'email' => $data['email'],
                 'user_type' => $data['user_type'],
             ]);
+
+            // Only when the form sent it, so an older client that does not
+            // know the field cannot clear it by leaving it out.
+            if (array_key_exists('working_district_id', $data)) {
+                $user->working_district_id = $data['working_district_id'];
+            }
 
             $passwordReset = ! empty($data['password']);
 

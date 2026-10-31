@@ -14,15 +14,16 @@ use Illuminate\Support\Facades\Schema;
  * pivot rows. Sourced from database/data/admin_units/*.csv, which is in
  * turn produced by `php artisan admin-units:sync-from-fisp`.
  *
- * Idempotent — uses bulk upsert keyed on the FISP-derived UUID PKs, which
- * are stable (UUID v5 of the source ULID). Re-running on an existing DB
- * touches every row but never churns IDs.
+ * Idempotent — upserts keyed on the FISP-derived UUID PKs, which are stable
+ * (UUID v5 of the source ULID). Re-running on an existing DB touches every
+ * row but never churns IDs and never deletes a row the CSVs still have.
  *
- * **Replaces the old DistrictsSeeder.** When this runs against a database
- * that still has the 28-district seed, it first nulls operational FK refs
- * (groups.district_id, agro_dealers.district_id) so the legacy district
- * rows can be dropped without violating constraints. Demo data is
- * rebuilt by DemoDataSeeder against the new 7 FISP districts.
+ * It runs on EVERY container start (the entrypoint seeds). Until 2026-11-01
+ * it deleted the whole hierarchy and inserted it again; the IDs came back
+ * the same, but every `nullOnDelete` link to a place — the roster, the FO
+ * groups, farmers' sections and villages, dealers — was nulled on each
+ * deploy. Now only a place the CSVs no longer have is removed, and only
+ * links to that place are let go.
  */
 class AdminUnitsSeeder extends Seeder
 {
@@ -45,9 +46,8 @@ class AdminUnitsSeeder extends Seeder
 
     /**
      * District -> ADD code. The ADD rows themselves are created by the
-     * migration; this seeder only re-points districts at them, because
-     * `wipe()` below deletes and reloads every district row, which would
-     * otherwise drop `add_id` on every boot.
+     * migration; this seeder only points districts at them. (`add_id` is not
+     * in the upsert's update list, so this is the one place it is set.)
      *
      * @var array<string,string>
      */
@@ -73,7 +73,7 @@ class AdminUnitsSeeder extends Seeder
 
         $now = Carbon::now()->toDateTimeString();
 
-        $this->wipe();
+        $this->removeRetired($dataDir);
 
         $this->loadRegions($dataDir, $now);
         $this->loadDistricts($dataDir, $now);
@@ -89,27 +89,20 @@ class AdminUnitsSeeder extends Seeder
     }
 
     /**
-     * Clear the admin-unit cluster before reloading. Order matters — pivot
-     * first, then leaves up to the root. We null operational FK refs to
-     * districts so the district delete doesn't cascade-nullify data we
-     * still want to inspect.
+     * Delete only the places the CSVs no longer have, leaves first so the
+     * foreign keys do not fight back. Done before the upserts, so a retired
+     * row cannot hold a unique code a new row needs.
+     *
+     * The pivot holds nothing anyone points at, so it is simply reloaded.
      */
-    private function wipe(): void
+    private function removeRetired(string $dir): void
     {
-        // Null operational refs to districts (these tables are FK
-        // nullOnDelete already, but doing it explicitly logs the change
-        // and avoids any cascade quirks across drivers).
-        if (Schema::hasTable('groups')) {
-            DB::table('groups')->whereNotNull('district_id')->update(['district_id' => null]);
-        }
-        if (Schema::hasTable('agro_dealers')) {
-            DB::table('agro_dealers')->whereNotNull('district_id')->update(['district_id' => null]);
+        if (Schema::hasTable('section_village')) {
+            DB::table('section_village')->delete();
         }
 
-        // Lowest-to-highest so FKs don't fight back.
         foreach (
             [
-                'section_village',
                 'villages',
                 'sections',
                 'group_village_heads',
@@ -119,10 +112,53 @@ class AdminUnitsSeeder extends Seeder
                 'regions',
             ] as $table
         ) {
-            if (Schema::hasTable($table)) {
-                DB::table($table)->delete();
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            $keep = array_flip($this->csvIds($dir.'/'.$table.'.csv'));
+            $retired = DB::table($table)->pluck('id')
+                ->reject(fn ($id) => isset($keep[$id]))
+                ->values();
+
+            foreach ($retired->chunk(1000) as $chunk) {
+                DB::table($table)->whereIn('id', $chunk->all())->delete();
             }
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function csvIds(string $path): array
+    {
+        if (! is_file($path)) {
+            throw new \RuntimeException("Admin units CSV missing: {$path}");
+        }
+
+        return array_map(fn (array $r) => $r['id'], $this->readCsv($path, fn (array $r) => $r));
+    }
+
+    /**
+     * Insert new rows and refresh existing ones by id. `created_at` is left
+     * alone on a row that is already there.
+     *
+     * @param  list<array<string,mixed>>  $rows
+     */
+    private function upsert(string $table, array $rows): void
+    {
+        if ($rows === []) {
+            return;
+        }
+
+        if (! array_key_exists('id', $rows[0])) {
+            DB::table($table)->insert($rows);
+
+            return;
+        }
+
+        $update = array_values(array_diff(array_keys($rows[0]), ['id', 'created_at']));
+        DB::table($table)->upsert($rows, ['id'], $update);
     }
 
     /* ─────────────────────── per-level loaders ─────────────────────────── */
@@ -162,7 +198,7 @@ class AdminUnitsSeeder extends Seeder
                 'updated_at' => $now,
             ];
         });
-        DB::table('regions')->insert($rows);
+        $this->upsert('regions', $rows);
     }
 
     private function loadDistricts(string $dir, string $now): void
@@ -185,12 +221,12 @@ class AdminUnitsSeeder extends Seeder
                 'updated_at' => $now,
             ];
         });
-        DB::table('districts')->insert($rows);
+        $this->upsert('districts', $rows);
     }
 
     private function loadExtensionPlanningAreas(string $dir, string $now): void
     {
-        $this->bulkInsert(
+        $this->bulkUpsert(
             table: 'extension_planning_areas',
             path: $dir.'/extension_planning_areas.csv',
             row: fn (array $r) => [
@@ -206,7 +242,7 @@ class AdminUnitsSeeder extends Seeder
 
     private function loadTraditionalAuthorities(string $dir, string $now): void
     {
-        $this->bulkInsert(
+        $this->bulkUpsert(
             table: 'traditional_authorities',
             path: $dir.'/traditional_authorities.csv',
             row: fn (array $r) => [
@@ -222,7 +258,7 @@ class AdminUnitsSeeder extends Seeder
 
     private function loadSections(string $dir, string $now): void
     {
-        $this->bulkInsert(
+        $this->bulkUpsert(
             table: 'sections',
             path: $dir.'/sections.csv',
             row: fn (array $r) => [
@@ -238,7 +274,7 @@ class AdminUnitsSeeder extends Seeder
 
     private function loadGroupVillageHeads(string $dir, string $now): void
     {
-        $this->bulkInsert(
+        $this->bulkUpsert(
             table: 'group_village_heads',
             path: $dir.'/group_village_heads.csv',
             row: fn (array $r) => [
@@ -254,7 +290,7 @@ class AdminUnitsSeeder extends Seeder
 
     private function loadVillages(string $dir, string $now): void
     {
-        $this->bulkInsert(
+        $this->bulkUpsert(
             table: 'villages',
             path: $dir.'/villages.csv',
             row: fn (array $r) => [
@@ -270,7 +306,7 @@ class AdminUnitsSeeder extends Seeder
 
     private function loadSectionVillagePivot(string $dir): void
     {
-        $this->bulkInsert(
+        $this->bulkUpsert(
             table: 'section_village',
             path: $dir.'/section_village.csv',
             row: fn (array $r) => [
@@ -284,12 +320,12 @@ class AdminUnitsSeeder extends Seeder
     /* ─────────────────────── helpers ────────────────────────────────────── */
 
     /**
-     * Stream a CSV into chunked inserts. Avoids holding 10k+ rows in memory
+     * Stream a CSV into chunked upserts. Avoids holding 10k+ rows in memory
      * and stays well under Postgres' parameter cap when chunked at 1k.
      *
      * @param  callable(array<string,string>): array<string,mixed>  $row
      */
-    private function bulkInsert(
+    private function bulkUpsert(
         string $table,
         string $path,
         callable $row,
@@ -306,12 +342,12 @@ class AdminUnitsSeeder extends Seeder
             while (($cols = fgetcsv($handle)) !== false) {
                 $buffer[] = $row(array_combine($header, $cols));
                 if (count($buffer) >= $chunkSize) {
-                    DB::table($table)->insert($buffer);
+                    $this->upsert($table, $buffer);
                     $buffer = [];
                 }
             }
             if (! empty($buffer)) {
-                DB::table($table)->insert($buffer);
+                $this->upsert($table, $buffer);
             }
         } finally {
             fclose($handle);

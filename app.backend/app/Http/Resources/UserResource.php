@@ -38,6 +38,13 @@ class UserResource extends JsonResource
             // returning user which device it thinks it is.
             'device_bound' => $this->device_id !== null,
             'device_bound_at' => $this->device_bound_at,
+            // The handset locks itself to this and re-reads it on every
+            // refresh, so a change on the console reaches the field.
+            'working_district_id' => $this->working_district_id,
+            'working_district' => $this->working_district_id === null ? null : [
+                'id' => $this->working_district_id,
+                'name' => $this->workingDistrict?->name,
+            ],
             'roles' => $this->getRoleNames(),
             'role' => $this->getRoleNames()->first(),
             'permissions' => $permissions,

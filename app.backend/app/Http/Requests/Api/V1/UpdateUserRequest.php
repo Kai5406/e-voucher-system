@@ -48,6 +48,7 @@ class UpdateUserRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:32'],
             'password' => ['nullable', 'string', Password::defaults()],
             'user_type' => ['required', Rule::in(User::userTypes())],
+            'working_district_id' => ['nullable', 'uuid', Rule::exists('districts', 'id')],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', Rule::exists('roles', 'name')],
         ];

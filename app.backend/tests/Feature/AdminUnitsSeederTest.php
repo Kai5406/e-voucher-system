@@ -2,6 +2,7 @@
 
 use App\Models\District;
 use App\Models\ExtensionPlanningArea;
+use App\Models\Group;
 use App\Models\GroupVillageHead;
 use App\Models\Region;
 use App\Models\Section;
@@ -10,6 +11,7 @@ use App\Models\Village;
 use Database\Seeders\AdminUnitsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -98,4 +100,31 @@ test('section ↔ village pivot keys both halves to surviving rows', function ()
 
     expect($orphanSections)->toBe(0)
         ->and($orphanVillages)->toBe(0);
+});
+
+test('a re-seed keeps every link to a place (it runs on every container start)', function () {
+    // Until 2026-11-01 the seeder deleted the hierarchy and inserted it again.
+    // The IDs came back the same, but every nullOnDelete link was nulled on
+    // each deploy: the roster, the FO groups, farmers' sections, dealers.
+    $this->seed(AdminUnitsSeeder::class);
+
+    $section = Section::query()->with('extensionPlanningArea')->first();
+    $epa = $section->extensionPlanningArea;
+    $group = Group::create([
+        'name' => 'Tigwirizane', 'group_code' => 'G-SEED', 'type' => 'VSL',
+        'district_id' => $epa->district_id, 'epa_id' => $epa->id,
+    ]);
+    DB::table('beneficiary_roster')->insert([
+        'id' => (string) Str::orderedUuid(),
+        'source_file' => 'f.xlsx', 'source_sheet' => 's', 'source_row' => 1,
+        'district_id' => $epa->district_id, 'epa_id' => $epa->id, 'section_id' => $section->id,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $this->seed(AdminUnitsSeeder::class);
+
+    expect($group->fresh()->district_id)->toBe($epa->district_id)
+        ->and($group->fresh()->epa_id)->toBe($epa->id)
+        ->and(DB::table('beneficiary_roster')->value('section_id'))->toBe($section->id)
+        ->and(Village::count())->toBe(10263);
 });

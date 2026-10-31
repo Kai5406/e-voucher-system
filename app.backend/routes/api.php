@@ -87,6 +87,7 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
+        Route::post('auth/me/working-district', [AuthController::class, 'claimWorkingDistrict']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::patch('auth/profile', [AuthController::class, 'updateProfile']);
         Route::post('auth/change-password', [AuthController::class, 'changePassword']);

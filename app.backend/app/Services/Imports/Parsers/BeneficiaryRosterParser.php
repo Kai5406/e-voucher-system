@@ -3,17 +3,14 @@
 namespace App\Services\Imports\Parsers;
 
 use App\Enums\ImportErrorType;
-use App\Models\District;
-use App\Models\ExtensionPlanningArea;
 use App\Models\RosterEntry;
-use App\Models\Section;
 use App\Services\Imports\CellValue;
 use App\Services\Imports\FormatDetector;
 use App\Services\Imports\HeaderMatcher;
 use App\Services\Imports\ImportContext;
 use App\Services\Imports\SpreadsheetReader;
-use App\Support\Roster\RosterAliases;
 use App\Support\Roster\RosterNormaliser;
+use App\Support\Roster\RosterPlaces;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -47,14 +44,7 @@ class BeneficiaryRosterParser implements ImportParser
     /** Rows written per statement. */
     private const CHUNK = 500;
 
-    /** @var array<string, string>|null district key => id */
-    private ?array $districts = null;
-
-    /** @var array<string, string>|null "DISTRICTID|EPAKEY" => id */
-    private ?array $epas = null;
-
-    /** @var array<string, string>|null "EPAID|SECTIONKEY" => id */
-    private ?array $sections = null;
+    private ?RosterPlaces $places = null;
 
     /**
      * Counters the roster cares about, reported in the batch summary.
@@ -169,9 +159,8 @@ class BeneficiaryRosterParser implements ImportParser
             $this->foCodes[$foCode] = true;
         }
 
-        $districtId = $this->resolveDistrict($sourceDistrict);
-        $epaId = $districtId === null ? null : $this->resolveEpa($districtId, $sourceEpa);
-        $sectionId = $epaId === null ? null : $this->resolveSection($epaId, $sourceSection);
+        $this->places ??= new RosterPlaces;
+        [$districtId, $epaId, $sectionId] = $this->places->resolve($sourceDistrict, $sourceEpa, $sourceSection);
 
         $this->warn($sheet, $number, $context, $serial, $row, [
             'blank_name' => [
@@ -328,50 +317,5 @@ class BeneficiaryRosterParser implements ImportParser
         foreach ($batch as $ignored) {
             $context->count('roster', 'created');
         }
-    }
-
-    /* ─────────────────── reference-data resolution ─────────────────────── */
-
-    /**
-     * Resolution is case- and spelling-tolerant (RosterNormaliser plus the
-     * checked corrections in RosterAliases) but never fuzzy: an unknown name
-     * resolves to null and is warned about, rather than being attached to
-     * whichever real place looked closest.
-     */
-    private function resolveDistrict(?string $value): ?string
-    {
-        $this->districts ??= District::query()->get(['id', 'name'])
-            ->mapWithKeys(fn (District $d) => [RosterNormaliser::referenceKey($d->name) => $d->id])
-            ->all();
-
-        $key = RosterAliases::district(RosterNormaliser::referenceKey((string) $value));
-
-        return $key === '' ? null : ($this->districts[$key] ?? null);
-    }
-
-    private function resolveEpa(string $districtId, ?string $value): ?string
-    {
-        $this->epas ??= ExtensionPlanningArea::query()->get(['id', 'district_id', 'name'])
-            ->mapWithKeys(fn (ExtensionPlanningArea $e) => [
-                $e->district_id.'|'.RosterNormaliser::referenceKey($e->name) => $e->id,
-            ])
-            ->all();
-
-        $key = RosterAliases::epa(RosterNormaliser::referenceKey((string) $value));
-
-        return $key === '' ? null : ($this->epas[$districtId.'|'.$key] ?? null);
-    }
-
-    private function resolveSection(string $epaId, ?string $value): ?string
-    {
-        $this->sections ??= Section::query()->get(['id', 'epa_id', 'name'])
-            ->mapWithKeys(fn (Section $s) => [
-                $s->epa_id.'|'.RosterNormaliser::referenceKey($s->name) => $s->id,
-            ])
-            ->all();
-
-        $key = RosterAliases::section(RosterNormaliser::referenceKey((string) $value));
-
-        return $key === '' ? null : ($this->sections[$epaId.'|'.$key] ?? null);
     }
 }

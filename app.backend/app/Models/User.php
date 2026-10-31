@@ -8,12 +8,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'phone', 'password', 'user_type'])]
+#[Fillable(['name', 'email', 'phone', 'password', 'user_type', 'working_district_id'])]
 // The authenticator secret is a credential: anybody holding it can mint
 // valid codes for this account forever. It must never reach an API response
 // — not even the owner's own profile, which is why it is hidden here rather
@@ -71,5 +72,16 @@ class User extends Authenticatable
             'totp_last_used_step' => 'integer',
             'totp_recovery_codes' => 'encrypted:array',
         ];
+    }
+
+    /**
+     * The district a field officer works in. Set on the web console; the
+     * handset follows it and cannot change it.
+     *
+     * @return BelongsTo<District, $this>
+     */
+    public function workingDistrict(): BelongsTo
+    {
+        return $this->belongsTo(District::class, 'working_district_id');
     }
 }

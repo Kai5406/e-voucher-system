@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Group;
 use App\Models\RosterEntry;
+use App\Support\Roster\RosterPlaces;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -43,8 +44,15 @@ class FoGroupService
 
             if ($group !== null) {
                 $existing++;
-                if ($fo->fo_name && $group->name !== $fo->fo_name) {
-                    $group->forceFill(['name' => $fo->fo_name])->save();
+                if ($fo->fo_name) {
+                    $group->name = $fo->fo_name;
+                }
+                // Where the list says it is. A link lost to a since-fixed
+                // re-seed (see AdminUnitsSeeder) comes back here.
+                $group->district_id = $fo->district_id ?? $group->district_id;
+                $group->epa_id = $fo->epa_id ?? $group->epa_id;
+                if ($group->isDirty()) {
+                    $group->save();
                 }
 
                 continue;
@@ -73,6 +81,57 @@ class FoGroupService
         }
 
         return ['created' => $created, 'existing' => $existing];
+    }
+
+    /**
+     * Put back the place links on list rows that have none, from the names
+     * each row keeps in its `source_*` columns. Only rows with no district
+     * are touched; a row already placed is left as it is.
+     *
+     * @return array{relinked: int, unresolved: int}
+     */
+    public function relinkPlaces(): array
+    {
+        $places = new RosterPlaces;
+        $relinked = 0;
+        $unresolved = 0;
+
+        // One update per distinct place on the list: a handful, not 10,000.
+        $combos = RosterEntry::query()
+            ->whereNull('district_id')
+            ->select('source_district', 'source_epa', 'source_section')
+            ->distinct()
+            ->get();
+
+        foreach ($combos as $combo) {
+            [$districtId, $epaId, $sectionId] = $places->resolve(
+                $combo->source_district, $combo->source_epa, $combo->source_section,
+            );
+
+            $rows = RosterEntry::query()
+                ->whereNull('district_id')
+                ->where(fn ($q) => $combo->source_district === null
+                    ? $q->whereNull('source_district') : $q->where('source_district', $combo->source_district))
+                ->where(fn ($q) => $combo->source_epa === null
+                    ? $q->whereNull('source_epa') : $q->where('source_epa', $combo->source_epa))
+                ->where(fn ($q) => $combo->source_section === null
+                    ? $q->whereNull('source_section') : $q->where('source_section', $combo->source_section));
+
+            if ($districtId === null) {
+                $unresolved += $rows->count();
+
+                continue;
+            }
+
+            $relinked += $rows->update([
+                'district_id' => $districtId,
+                'epa_id' => $epaId,
+                'section_id' => $sectionId,
+                'updated_at' => now(),
+            ]);
+        }
+
+        return ['relinked' => $relinked, 'unresolved' => $unresolved];
     }
 
     /**

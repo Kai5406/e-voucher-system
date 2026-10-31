@@ -25,7 +25,7 @@ export default function UserEditPage() {
   }
 
   const submit = async (values: UserFormValues) => {
-    await updateUser(id, values);
+    await updateUser(id, { ...values, working_district_id: values.working_district_id || null });
     navigate(`/users/${id}`);
   };
 
@@ -47,6 +47,7 @@ export default function UserEditPage() {
           user_type: user.user_type,
           roles: user.roles ?? [],
           password: "",
+          working_district_id: user.working_district_id ?? "",
         }}
         submitLabel="Save changes"
         onSubmit={submit}

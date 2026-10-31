@@ -21,4 +21,7 @@ export interface UserRecord {
   role: Role | null;
   roles: Role[];
   permissions?: string[];
+  /** The district a field officer works in. The handset follows it. */
+  working_district_id?: string | null;
+  working_district?: { id: string; name: string | null } | null;
 }

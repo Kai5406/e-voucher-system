@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Controller;
 use App\Enums\TwoFactorChannel;
+use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ChangePasswordRequest;
 use App\Http\Requests\Api\V1\ConfirmTotpRequest;
 use App\Http\Requests\Api\V1\DisableTotpRequest;
@@ -24,6 +24,7 @@ use App\Services\Auth\TwoFactorChannels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -321,6 +322,36 @@ class AuthController extends Controller
     public function me(Request $request): UserResource
     {
         return UserResource::make($request->user());
+    }
+
+    /**
+     * The handset sets the officer's working district, once.
+     *
+     * Only while it is empty. After that the office changes it on the web
+     * console, and the handset follows on its next refresh. Sending the
+     * district already held is a no-op, so a retry after a lost reply is safe.
+     */
+    public function claimWorkingDistrict(Request $request): UserResource|JsonResponse
+    {
+        $data = $request->validate([
+            'district_id' => ['required', 'uuid', Rule::exists('districts', 'id')],
+        ]);
+
+        $user = $request->user();
+
+        if ($user->working_district_id !== null && $user->working_district_id !== $data['district_id']) {
+            return response()->json([
+                'message' => 'Your district is set by the office. Ask them to change it on the web console.',
+                'working_district_id' => $user->working_district_id,
+            ], 409);
+        }
+
+        if ($user->working_district_id === null) {
+            $user->forceFill(['working_district_id' => $data['district_id']])->save();
+            Auditor::log('user.working_district_claimed', $user, ['district_id' => $data['district_id']], $user);
+        }
+
+        return UserResource::make($user->fresh());
     }
 
     /**
