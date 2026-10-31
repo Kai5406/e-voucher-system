@@ -37,10 +37,10 @@ enum PhoneOwnership: string
     public function label(): string
     {
         return match ($this) {
-            self::SELF => 'Their own phone',
-            self::GROUP_LEADER => 'A group leader',
-            self::RELATIVE => 'A relative',
-            self::OTHER => 'Somebody else',
+            self::SELF => 'Own phone',
+            self::GROUP_LEADER => 'Group leader',
+            self::RELATIVE => 'Relative',
+            self::OTHER => 'Other person',
         };
     }
 

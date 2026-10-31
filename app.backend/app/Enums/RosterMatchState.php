@@ -29,9 +29,9 @@ enum RosterMatchState: string
     public function label(): string
     {
         return match ($this) {
-            self::UNMATCHED => 'Not yet matched',
-            self::MATCHED => 'Matched',
-            self::DISCARDED => 'Discarded',
+            self::UNMATCHED => 'Not verified',
+            self::MATCHED => 'Verified',
+            self::DISCARDED => 'Excluded',
         };
     }
 

@@ -399,7 +399,7 @@ it('prints the people who have no number in their own section', function () {
 
     $html = renderSheet('MZS014', sheetUser('officer'));
 
-    expect($html)->toContain('no voucher number yet');
+    expect($html)->toContain('voucher number not yet issued');
     expect($html)->toContain('Esnart Chirwa');
     expect($html)->toContain('not issued');
 });

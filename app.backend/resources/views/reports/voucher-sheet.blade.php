@@ -212,14 +212,14 @@
 </p>
 
 @if (count($sheet['unnumbered_rows']) > 0)
-  <p class="section-head">On PMU's list, no voucher number yet</p>
+  <p class="section-head">On the PMU beneficiary list, voucher number not yet issued</p>
 
   <div class="note">
     @php($missing = count($sheet['unnumbered_rows']))
     {{ $missing === 1 ? 'This beneficiary is' : "These $missing beneficiaries are" }}
-    on the official list for this FO but carry no number, so there is nothing to
-    hand them. They are printed here rather than left off, so that nobody is
-    missed. Generate numbers for this FO and reprint the sheet.
+    on the official list for this FO but have not been issued a voucher number.
+    They are listed here for completeness. Generate voucher numbers for this FO
+    and reprint the sheet.
   </div>
 
   <table class="sheet-table">

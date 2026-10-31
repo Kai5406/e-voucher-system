@@ -396,5 +396,5 @@ it('records the match method on the bound line', function () {
         'match_note' => 'Middle name missing on the card.',
     ])->assertOk()
         ->assertJsonPath('data.match_method', 'NAME')
-        ->assertJsonPath('data.match_method_label', 'Name matched in the same FO');
+        ->assertJsonPath('data.match_method_label', 'Name match within FO');
 });

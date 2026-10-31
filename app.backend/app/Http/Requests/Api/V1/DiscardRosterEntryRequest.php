@@ -36,8 +36,8 @@ class DiscardRosterEntryRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'reason.required' => 'Say why this line is being set aside.',
-            'reason.min' => 'Give a real reason — somebody will read this in six months.',
+            'reason.required' => 'A reason is required to exclude this record.',
+            'reason.min' => 'Provide a specific reason. It is retained in the audit trail.',
         ];
     }
 }

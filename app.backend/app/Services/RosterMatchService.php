@@ -247,7 +247,7 @@ class RosterMatchService
         if ($entry->farmer_id !== null && $entry->farmer_id !== $farmer->getKey()) {
             throw ValidationException::withMessages([
                 'roster_entry_id' => 'That roster line is already bound to '
-                    .($entry->farmer?->full_name ?? 'another beneficiary').'. Unbind it first.',
+                    .($entry->farmer?->full_name ?? 'another beneficiary').'. Remove the existing match first.',
             ]);
         }
 
@@ -265,7 +265,7 @@ class RosterMatchService
 
         if ($method->needsNote() && trim((string) $note) === '') {
             throw ValidationException::withMessages([
-                'match_note' => 'Say why this is the same person. A manual match is a judgement and has to be explained.',
+                'match_note' => 'A justification is required for a manual match. State why this record refers to the same person.',
             ]);
         }
 
@@ -328,13 +328,13 @@ class RosterMatchService
     {
         if (trim($reason) === '') {
             throw ValidationException::withMessages([
-                'match_note' => 'Say why this line is being set aside.',
+                'match_note' => 'A reason is required to exclude this record.',
             ]);
         }
 
         if ($entry->farmer_id !== null) {
             throw ValidationException::withMessages([
-                'roster_entry_id' => 'That line is bound to a beneficiary. Unbind it first.',
+                'roster_entry_id' => 'This record is matched to a beneficiary. Remove the match before excluding it.',
             ]);
         }
 

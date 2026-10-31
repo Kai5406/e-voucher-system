@@ -94,7 +94,7 @@ class RedemptionVerificationService
             // it. Nothing in the pipeline should produce one, and if something
             // has, a hand-over is not the moment to pass over it quietly.
             throw ValidationException::withMessages([
-                'verification_method' => 'This voucher has no beneficiary on record, so nobody can be verified '
+                'verification_method' => 'This voucher has no beneficiary on record, so no identity can be verified '
                     .'against it. Report this voucher to the programme office.',
             ]);
         }

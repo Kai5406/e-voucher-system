@@ -61,7 +61,7 @@ class StoreImportBatchRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'mode.required' => 'Say whether this is a dry run or a commit.',
+            'mode.required' => 'Select an import mode: dry run or commit.',
         ];
     }
 }

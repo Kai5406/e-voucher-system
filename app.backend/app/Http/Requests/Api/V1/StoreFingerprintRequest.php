@@ -125,7 +125,7 @@ class StoreFingerprintRequest extends FormRequest
             if ($check === 'PHOTO' && blank($farmer->photo_path)) {
                 $validator->errors()->add(
                     'identity_check',
-                    'There is no photo on file for this person, so a face cannot be checked. Type the National ID from their card instead.',
+                    'No photograph is on file for this beneficiary. Enter the National ID from the card instead.',
                 );
             }
 
@@ -135,7 +135,7 @@ class StoreFingerprintRequest extends FormRequest
                 && NationalId::normalise(preg_replace('/[\s-]+/', '', (string) $this->input('confirm_national_id'))) !== $farmer->national_id) {
                 $validator->errors()->add(
                     'confirm_national_id',
-                    'That National ID is not the one on file for this person. Check the card. If it really differs, this may be somebody else.',
+                    'The National ID entered does not match the record. Check the card. A mismatch may indicate a different person.',
                 );
             }
         }];
@@ -148,8 +148,8 @@ class StoreFingerprintRequest extends FormRequest
     {
         return [
             'captured_at.before_or_equal' => 'That capture is dated in the future. Check the clock on the scanning device.',
-            'identity_check.required_if' => 'Say how you know this is the right person: check the face against the photo, or type the National ID from the card.',
-            'confirm_national_id.required_if' => 'Type the National ID from their card.',
+            'identity_check.required_if' => 'Identity confirmation is required: compare the face with the photograph, or enter the National ID from the card.',
+            'confirm_national_id.required_if' => 'Enter the National ID from the card.',
         ];
     }
 }

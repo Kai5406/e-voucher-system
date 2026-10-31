@@ -44,7 +44,7 @@ class BindRosterEntryRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'match_note.required_if' => 'Say why this is the same person. A manual match is a judgement and has to be explained.',
+            'match_note.required_if' => 'A justification is required for a manual match. State why this record refers to the same person.',
         ];
     }
 }

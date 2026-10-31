@@ -74,7 +74,7 @@ enum OutboxMessageStatus: string
             self::EXHAUSTED => 'Exhausted',
             self::CANCELLED => 'Cancelled',
             self::UNREACHABLE => 'Unreachable',
-            self::STALE => 'Too old to send',
+            self::STALE => 'Expired before sending',
         };
     }
 

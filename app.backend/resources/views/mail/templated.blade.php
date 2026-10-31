@@ -39,6 +39,6 @@
 @endforeach
 
 <x-slot:subcopy>
-Sent automatically by the {{ config('mail.brand.name') }}. Please do not reply to this address — nobody reads replies here. If something looks wrong, contact your administrator.
+Sent automatically by the {{ config('mail.brand.name') }}. This mailbox is not monitored; please do not reply. For queries, contact your system administrator.
 </x-slot:subcopy>
 </x-mail::message>

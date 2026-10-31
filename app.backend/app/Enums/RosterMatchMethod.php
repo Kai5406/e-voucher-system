@@ -22,9 +22,9 @@ enum RosterMatchMethod: string
     public function label(): string
     {
         return match ($this) {
-            self::NATIONAL_ID => 'National ID matched',
-            self::NAME => 'Name matched in the same FO',
-            self::MANUAL => 'Chosen by the enumerator',
+            self::NATIONAL_ID => 'National ID match',
+            self::NAME => 'Name match within FO',
+            self::MANUAL => 'Confirmed by field officer',
         };
     }
 
