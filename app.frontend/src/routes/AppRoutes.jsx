@@ -6,6 +6,7 @@ import Dashboard from "../pages/Dashboard";
 import RedemptionPortalPage from "../features/redemptions/pages/RedemptionPortalPage";
 import IdentityCheckPage from "../features/identity-check/pages/IdentityCheckPage";
 import FingerprintDeskPage from "../features/fingerprint-desk/pages/FingerprintDeskPage";
+import RemoteScannerPage from "../features/remote-scanner/pages/RemoteScannerPage";
 import ProfilePage from "../features/profile/pages/ProfilePage";
 import AuditLogPage from "../features/audit/pages/AuditLogPage";
 import ReportsIndexPage from "../features/reports/pages/ReportsIndexPage";
@@ -78,6 +79,16 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={["farmers.enrol_biometrics"]}>
               <FingerprintDeskPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* "Send to PC": this computer takes fingers for a paired phone. */}
+        <Route
+          path="remote-scanner"
+          element={
+            <ProtectedRoute permissions={["farmers.enrol_biometrics"]}>
+              <RemoteScannerPage />
             </ProtectedRoute>
           }
         />
