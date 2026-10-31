@@ -271,3 +271,12 @@ it('marks a handset capture as one, so the two can be told apart', function () {
 
     expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->value('captured_via'))->toBe('HANDSET');
 });
+
+it('accepts a finger the handset collected from a remote PC, marked as such', function () {
+    $farmer = fvFarmer();
+
+    actingAs(fvUser())->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", fvFinger(['captured_via' => 'REMOTE_PC']))
+        ->assertCreated();
+
+    expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->value('captured_via'))->toBe('REMOTE_PC');
+});

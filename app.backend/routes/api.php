@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\OutboxController;
 use App\Http\Controllers\Api\V1\PackageController;
 use App\Http\Controllers\Api\V1\PermissionMatrixController;
 use App\Http\Controllers\Api\V1\RedemptionController;
+use App\Http\Controllers\Api\V1\RemoteCaptureController;
 use App\Http\Controllers\Api\V1\ReportsController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\RosterController;
@@ -241,6 +242,20 @@ Route::prefix('v1')->group(function () {
             // of the same act of enrolment, so it is the same grant.
             Route::post('farmers/{farmer}/photo', [FarmerPhotoController::class, 'store']);
             Route::delete('farmers/{farmer}/photo', [FarmerPhotoController::class, 'destroy']);
+
+            // "Send to PC": a handset hands the fingerprint step to a paired
+            // PC. Same grant at both ends - each is taking fingerprints.
+            // See RemoteCaptureService.
+            Route::get('remote-capture/station', [RemoteCaptureController::class, 'station']);
+            Route::post('remote-capture/station', [RemoteCaptureController::class, 'open']);
+            Route::post('remote-capture/stations/{station}/close', [RemoteCaptureController::class, 'close']);
+            Route::get('remote-capture/stations/{station}/waiting', [RemoteCaptureController::class, 'waiting']);
+            Route::post('remote-capture/requests/{remoteRequest}/complete', [RemoteCaptureController::class, 'complete']);
+            Route::post('remote-capture/pair', [RemoteCaptureController::class, 'pair'])
+                ->middleware('throttle:10,1');
+            Route::post('remote-capture/requests', [RemoteCaptureController::class, 'store']);
+            Route::get('remote-capture/requests/{remoteRequest}', [RemoteCaptureController::class, 'show']);
+            Route::post('remote-capture/requests/{remoteRequest}/cancel', [RemoteCaptureController::class, 'cancel']);
         });
 
         // Reading one is NOT farmers.view. A name, a village and a phone

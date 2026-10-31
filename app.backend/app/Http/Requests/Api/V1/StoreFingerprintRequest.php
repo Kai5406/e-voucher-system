@@ -98,7 +98,10 @@ class StoreFingerprintRequest extends FormRequest
         ];
     }
 
-    public const CAPTURED_VIA = ['HANDSET', 'DESK'];
+    // REMOTE_PC: taken at a paired PC through "Send to PC" and pushed by the
+    // handset. The face check happened at the PC and is audited there
+    // (remote_capture.completed), so no identity_check is asked for again.
+    public const CAPTURED_VIA = ['HANDSET', 'DESK', 'REMOTE_PC'];
 
     public const IDENTITY_CHECKS = ['PHOTO', 'NATIONAL_ID'];
 
