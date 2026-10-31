@@ -29,6 +29,7 @@ interface InternalItem extends NavItemDef {
 /** Standalone links: Dashboard + modules not yet migrated to the resource pattern. */
 const staticItems: InternalItem[] = [
   { navGroup: "overview", sort: 0, label: "Dashboard", path: "/dashboard", icon: DashboardIcon, permissions: ["dashboards.view"] },
+  { navGroup: "registration", sort: 50, label: "Fingerprint desk", path: "/fingerprint-desk", icon: FingerprintIcon, permissions: ["farmers.enrol_biometrics"] },
   { navGroup: "redemption", sort: 1, label: "Redemption Portal", path: "/dealer", icon: StoreIcon, permissions: ["redemptions.create"] },
   { navGroup: "redemption", sort: 2, label: "Identity check", path: "/identity-check", icon: FingerprintIcon, permissions: ["farmers.verify_identity"] },
   { navGroup: "oversight", sort: 0, label: "Reports", path: "/reports", icon: AssessmentIcon, permissions: ["reports.view"] },

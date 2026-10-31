@@ -82,6 +82,21 @@ const FILTERS: FilterDef[] = [
       { value: "F", label: "Female" },
     ],
   },
+  // SAPP's decision list: people verified in the field who are not on the
+  // PMU list. They were captured anyway; somebody here decides about them.
+  {
+    key: "on_list",
+    label: "PMU list",
+    options: [
+      { value: "yes", label: "On the list" },
+      { value: "no", label: "Not on the list" },
+    ],
+  },
+  {
+    key: "fingers",
+    label: "Fingerprints",
+    options: [{ value: "pending", label: "Still needed" }],
+  },
 ];
 
 export default function FarmersListPage() {

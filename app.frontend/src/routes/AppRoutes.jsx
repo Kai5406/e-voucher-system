@@ -5,6 +5,7 @@ import Login from "../pages/Login";
 import Dashboard from "../pages/Dashboard";
 import RedemptionPortalPage from "../features/redemptions/pages/RedemptionPortalPage";
 import IdentityCheckPage from "../features/identity-check/pages/IdentityCheckPage";
+import FingerprintDeskPage from "../features/fingerprint-desk/pages/FingerprintDeskPage";
 import ProfilePage from "../features/profile/pages/ProfilePage";
 import AuditLogPage from "../features/audit/pages/AuditLogPage";
 import ReportsIndexPage from "../features/reports/pages/ReportsIndexPage";
@@ -66,6 +67,17 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={["farmers.verify_identity"]}>
               <IdentityCheckPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* The same grant as taking a finger on the phone: it is the same act
+            of enrolment, done on a PC because the phone's reader would not. */}
+        <Route
+          path="fingerprint-desk"
+          element={
+            <ProtectedRoute permissions={["farmers.enrol_biometrics"]}>
+              <FingerprintDeskPage />
             </ProtectedRoute>
           }
         />

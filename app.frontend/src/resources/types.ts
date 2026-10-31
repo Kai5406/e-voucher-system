@@ -19,7 +19,7 @@ export interface NavGroupMeta {
 /** Ordered navigation groups (Filament-style). */
 export const NAV_GROUPS: NavGroupMeta[] = [
   { id: "overview", label: "Overview" },
-  { id: "registration", label: "Registration" },
+  { id: "registration", label: "Verification" },
   { id: "vouchers", label: "Vouchers" },
   { id: "redemption", label: "Redemption" },
   { id: "notifications", label: "Notifications" },

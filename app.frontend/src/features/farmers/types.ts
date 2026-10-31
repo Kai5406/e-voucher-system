@@ -65,6 +65,8 @@ export interface FarmerRecord {
    * of its own behind its own permission.
    */
   has_photo: boolean;
+  /** Fingers on file, counted by the server on every list row. */
+  fingerprint_count?: number;
   photo_captured_at: string | null;
   validation_status: ValidationStatus;
   allocation_status?: AllocationStatus | null;
