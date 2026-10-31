@@ -25,6 +25,23 @@ class StoreImportBatchRequest extends FormRequest
     }
 
     /**
+     * Enum values are lower case (`dry_run`, `commit`). The console sent
+     * `DRY_RUN` / `COMMIT` from its first day, so every upload from the
+     * Roster page was refused with "The selected mode is invalid" and no
+     * list was ever loaded on the live server (found 2026-10-31, with
+     * PMU's Balaka file). Case is not a decision anybody makes, so it is
+     * not a reason to refuse an official list.
+     */
+    protected function prepareForValidation(): void
+    {
+        foreach (['type', 'mode'] as $field) {
+            if (is_string($this->input($field))) {
+                $this->merge([$field => strtolower(trim($this->input($field)))]);
+            }
+        }
+    }
+
+    /**
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array

@@ -100,7 +100,7 @@ export default function ImportRosterDialog({
             setWarnings(problems.data);
             setWarningTotal(problems.meta.total);
 
-            if (latest.mode === "COMMIT") {
+            if (latest.mode === "commit") {
               await onFinished();
             }
           }
@@ -119,7 +119,7 @@ export default function ImportRosterDialog({
   );
 
   const start = useCallback(
-    async (mode: "DRY_RUN" | "COMMIT") => {
+    async (mode: "dry_run" | "commit") => {
       if (!file) return;
       setBusy(true);
       setFailure(null);
@@ -143,9 +143,9 @@ export default function ImportRosterDialog({
   );
 
   const dryRunDone =
-    batch?.mode === "DRY_RUN" && batch.is_final && batch.status === "COMPLETED";
+    batch?.mode === "dry_run" && batch.is_final && batch.status === "completed";
   const committed =
-    batch?.mode === "COMMIT" && batch.is_final && batch.status === "COMPLETED";
+    batch?.mode === "commit" && batch.is_final && batch.status === "completed";
 
   return (
     <Dialog
@@ -213,7 +213,7 @@ export default function ImportRosterDialog({
           {batch && !batch.is_final && (
             <Box>
               <Typography sx={{ fontSize: 12.5, mb: 0.5 }}>
-                {batch.mode === "DRY_RUN" ? "Dry run" : "Loading"} ·{" "}
+                {batch.mode === "dry_run" ? "Dry run" : "Loading"} ·{" "}
                 {batch.status_label}
                 {batch.total_rows
                   ? ` · ${(batch.processed_rows ?? 0).toLocaleString()} of ${batch.total_rows.toLocaleString()} rows`
@@ -247,7 +247,7 @@ export default function ImportRosterDialog({
             </Alert>
           )}
 
-          {batch?.is_final && batch.status === "COMPLETED" && (
+          {batch?.is_final && batch.status === "completed" && (
             <Outcome batch={batch} committed={committed} />
           )}
 
@@ -275,7 +275,7 @@ export default function ImportRosterDialog({
         {!committed && (
           <Button
             variant="outlined"
-            onClick={() => void start("DRY_RUN")}
+            onClick={() => void start("dry_run")}
             disabled={!file || busy}
           >
             Dry run
@@ -287,7 +287,7 @@ export default function ImportRosterDialog({
         {dryRunDone && (
           <Button
             variant="contained"
-            onClick={() => void start("COMMIT")}
+            onClick={() => void start("commit")}
             disabled={busy}
           >
             Load for real

@@ -94,7 +94,7 @@ export interface ImportBatch {
   id: string;
   type: string;
   type_label: string;
-  mode: "DRY_RUN" | "COMMIT";
+  mode: "dry_run" | "commit";
   status: string;
   status_label: string;
   is_final: boolean;

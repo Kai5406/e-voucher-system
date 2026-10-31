@@ -144,7 +144,7 @@ export async function getImport(id: string): Promise<ImportBatch> {
 /**
  * Upload a file.
  *
- * `mode` is the whole safety story. A DRY_RUN does identical work to a commit
+ * `mode` is the whole safety story. A dry run does identical work to a commit
  * — every row parsed, every lookup resolved, every complaint recorded — and
  * then rolls the transaction back. So the worklist you read after a dry run is
  * exactly the worklist a commit would produce, which is what makes it safe to
@@ -152,7 +152,7 @@ export async function getImport(id: string): Promise<ImportBatch> {
  */
 export async function uploadImport(
   file: File,
-  mode: "DRY_RUN" | "COMMIT",
+  mode: "dry_run" | "commit",
   onProgress?: (percent: number) => void,
 ): Promise<ImportBatch> {
   const body = new FormData();
