@@ -73,7 +73,7 @@ export default function VoucherNumberingPage() {
       setFosAwaiting(numbering.meta.fos_awaiting_numbers);
       setRuns(history);
     } catch {
-      toast.error("Could not load the numbering settings.");
+      toast.error("Unable to load the numbering settings.");
     } finally {
       setLoading(false);
     }
@@ -95,7 +95,7 @@ export default function VoucherNumberingPage() {
     return (
       <EmptyState
         title="Numbering is unavailable"
-        description="The server did not answer. Try again, or check that you have permission to see voucher numbering."
+        description="The server did not respond. Try again, or confirm that you have permission to view voucher numbering."
       />
     );
   }
@@ -109,25 +109,25 @@ export default function VoucherNumberingPage() {
     <Box>
       <PageHeader
         title="Voucher numbering"
-        subtitle="What a voucher number looks like, and what happens when that changes."
+        subtitle="Voucher number format, number generation and renumbering of existing vouchers."
       />
 
       {/* The single most important fact on the page: whether the numbers
           currently in circulation can be guessed. */}
       {status.guessable ? (
         <Alert severity="warning" sx={{ mb: 3 }}>
-          <AlertTitle>These numbers can be guessed</AlertTitle>
-          {status.format_label} numbers run in order, so anybody holding one can
-          work out the next. A number on its own must never be enough to collect
-          anything — the counter has to check the person too, with a fingerprint
-          or their ID card.
+          <AlertTitle>These numbers are predictable</AlertTitle>
+          {status.format_label} numbers are issued in sequence, so the holder of
+          one number can infer the next. A voucher number alone must never be
+          sufficient to collect inputs; the counter must also verify the person
+          by fingerprint or National ID card.
         </Alert>
       ) : (
         <Alert severity="success" sx={{ mb: 3 }}>
-          <AlertTitle>These numbers cannot be guessed</AlertTitle>
-          {status.format_label} numbers are drawn at random, so one tells you
-          nothing about another. They cannot be printed in advance, because a
-          number does not exist until the voucher does.
+          <AlertTitle>These numbers are not predictable</AlertTitle>
+          {status.format_label} numbers are generated at random, so one number
+          reveals nothing about another. They cannot be printed in advance,
+          because a number is created only when the voucher is issued.
         </Alert>
       )}
 
@@ -173,8 +173,8 @@ export default function VoucherNumberingPage() {
                   sx={{ mb: 2 }}
                 >
                   Changing this affects <strong>new</strong> vouchers only.
-                  Nothing already issued moves, and no sheet already printed
-                  becomes wrong. Renumbering what exists is step 3.
+                  Issued vouchers and printed sheets are not affected. To
+                  renumber existing vouchers, use step 3.
                 </Typography>
 
                 <Button
@@ -182,7 +182,7 @@ export default function VoucherNumberingPage() {
                   disabled={!canSetFormat}
                   onClick={() => setFormatOpen(true)}
                 >
-                  Change the format
+                  Change format
                 </Button>
                 {!canSetFormat && (
                   <Typography
@@ -224,12 +224,12 @@ export default function VoucherNumberingPage() {
                   color="text.secondary"
                   sx={{ mb: 2 }}
                 >
-                  {status.roster_unnumbered.toLocaleString()} still waiting,
+                  {status.roster_unnumbered.toLocaleString()} awaiting numbers,
                   across {status.fos_awaiting} farmer organisation
-                  {status.fos_awaiting === 1 ? "" : "s"}. A number here is a
-                  label waiting for a person —{" "}
-                  <strong>it grants nothing</strong> until somebody enrolled is
-                  married to that line and validated.
+                  {status.fos_awaiting === 1 ? "" : "s"}. A number on the
+                  beneficiary list is a reference only —{" "}
+                  <strong>it grants nothing</strong> until an enrolled
+                  beneficiary is verified against that line and validated.
                 </Typography>
 
                 <Button
@@ -246,7 +246,7 @@ export default function VoucherNumberingPage() {
                     sx={{ mt: 1 }}
                     color="text.secondary"
                   >
-                    Every line already has a number.
+                    All lines are numbered.
                   </Typography>
                 )}
               </CardContent>
@@ -266,24 +266,24 @@ export default function VoucherNumberingPage() {
               </Typography>
 
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Only needed when the format changes <em>after</em> numbers have
-                been issued. A voucher number escapes the moment it is given out
-                — onto a printed sheet, into a text message, into a notebook at
-                a counter — and renumbering reaches none of those copies.
+                Required only when the format changes <em>after</em> numbers have
+                been issued. Once a voucher number has been distributed — on a
+                printed sheet, in an SMS, or in a counter record book —
+                renumbering does not update those copies.
               </Typography>
 
               <Alert severity="info" sx={{ mb: 2 }}>
-                <AlertTitle>Old numbers keep working</AlertTitle>
-                Every number a voucher has ever had stays valid at a counter,
-                for ever. Somebody arriving with an old number is served, not
-                turned away. The system also tells the dealer the number has
-                changed, so the paperwork can be corrected.
+                <AlertTitle>Previous numbers remain valid</AlertTitle>
+                Every number a voucher has held remains valid at a counter
+                indefinitely. A beneficiary presenting a previous number is
+                served. The system also informs the dealer that the number has
+                changed, so the records can be corrected.
               </Alert>
 
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                A dry run shows you exactly what would happen, including which
-                beneficiaries are holding a number that would stop being theirs.
-                Redeemed and cancelled vouchers are never touched.
+                A dry run shows exactly what would change, including which
+                beneficiaries hold a number that would no longer be assigned to
+                them. Redeemed and cancelled vouchers are never changed.
               </Typography>
 
               <Button
@@ -301,7 +301,7 @@ export default function VoucherNumberingPage() {
                   sx={{ mt: 1 }}
                   color="text.secondary"
                 >
-                  This needs a separate permission, which is not given out by
+                  This requires a separate permission, which is not granted by
                   default.
                 </Typography>
               )}
@@ -317,25 +317,25 @@ export default function VoucherNumberingPage() {
                 Renumbering history
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Dry runs are kept alongside real ones. The plan somebody looked
-                at is the record of what they then approved.
+                Dry runs are recorded alongside applied runs, so each approved
+                renumbering can be traced to the plan that was reviewed.
               </Typography>
 
               {runs.length === 0 ? (
                 <Typography variant="body2" color="text.secondary">
-                  Nothing has been renumbered or planned yet.
+                  No renumbering has been planned or applied.
                 </Typography>
               ) : (
                 <Table size="small">
                   <TableHead>
                     <TableRow>
-                      <TableCell>When</TableCell>
+                      <TableCell>Date</TableCell>
                       <TableCell>Run</TableCell>
                       <TableCell>Change</TableCell>
                       <TableCell>Scope</TableCell>
                       <TableCell align="right">Renumbered</TableCell>
-                      <TableCell align="right">Need telling</TableCell>
-                      <TableCell>By</TableCell>
+                      <TableCell align="right">Notifications required</TableCell>
+                      <TableCell>Performed by</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>

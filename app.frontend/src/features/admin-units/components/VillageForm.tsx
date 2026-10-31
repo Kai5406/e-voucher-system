@@ -124,7 +124,7 @@ export default function VillageForm({
         <FormSection
           icon={HomeWorkIcon}
           title="Village"
-          description="Leaf of the customary tier. Sits under a Group Village Head. Each pick narrows the next."
+          description="The lowest customary unit. Each village belongs to a Group Village Head. Each selection narrows the next list."
         >
           <FieldGrid cols={2}>
             <FormField label="District" required error={errors.district_id?.message}>
@@ -141,7 +141,7 @@ export default function VillageForm({
                     size="small"
                     isOptionEqualToValue={(o, v) => o.id === v.id}
                     renderInput={(params) => (
-                      <TextField {...params} placeholder="Pick a district" hiddenLabel error={Boolean(errors.district_id)} />
+                      <TextField {...params} placeholder="Select a district" hiddenLabel error={Boolean(errors.district_id)} />
                     )}
                   />
                 )}
@@ -164,7 +164,7 @@ export default function VillageForm({
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        placeholder={districtId ? "Pick a TA" : "Pick a district first"}
+                        placeholder={districtId ? "Select a TA" : "Select a district first"}
                         hiddenLabel
                         error={Boolean(errors.ta_id)}
                       />
@@ -191,7 +191,7 @@ export default function VillageForm({
                       renderInput={(params) => (
                         <TextField
                           {...params}
-                          placeholder={taId ? "Pick a GVH" : "Pick a TA first"}
+                          placeholder={taId ? "Select a GVH" : "Select a TA first"}
                           hiddenLabel
                           error={Boolean(errors.gvh_id)}
                         />
@@ -213,11 +213,11 @@ export default function VillageForm({
         <FormSection
           icon={LinkIcon}
           title="Sections served"
-          description="Sections (under EPAs in the picked district) that serve this village. Optional — ~85% of villages have none recorded."
+          description="Sections (under EPAs in the selected district) that serve this village. Optional; approximately 85% of villages have none recorded."
         >
           {!districtId ? (
             <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-              Pick a district above to load the section list.
+              Select a district above to load the section list.
             </Typography>
           ) : (
             <Controller
@@ -234,7 +234,7 @@ export default function VillageForm({
                   size="small"
                   isOptionEqualToValue={(o, v) => o.id === v.id}
                   renderInput={(params) => (
-                    <TextField {...params} placeholder="Pick one or more sections" hiddenLabel />
+                    <TextField {...params} placeholder="Select one or more sections" hiddenLabel />
                   )}
                 />
               )}

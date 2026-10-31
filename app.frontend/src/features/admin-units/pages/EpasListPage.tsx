@@ -160,7 +160,7 @@ export default function EpasListPage() {
             <EmptyState
               icon={GrassIcon}
               title="No EPAs yet"
-              description="EPAs own the sections that farmers register against."
+              description="EPAs contain the sections under which farmers are registered."
               primary={canWrite ? { label: "Add EPA", onClick: () => navigate("/admin-units/epas/create") } : undefined}
             />
           ),

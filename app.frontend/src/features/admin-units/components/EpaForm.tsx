@@ -55,7 +55,7 @@ export default function EpaForm({ mode, defaultValues, submitLabel, onSubmit }: 
         <FormSection
           icon={GrassIcon}
           title="Extension Planning Area"
-          description="Ministry of Agriculture field unit. Each EPA sits under one district and owns many sections."
+          description="Ministry of Agriculture field unit. Each EPA belongs to one district and contains one or more sections."
         >
           <FieldGrid cols={2}>
             <Box sx={{ gridColumn: { md: "1 / -1" } }}>
@@ -75,7 +75,7 @@ export default function EpaForm({ mode, defaultValues, submitLabel, onSubmit }: 
                       renderInput={(params) => (
                         <TextField
                           {...params}
-                          placeholder="Pick a district"
+                          placeholder="Select a district"
                           hiddenLabel
                           error={Boolean(errors.district_id)}
                         />

@@ -62,7 +62,7 @@ export default function RedemptionsListPage() {
   const columns: GridColDef<RedemptionRecord>[] = [
     {
       field: "redeemed_at",
-      headerName: "When",
+      headerName: "Redeemed at",
       width: 170,
       renderCell: (params) => (
         <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
@@ -127,7 +127,7 @@ export default function RedemptionsListPage() {
               lineHeight: 1.3,
             }}
           >
-            {params.row.completes_voucher ? "Last input — voucher complete" : "One of the package's inputs"}
+            {params.row.completes_voucher ? "Last input — voucher complete" : "Partial collection"}
           </Typography>
         </Box>
       ),
@@ -278,7 +278,7 @@ export default function RedemptionsListPage() {
               <EmptyState
                 icon={ReceiptLongIcon}
                 title="No redemptions yet"
-                description="Once dealers start scanning vouchers in the field, every redemption will appear here with its voucher, dealer, and channel."
+                description="Redemptions recorded by agro-dealers will appear here with the voucher, dealer and channel."
               />
             );
           },

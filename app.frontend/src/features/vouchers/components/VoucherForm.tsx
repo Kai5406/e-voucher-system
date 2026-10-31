@@ -168,7 +168,7 @@ export default function VoucherForm({
             setError(field as keyof VoucherFormValues, { message: messages[0] });
           });
         }
-        setFormError(data?.message ?? "Could not allocate the voucher.");
+        setFormError(data?.message ?? "Unable to allocate the voucher.");
       } else {
         setFormError("Unexpected error. Please try again.");
       }
@@ -185,7 +185,7 @@ export default function VoucherForm({
         submitting={isSubmitting}
         submitDisabled={!isDirty}
         bannerHint={
-          farmerId && packageId ? "Ready to allocate" : "Pick a farmer and a package"
+          farmerId && packageId ? "Ready to allocate" : "Select a farmer and a package"
         }
       >
         {leading}
@@ -322,7 +322,7 @@ export default function VoucherForm({
                     <TextField
                       {...params}
                       hiddenLabel
-                      placeholder="Pick a package…"
+                      placeholder="Select a package…"
                       error={Boolean(fieldState.error)}
                     />
                   )}
@@ -381,7 +381,7 @@ function VoucherAllocationPreview({
         <Box sx={{ p: 2.5 }}>
           {!farmer ? (
             <Typography sx={{ fontSize: 12.5, color: "text.disabled" }}>
-              Pick a farmer above to see who this voucher will be issued to.
+              Select a farmer above to see who this voucher will be issued to.
             </Typography>
           ) : (
             <Stack gap={1.25}>
@@ -470,7 +470,7 @@ function VoucherAllocationPreview({
             >
               <CheckCircleIcon sx={{ fontSize: 16, color: "success.main" }} />
               <Typography sx={{ fontSize: 12, fontWeight: 600, color: "primary.dark" }}>
-                Ready to allocate — a fresh voucher code will be generated.
+                Ready to allocate. A new voucher code will be generated.
               </Typography>
             </Box>
           )}

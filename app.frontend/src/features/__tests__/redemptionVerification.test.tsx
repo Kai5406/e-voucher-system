@@ -88,7 +88,7 @@ describe("the verification step", () => {
 
     const radios = screen.getAllByRole("radio");
     radios.forEach((radio) => expect(radio).not.toBeChecked());
-    expect(screen.getByText(/Choose one before you confirm/i)).toBeInTheDocument();
+    expect(screen.getByText(/Select a verification method before confirming/i)).toBeInTheDocument();
   });
 
   it("says the beneficiary has no fingerprint on file, while they are still standing there", () => {
@@ -127,7 +127,7 @@ describe("the verification step", () => {
       expect(screen.getByText(/no fingerprint scanner is set up on this computer/i)).toBeInTheDocument(),
     );
     // Better than greying out a radio button and letting the dealer guess why.
-    expect(screen.getByText(/nothing this screen can check/i)).toBeInTheDocument();
+    expect(screen.getByText(/No verification method is available on this screen/i)).toBeInTheDocument();
   });
 
   it("reports the chosen method upwards", () => {
@@ -153,7 +153,7 @@ describe("the verification step", () => {
       ),
     );
 
-    expect(screen.getByLabelText(/Why is this going out with nothing checked/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Reason for override/i)).toBeInTheDocument();
     expect(screen.getByText(/Every override is counted and reviewed/i)).toBeInTheDocument();
   });
 });
@@ -202,7 +202,7 @@ describe("the policy card", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Change$/ }));
     fireEvent.click(screen.getByRole("radio", { name: /Fingerprint only/i }));
 
-    expect(screen.getByText(/needs a written override to collect/i)).toBeInTheDocument();
+    expect(screen.getByText(/will require a written override to collect/i)).toBeInTheDocument();
   });
 
   it("will not save a policy change without a reason", async () => {
@@ -216,7 +216,7 @@ describe("the policy card", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Change$/ }));
     fireEvent.click(screen.getByRole("radio", { name: /Fingerprint only/i }));
 
-    expect(screen.getByRole("button", { name: /Change the rule/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Apply policy/i })).toBeDisabled();
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -232,10 +232,10 @@ describe("the policy card", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /^Change$/ })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /^Change$/ }));
     fireEvent.click(screen.getByRole("radio", { name: /Fingerprint only/i }));
-    fireEvent.change(screen.getByLabelText(/Why is this changing/i), {
+    fireEvent.change(screen.getByLabelText(/Reason for change/i), {
       target: { value: "Enrolment reached 96% in both districts." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Change the rule/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Apply policy/i }));
 
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith("BIOMETRIC", "Enrolment reached 96% in both districts."),

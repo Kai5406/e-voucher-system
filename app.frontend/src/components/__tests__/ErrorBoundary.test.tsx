@@ -37,7 +37,7 @@ describe("ErrorBoundary", () => {
   it("shows a recoverable panel instead of a blank page when a child throws", () => {
     renderBoundary(<Boom />);
 
-    expect(screen.getByText(/this page hit a problem/i)).toBeInTheDocument();
+    expect(screen.getByText(/this page could not be displayed/i)).toBeInTheDocument();
     // The message is surfaced so a support call has something to go on.
     expect(screen.getByText(/reading 'split'/)).toBeInTheDocument();
     // And there is always a way out — the thing a white screen does not give you.
@@ -46,7 +46,7 @@ describe("ErrorBoundary", () => {
 
   it("clears the error when the reset key changes", () => {
     const { rerender } = renderBoundary(<Boom />, "/vouchers");
-    expect(screen.getByText(/this page hit a problem/i)).toBeInTheDocument();
+    expect(screen.getByText(/this page could not be displayed/i)).toBeInTheDocument();
 
     // Navigating away must recover: otherwise one broken page latches the
     // boundary and every other page looks broken too.
@@ -61,6 +61,6 @@ describe("ErrorBoundary", () => {
     );
 
     expect(screen.getByText("Farmers")).toBeInTheDocument();
-    expect(screen.queryByText(/this page hit a problem/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/this page could not be displayed/i)).not.toBeInTheDocument();
   });
 });

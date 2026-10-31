@@ -85,8 +85,8 @@ describe("choosing a format", () => {
     // The trade is the whole decision: a number you can print in advance
     // against a number nobody can guess. Both sides have to be visible
     // without leaving the dialog.
-    expect(screen.getByText(/Cannot be guessed/)).toBeTruthy();
-    expect(screen.getByText(/Can be guessed from another number/)).toBeTruthy();
+    expect(screen.getByText(/Not predictable/)).toBeTruthy();
+    expect(screen.getByText(/Predictable from another number/)).toBeTruthy();
   });
 
   it("says plainly that existing vouchers do not change", () => {
@@ -143,7 +143,7 @@ describe("choosing a format", () => {
     // A guessable number makes the second factor compulsory rather than
     // advisable, and this is the moment somebody is deciding.
     await waitFor(() => {
-      expect(screen.getByText(/counter must check the person/i)).toBeTruthy();
+      expect(screen.getByText(/counter must verify the person/i)).toBeTruthy();
     });
   });
 });
@@ -178,7 +178,7 @@ describe("generating numbers", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: /Write the numbers/ }),
+      screen.getByRole("button", { name: /Assign numbers/ }),
     ).toHaveProperty("disabled", true);
   });
 
@@ -214,15 +214,15 @@ describe("generating numbers", () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Check first/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Preview \(dry run\)/ }));
 
     await waitFor(() => {
-      expect(screen.getByText(/nothing has been written/i)).toBeTruthy();
+      expect(screen.getByText(/no changes have been saved/i)).toBeTruthy();
     });
 
     expect(screen.getByText("MZS014-0001")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: /Write the numbers/ }),
+      screen.getByRole("button", { name: /Assign numbers/ }),
     ).toHaveProperty("disabled", false);
   });
 
@@ -258,7 +258,7 @@ describe("generating numbers", () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Check first/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Preview \(dry run\)/ }));
 
     await waitFor(() => {
       expect(screen.getByText(/already in use/)).toBeTruthy();
@@ -306,9 +306,9 @@ describe("renumbering", () => {
     // The one rule that is not negotiable, said where somebody is about to
     // press the button.
     expect(
-      screen.getByText(/Every old number keeps working at a counter/i),
+      screen.getByText(/Every previous number remains valid at a counter/i),
     ).toBeTruthy();
-    expect(screen.getByText(/nobody gets turned away/i)).toBeTruthy();
+    expect(screen.getByText(/no beneficiary will be turned away/i)).toBeTruthy();
   });
 
   it("will not renumber without a plan", () => {
@@ -325,7 +325,7 @@ describe("renumbering", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: /Renumber for real/ }),
+      screen.getByRole("button", { name: /Apply renumbering/ }),
     ).toHaveProperty("disabled", true);
   });
 
@@ -345,17 +345,17 @@ describe("renumbering", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Show me what would happen/ }),
+      screen.getByRole("button", { name: /Preview changes/ }),
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/nothing has changed yet/i)).toBeTruthy();
+      expect(screen.getByText(/no changes have been made yet/i)).toBeTruthy();
     });
 
     // Renumbering is a decision, and a decision with nobody's reasoning
     // attached is one nobody can defend six months later.
     expect(
-      screen.getByRole("button", { name: /Renumber for real/ }),
+      screen.getByRole("button", { name: /Apply renumbering/ }),
     ).toHaveProperty("disabled", true);
   });
 
@@ -375,11 +375,11 @@ describe("renumbering", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Show me what would happen/ }),
+      screen.getByRole("button", { name: /Preview changes/ }),
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/People who must be told/i)).toBeTruthy();
+      expect(screen.getByText(/Beneficiaries to be notified/i)).toBeTruthy();
     });
 
     expect(screen.getByText(/already had their number/i)).toBeTruthy();
@@ -403,19 +403,19 @@ describe("renumbering", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Show me what would happen/ }),
+      screen.getByRole("button", { name: /Preview changes/ }),
     );
     await waitFor(() => {
-      expect(screen.getByText(/nothing has changed yet/i)).toBeTruthy();
+      expect(screen.getByText(/no changes have been made yet/i)).toBeTruthy();
     });
 
-    fireEvent.change(screen.getByLabelText(/Why are you renumbering/), {
+    fireEvent.change(screen.getByLabelText(/Reason for renumbering/), {
       target: { value: "PMU instruction of 24 October" },
     });
 
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: /Renumber for real/ }),
+        screen.getByRole("button", { name: /Apply renumbering/ }),
       ).toHaveProperty("disabled", false);
     });
   });
@@ -459,20 +459,20 @@ describe("renumbering", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Show me what would happen/ }),
+      screen.getByRole("button", { name: /Preview changes/ }),
     );
     await waitFor(() => {
-      expect(screen.getByText(/nothing has changed yet/i)).toBeTruthy();
+      expect(screen.getByText(/no changes have been made yet/i)).toBeTruthy();
     });
 
-    fireEvent.change(screen.getByLabelText(/Why are you renumbering/), {
+    fireEvent.change(screen.getByLabelText(/Reason for renumbering/), {
       target: { value: "PMU instruction of 24 October" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Renumber for real/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Apply renumbering/ }));
 
     // A count with no list is something nobody can act on.
     await waitFor(() => {
-      expect(screen.getByText(/Who to tell/i)).toBeTruthy();
+      expect(screen.getByText(/Beneficiaries to notify/i)).toBeTruthy();
     });
 
     expect(screen.getByText(/Lemson Ziwa/)).toBeTruthy();

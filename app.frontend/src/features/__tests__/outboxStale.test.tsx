@@ -18,9 +18,9 @@ function wrap(node: React.ReactNode) {
  */
 describe("the too-old-to-send state", () => {
   it("is amber, not red — the system made this call on purpose", () => {
-    render(wrap(<OutboxStateChip state="STALE" label="Too old to send" />));
+    render(wrap(<OutboxStateChip state="STALE" label="Expired before sending" />));
 
-    const chip = screen.getByText("Too old to send");
+    const chip = screen.getByText("Expired before sending");
     expect(chip).toBeInTheDocument();
     // MuiChip puts the tone in a class; error would send somebody looking for
     // a fault that is not there.
@@ -36,7 +36,7 @@ describe("the too-old-to-send state", () => {
     const chip = screen.getByText("STALE");
     const tip = chip.closest("[aria-label]")?.getAttribute("aria-label") ?? "";
     const title = chip.closest("[title]")?.getAttribute("title") ?? "";
-    expect(`${tip}${title}`.toLowerCase()).toContain("moment has passed");
+    expect(`${tip}${title}`.toLowerCase()).toContain("no longer current");
   });
 
   it("renders every outbox state the backend can send", () => {

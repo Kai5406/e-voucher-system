@@ -72,7 +72,7 @@ export default function MessageTemplatesListPage() {
       try {
         setCatalog(await getTemplateCatalog());
       } catch {
-        toast.error("Could not load the trigger list.");
+        toast.error("Unable to load the trigger list.");
         setTranslating(false);
       }
     }
@@ -85,7 +85,7 @@ export default function MessageTemplatesListPage() {
     try {
       const created = await createTranslation(translation.code, translation.language);
       toast.success(`${created.language_label} translation started.`, {
-        description: "It stays switched off until you save the wording and turn it on.",
+        description: "The translation remains inactive until the wording is saved and the template is activated.",
       });
       setTranslating(false);
       setTranslation({ code: "", language: "" });
@@ -95,7 +95,7 @@ export default function MessageTemplatesListPage() {
         ? (err.response?.data as { message?: string; errors?: Record<string, string[]> } | undefined)
         : undefined;
       setTranslationError(
-        data?.errors ? Object.values(data.errors).flat()[0] : (data?.message ?? "Could not start the translation."),
+        data?.errors ? Object.values(data.errors).flat()[0] : (data?.message ?? "Unable to start the translation."),
       );
     } finally {
       setSaving(false);
@@ -115,10 +115,10 @@ export default function MessageTemplatesListPage() {
       toast.success(
         result.created > 0
           ? `${result.created} new template(s) added.`
-          : "Everything is already in sync.",
+          : "All templates are already up to date.",
         result.orphaned.length > 0
           ? {
-              description: `${result.orphaned.length} template(s) no longer have a trigger: ${result.orphaned.join(", ")}. They were left untouched.`,
+              description: `${result.orphaned.length} template(s) no longer have a trigger: ${result.orphaned.join(", ")}. These were not modified.`,
             }
           : undefined,
       );
@@ -233,8 +233,8 @@ export default function MessageTemplatesListPage() {
           <Tooltip
             title={
               params.row.language === "en"
-                ? "Switched off: this trigger sends nothing, in any language."
-                : "Draft: farmers in this language get English until it is turned on."
+                ? "Inactive: this trigger sends no message in any language."
+                : "Draft: farmers who use this language receive the English message until this translation is activated."
             }
           >
             <Chip
@@ -279,7 +279,7 @@ export default function MessageTemplatesListPage() {
     <>
       <PageHeader
         title="Message templates"
-        subtitle="The wording of every automatic message. Triggers and their variables are fixed in code — what you edit here is the text around them."
+        subtitle="Wording of all automatic messages. Triggers and their variables are defined by the system; only the message text can be edited here."
         actions={
           can("notifications.templates") ? (
             <Stack direction="row" spacing={1}>
@@ -311,9 +311,9 @@ export default function MessageTemplatesListPage() {
         <DialogTitle sx={{ fontSize: 16, fontWeight: 700 }}>Add a translation</DialogTitle>
         <DialogContent>
           <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 2 }}>
-            The new template starts with the English wording so the placeholders are in front of you.
-            It stays switched off — and that language keeps getting English — until you save the
-            translation and turn it on.
+            The new template is pre-filled with the English wording, including its placeholders. It
+            remains inactive, and recipients in that language continue to receive English, until the
+            translation is saved and activated.
           </Typography>
           <Stack spacing={2}>
             <TextField
@@ -379,7 +379,7 @@ export default function MessageTemplatesListPage() {
               title={term ? "No template matches that search" : "No templates yet"}
               description={
                 term
-                  ? "Try a different word, or clear the search."
+                  ? "Try a different search term or clear the search."
                   : "Templates are mirrored from the trigger catalog. Use “Sync triggers” to create them."
               }
               primary={

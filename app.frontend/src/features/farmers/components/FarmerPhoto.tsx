@@ -97,7 +97,7 @@ export default function FarmerPhoto({
         {!hasPhoto
           ? "No photograph on file."
           : state === "failed"
-            ? "You do not have permission to see photographs, or the file has gone."
+            ? "Photograph unavailable. You may not have permission to view photographs, or the file is missing."
             : capturedAt
               ? `Taken ${new Date(capturedAt).toLocaleDateString()}`
               : "On file."}

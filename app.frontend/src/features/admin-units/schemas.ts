@@ -3,12 +3,12 @@ import { z } from "zod";
 const codeField = z
   .string()
   .min(1, "Code is required")
-  .max(32, "Max 32 chars")
-  .regex(/^[A-Za-z0-9_\-./]+$/, "Letters, digits, dash, underscore, slash, dot only");
+  .max(32, "Maximum 32 characters")
+  .regex(/^[A-Za-z0-9_\-./]+$/, "Only letters, digits, dashes, underscores, slashes and dots are allowed");
 
 const nameField = z.string().min(1, "Name is required").max(120);
 
-const uuidField = z.string().uuid("Pick a valid option");
+const uuidField = z.string().uuid("Select a valid option");
 
 // ── Regions ────────────────────────────────────────────────────────────
 export const regionSchema = z.object({

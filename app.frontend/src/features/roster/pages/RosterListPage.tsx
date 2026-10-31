@@ -34,9 +34,9 @@ const FILTERS: FilterDef[] = [
     key: "match_state",
     label: "Verified?",
     options: [
-      { value: "UNMATCHED", label: "Not yet found" },
-      { value: "MATCHED", label: "Found" },
-      { value: "DISCARDED", label: "Set aside" },
+      { value: "UNMATCHED", label: "Not verified" },
+      { value: "MATCHED", label: "Verified" },
+      { value: "DISCARDED", label: "Excluded" },
     ],
   },
   {
@@ -138,7 +138,7 @@ export default function RosterListPage() {
     },
     {
       field: "name",
-      headerName: "As PMU wrote it",
+      headerName: "Name (as listed)",
       flex: 1.3,
       minWidth: 210,
       sortable: false,
@@ -147,7 +147,7 @@ export default function RosterListPage() {
           <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
             {params.row.name ?? (
               <Box component="span" sx={{ color: "warning.main" }}>
-                (no name on the list)
+                (no name listed)
               </Box>
             )}
           </Typography>
@@ -182,7 +182,7 @@ export default function RosterListPage() {
             title={
               params.row.national_id_well_formed
                 ? ""
-                : "Not 8 letters or numbers — check it against the card"
+                : "Not 8 letters or numbers. Verify against the National ID card."
             }
           >
             <Typography
@@ -202,7 +202,7 @@ export default function RosterListPage() {
     },
     {
       field: "placed",
-      headerName: "Where",
+      headerName: "Location",
       width: 170,
       sortable: false,
       renderCell: (params) => (
@@ -216,7 +216,7 @@ export default function RosterListPage() {
               color: params.row.placed ? "text.secondary" : "warning.main",
             }}
           >
-            {params.row.placed ? params.row.district_name : "did not resolve"}
+            {params.row.placed ? params.row.district_name : "Not resolved"}
           </Typography>
         </Box>
       ),
@@ -260,14 +260,14 @@ export default function RosterListPage() {
     <Box>
       <PageHeader
         title="Beneficiary list"
-        subtitle="PMU's official list, and how much of it we have found."
+        subtitle="The official PMU beneficiary list and verification progress."
         actions={
           <Button
             variant="contained"
             startIcon={<UploadFileIcon />}
             onClick={() => setImportOpen(true)}
           >
-            Load PMU's file
+            Import beneficiary list
           </Button>
         }
       />
@@ -306,12 +306,12 @@ export default function RosterListPage() {
               title={
                 rowCount === 0 && !search && Object.keys(filters).length === 0
                   ? "No beneficiary list loaded yet"
-                  : "Nothing matches that"
+                  : "No matching records"
               }
               description={
                 rowCount === 0 && !search && Object.keys(filters).length === 0
-                  ? "Load PMU's spreadsheet to bring the official list in. Do a dry run first — it shows exactly what a real load would do, then undoes itself."
-                  : "Try a different search, or clear the filters."
+                  ? "Import the PMU beneficiary spreadsheet. Run a dry run first: it reports exactly what an import would do and then rolls back all changes."
+                  : "Adjust the search or clear the filters."
               }
             />
           ),
@@ -352,10 +352,10 @@ function ProgressStrip({ progress }: { progress: RosterProgress }) {
         sx={{ mb: 1.5 }}
         divider={<Box sx={{ borderLeft: "1px solid", borderColor: "divider" }} />}
       >
-        <Figure label="On PMU's list" value={progress.total} />
-        <Figure label="Found" value={progress.matched} tone="success.main" />
-        <Figure label="Still to find" value={progress.unmatched} />
-        <Figure label="Set aside" value={progress.discarded} />
+        <Figure label="On PMU list" value={progress.total} />
+        <Figure label="Verified" value={progress.matched} tone="success.main" />
+        <Figure label="Not verified" value={progress.unmatched} />
+        <Figure label="Excluded" value={progress.discarded} />
         <Figure
           label="No usable national ID"
           value={progress.no_usable_national_id}
@@ -370,9 +370,9 @@ function ProgressStrip({ progress }: { progress: RosterProgress }) {
         sx={{ height: 6, borderRadius: 3 }}
       />
       <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.75 }}>
-        {done.toLocaleString()} of {progress.total.toLocaleString()} settled.
+        {done.toLocaleString()} of {progress.total.toLocaleString()} resolved.
         {progress.unmatched > 0 &&
-          " A beneficiary still to find is not a problem — it means nobody has enrolled them yet."}
+          " A beneficiary who is not yet verified has not been enrolled; this is not an error."}
       </Typography>
     </Paper>
   );

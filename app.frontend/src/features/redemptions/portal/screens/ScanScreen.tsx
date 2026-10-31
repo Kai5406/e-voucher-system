@@ -114,7 +114,7 @@ export default function ScanScreen({
                 maxWidth: 360,
               }}
             >
-              Scan the QR on the farmer's voucher, or type the code. Codes look like{" "}
+              Scan the QR code on the farmer's voucher, or enter the code. Codes are in the format{" "}
               <Box component="span" sx={{ fontFamily: "monospace", color: "text.primary" }}>
                 V-XXXXXXXX
               </Box>
@@ -172,7 +172,7 @@ export default function ScanScreen({
               startIcon={<QrCodeScannerIcon />}
               disabled
               sx={{ fontWeight: 600, fontSize: 13, py: 1.25, whiteSpace: "nowrap" }}
-              title="QR scanning coming soon"
+              title="QR scanning is not yet available"
             >
               Scan QR
             </Button>

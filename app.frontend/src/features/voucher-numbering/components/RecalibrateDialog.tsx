@@ -86,8 +86,8 @@ export default function RecalibrateDialog({
     } catch {
       toast.error(
         dryRun
-          ? "Could not work out what would happen."
-          : "The renumbering did not go through. Nothing was changed.",
+          ? "Unable to prepare the dry run."
+          : "The renumbering could not be completed. No changes were made.",
       );
     } finally {
       setBusy(false);
@@ -114,16 +114,16 @@ export default function RecalibrateDialog({
       fullWidth
     >
       <DialogTitle>
-        {applied ? "Renumbering done" : "Renumber existing vouchers"}
+        {applied ? "Renumbering complete" : "Renumber existing vouchers"}
       </DialogTitle>
       <DialogContent>
         {!applied && (
           <>
             <Alert severity="warning" sx={{ mb: 3 }}>
-              <AlertTitle>This changes numbers people already hold</AlertTitle>
-              Every old number keeps working at a counter, for ever — nobody
-              gets turned away. But a printed sheet will no longer match, and
-              the people on it have to be told.
+              <AlertTitle>This changes numbers already held by beneficiaries</AlertTitle>
+              Every previous number remains valid at a counter indefinitely; no
+              beneficiary will be turned away. However, printed sheets will no
+              longer match, and the beneficiaries listed on them must be notified.
             </Alert>
 
             <Stack spacing={2}>
@@ -153,7 +153,7 @@ export default function RecalibrateDialog({
                   setPlan(null);
                 }}
                 disabled={busy}
-                helperText="Leave blank for every voucher. Doing one organisation first is the cautious way."
+                helperText="Leave blank to include every voucher. Processing one organisation first is recommended."
               />
             </Stack>
           </>
@@ -163,14 +163,14 @@ export default function RecalibrateDialog({
           <Stack spacing={2} sx={{ mt: 3 }}>
             <Typography variant="subtitle2">
               {applied
-                ? "What happened"
-                : "What would happen — nothing has changed yet"}
+                ? "Result"
+                : "Dry run — no changes have been made yet"}
             </Typography>
 
             <Table size="small">
               <TableBody>
                 <TableRow>
-                  <TableCell>Vouchers looked at</TableCell>
+                  <TableCell>Vouchers examined</TableCell>
                   <TableCell align="right">
                     {shown.data.vouchers_examined.toLocaleString()}
                   </TableCell>
@@ -182,14 +182,14 @@ export default function RecalibrateDialog({
                   </TableCell>
                 </TableRow>
                 <TableRow>
-                  <TableCell>New numbers put on the beneficiary list</TableCell>
+                  <TableCell>New numbers assigned on the beneficiary list</TableCell>
                   <TableCell align="right">
                     {shown.data.roster_lines_numbered.toLocaleString()}
                   </TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell>
-                    <strong>People who must be told</strong>
+                    <strong>Beneficiaries to be notified</strong>
                   </TableCell>
                   <TableCell align="right">
                     <strong>
@@ -207,17 +207,17 @@ export default function RecalibrateDialog({
                   {shown.data.reprints_needed === 1 ? "y" : "ies"} already had
                   their number
                 </AlertTitle>
-                Their sheet or text message is now out of date. Their old number
-                still works, so nobody is stranded — but they should be given
-                the new one.
+                Their printed sheet or SMS is now out of date. Their previous
+                number remains valid, so they can still collect, but they should
+                be given the new number.
               </Alert>
             )}
 
             {shown.data.problems.length > 0 && (
               <Alert severity="info">
                 <AlertTitle>
-                  {shown.data.problems.length} thing
-                  {shown.data.problems.length === 1 ? "" : "s"} left alone
+                  {shown.data.problems.length} item
+                  {shown.data.problems.length === 1 ? "" : "s"} not changed
                 </AlertTitle>
                 <Stack component="ul" sx={{ pl: 2, m: 0 }}>
                   {shown.data.problems.slice(0, 10).map((problem) => (
@@ -237,7 +237,7 @@ export default function RecalibrateDialog({
             {/* Only an applied run has a list; a plan has a warning. */}
             {applied && applied.meta.reprints.length > 0 && (
               <>
-                <Typography variant="subtitle2">Who to tell</Typography>
+                <Typography variant="subtitle2">Beneficiaries to notify</Typography>
                 {applied.meta.reprints.map((group) => (
                   <Stack key={group.fo_code ?? "none"} spacing={1}>
                     <Typography variant="body2">
@@ -280,7 +280,7 @@ export default function RecalibrateDialog({
 
         {!applied && (
           <TextField
-            label="Why are you renumbering?"
+            label="Reason for renumbering"
             placeholder="e.g. PMU instruction of 24 October — switch to printed sheets"
             fullWidth
             multiline
@@ -291,8 +291,8 @@ export default function RecalibrateDialog({
             error={note.length > 0 && noteTooShort}
             helperText={
               noteTooShort
-                ? `Required before anything is changed. At least ${MIN_NOTE} characters — somebody will ask about this in six months.`
-                : "Recorded against the run."
+                ? `Required before any change is made. Minimum ${MIN_NOTE} characters.`
+                : "Recorded in the audit trail with this run."
             }
             sx={{ mt: 3 }}
           />
@@ -305,7 +305,7 @@ export default function RecalibrateDialog({
         {!applied && (
           <>
             <Button onClick={() => void run(true)} disabled={busy}>
-              {plan ? "Check again" : "Show me what would happen"}
+              {plan ? "Run dry run again" : "Preview changes (dry run)"}
             </Button>
             <Button
               variant="contained"
@@ -318,7 +318,7 @@ export default function RecalibrateDialog({
                 plan.data.vouchers_renumbered === 0
               }
             >
-              Renumber for real
+              Apply renumbering
             </Button>
           </>
         )}

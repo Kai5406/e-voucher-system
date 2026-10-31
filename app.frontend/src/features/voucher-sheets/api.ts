@@ -68,7 +68,7 @@ export async function printSheet(foCode: string, note?: string): Promise<void> {
  * including the JSON one that carries the refusal.
  */
 async function refusalMessage(err: unknown): Promise<string> {
-  const fallback = "Could not print the sheet.";
+  const fallback = "Unable to print the sheet.";
   if (!err || typeof err !== "object" || !("response" in err)) return fallback;
 
   const body = (err as { response?: { data?: unknown } }).response?.data;

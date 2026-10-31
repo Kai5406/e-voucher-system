@@ -245,19 +245,19 @@ export default function GroupViewPage() {
           accent="warning"
           label="Pending"
           value={stats.pending}
-          hint={stats.pending > 0 ? "Awaiting community validation" : "All caught up"}
+          hint={stats.pending > 0 ? "Awaiting community validation" : "No validations pending"}
         />
         <StatCard
           accent="primary"
           label="Full allocation"
           value={stats.fullyAllocated}
-          hint="Both fertilizer + seeds"
+          hint="Both fertilizer and seeds"
         />
         <StatCard
           accent="maize"
           label="Redeemed"
           value={stats.redeemed}
-          hint="Vouchers picked up"
+          hint="Vouchers collected"
         />
       </Box>
 
@@ -340,7 +340,7 @@ export default function GroupViewPage() {
                   icon={GroupsIcon}
                   size="compact"
                   title="No members match this search"
-                  description={`Nothing for "${memberFilter}".`}
+                  description={`No results for "${memberFilter}".`}
                   primary={{
                     label: "Clear search",
                     onClick: () => setMemberFilter(""),
@@ -352,7 +352,7 @@ export default function GroupViewPage() {
                   icon={GroupsIcon}
                   size="compact"
                   title="No farmers in this group yet"
-                  description="Use 'Add member' above to start registering. The form will keep the group locked so you can add a string of members in one go."
+                  description="Use 'Add member' above to register members. The group remains selected on the form so that several members can be added in succession."
                   primary={
                     canCreateFarmer
                       ? { label: "Add first member", onClick: () => setAddOpen(true) }
@@ -382,7 +382,7 @@ export default function GroupViewPage() {
       <ConfirmDialog
         open={validateOpen}
         title="Validate group"
-        message={`Confirm ${group.name} as a constituted group? Validation is one-way — it confirms the group passes community-validation. Officer's audit trail will record you as the approver.`}
+        message={`Confirm ${group.name} as a constituted group? Validation cannot be reversed — it confirms that the group has passed community validation. You will be recorded as the approver in the audit trail.`}
         confirmLabel="Validate"
         loading={validating}
         onConfirm={confirmValidate}

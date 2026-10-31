@@ -133,7 +133,7 @@ export default function SectionsListPage() {
 
   return (
     <>
-      <PageHeader title="Sections" subtitle="Leaves of the agricultural-extension tier. One EPA owns many sections; pivot to villages." />
+      <PageHeader title="Sections" subtitle="The lowest agricultural extension units. Each EPA contains one or more sections, and each section serves one or more villages." />
       <AdminUnitFilters caption={caption}>
         <Autocomplete
           size="small"
@@ -155,7 +155,7 @@ export default function SectionsListPage() {
           sx={{ width: 220, bgcolor: "background.paper" }}
           isOptionEqualToValue={(o, v) => o.id === v.id}
           renderInput={(params) => (
-            <TextField {...params} placeholder={districtId ? "EPA" : "Pick district first"} hiddenLabel />
+            <TextField {...params} placeholder={districtId ? "EPA" : "Select district first"} hiddenLabel />
           )}
         />
       </AdminUnitFilters>
@@ -182,7 +182,7 @@ export default function SectionsListPage() {
             <EmptyState
               icon={AgricultureIcon}
               title="No sections yet"
-              description="Sections sit between an EPA and the villages it serves."
+              description="Sections link an EPA to the villages it serves."
               primary={canWrite ? { label: "Add section", onClick: () => navigate("/admin-units/sections/create") } : undefined}
             />
           ),

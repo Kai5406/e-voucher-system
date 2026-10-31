@@ -30,16 +30,16 @@ const OUTBOX_TONE: Record<OutboxState, Tone> = {
 };
 
 const OUTBOX_HINT: Record<OutboxState, string> = {
-  PENDING: "Waiting for the processor to pick it up.",
-  SENDING: "Claimed by a worker right now.",
-  SENT: "The gateway accepted it. Delivery is confirmed in the SMS log, not here.",
-  FAILED: "The last attempt failed. It will retry automatically.",
-  EXHAUSTED: "Out of retries. Nothing further happens without a human.",
-  CANCELLED: "Withdrawn before it went out.",
+  PENDING: "Queued for processing.",
+  SENDING: "Currently being processed.",
+  SENT: "Accepted by the gateway. Delivery confirmation is recorded in the SMS delivery log.",
+  FAILED: "The last attempt failed. The system will retry automatically.",
+  EXHAUSTED: "All retry attempts used. Manual action is required.",
+  CANCELLED: "Cancelled before sending.",
   UNREACHABLE:
-    "There was no usable phone number or email on the recipient's record. Retrying will not help — correct the record first.",
+    "The recipient's record has no valid phone number or email address. Correct the record before retrying.",
   STALE:
-    "Queued too long to still be worth sending, so it was retired instead of delivered. A pile of these means the gateway was switched off for a while. Retrying would send a message whose moment has passed — fire the event again if it still matters.",
+    "Queued beyond the permitted age and withdrawn without sending. A large number of these indicates the gateway was disabled for a period. Retrying is not offered because the message is no longer current; trigger the originating event again if notification is still required.",
 };
 
 export function OutboxStateChip({ state, label }: { state: OutboxState; label?: string }) {

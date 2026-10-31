@@ -73,7 +73,7 @@ export default function RosterRowDialog({
     } catch (caught) {
       setBusy(false);
       setError(
-        caught instanceof Error ? caught.message : "The server refused that.",
+        caught instanceof Error ? caught.message : "The server rejected the request.",
       );
     }
   }, [close, entry, mode, onChanged, reason]);
@@ -83,7 +83,7 @@ export default function RosterRowDialog({
   return (
     <Dialog open onClose={busy ? undefined : close} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ fontSize: 16, fontWeight: 700, pb: 1 }}>
-        {entry.name ?? "(no name on the list)"}
+        {entry.name ?? "(no name listed)"}
         <Chip
           size="small"
           label={entry.match_state_label}
@@ -95,7 +95,7 @@ export default function RosterRowDialog({
 
       <DialogContent dividers>
         <Stack spacing={2}>
-          <Section title="What PMU sent">
+          <Section title="Source record (PMU)">
             <Row label="Name" value={entry.name} mono={false} />
             <Row label="National ID" value={entry.national_id} warn={!entry.national_id_well_formed} />
             <Row label="Gender" value={entry.gender} mono={false} />
@@ -107,29 +107,29 @@ export default function RosterRowDialog({
             <Row label="ADD" value={entry.add} mono={false} />
           </Section>
 
-          <Section title="What we made of it">
+          <Section title="Interpreted values">
             <Row
               label="National ID"
               value={
                 entry.national_id_well_formed
-                  ? "8 letters or numbers — usable"
-                  : "not 8 letters or numbers — check the card"
+                  ? "8 letters or numbers (valid format)"
+                  : "Not 8 letters or numbers. Verify against the National ID card."
               }
               mono={false}
               warn={!entry.national_id_well_formed}
             />
             <Row
               label="Gender"
-              value={entry.resolved_gender ?? "could not be read"}
+              value={entry.resolved_gender ?? "Not recognised"}
               mono={false}
               warn={entry.resolved_gender === null}
             />
             <Row
-              label="Placed"
+              label="Location"
               value={
                 entry.placed
-                  ? "district, EPA and section all resolved"
-                  : "did not resolve to a real section"
+                  ? "District, EPA and section resolved"
+                  : "Section not resolved"
               }
               mono={false}
               warn={!entry.placed}
@@ -137,21 +137,21 @@ export default function RosterRowDialog({
           </Section>
 
           {entry.farmer && (
-            <Section title="Matched to">
+            <Section title="Verified as">
               <Row label="Beneficiary" value={entry.farmer.full_name} mono={false} />
               <Row label="Code" value={entry.farmer.farmer_code} />
               <Row label="National ID" value={entry.farmer.national_id} />
-              <Row label="How" value={entry.match_method_label} mono={false} />
+              <Row label="Method" value={entry.match_method_label} mono={false} />
               {entry.match_note && (
                 <Row label="Note" value={entry.match_note} mono={false} />
               )}
               {entry.matched_by && (
-                <Row label="By" value={entry.matched_by.name} mono={false} />
+                <Row label="Verified by" value={entry.matched_by.name} mono={false} />
               )}
             </Section>
           )}
 
-          <Section title="Where this row came from">
+          <Section title="Source location">
             <Row label="File" value={entry.source_file} mono={false} />
             <Row
               label="Sheet / row"
@@ -164,12 +164,12 @@ export default function RosterRowDialog({
             <Box>
               <Divider sx={{ mb: 2 }} />
               <Typography sx={{ fontSize: 13.5, fontWeight: 700, mb: 0.5 }}>
-                {mode === "discard" ? "Set this line aside" : "Release this claim"}
+                {mode === "discard" ? "Exclude this record" : "Release this claim"}
               </Typography>
               <Typography sx={{ fontSize: 12.5, color: "text.secondary", mb: 1.5 }}>
                 {mode === "discard"
-                  ? "This takes a listed beneficiary off the worklist. Somebody will ask why in six months, so say why now."
-                  : "The beneficiary stays enrolled, fingerprints and all. Only the link to this line goes."}
+                  ? "This removes a listed beneficiary from the worklist. The reason is recorded in the audit trail."
+                  : "The beneficiary remains enrolled, including fingerprints. Only the link to this record is removed."}
               </Typography>
               <TextField
                 fullWidth
@@ -182,7 +182,7 @@ export default function RosterRowDialog({
                 placeholder={
                   mode === "discard"
                     ? "e.g. Duplicate of row 418 in the same FO"
-                    : "e.g. Matched to the wrong Lemson Ziwa"
+                    : "e.g. Linked to the wrong beneficiary"
                 }
               />
             </Box>
@@ -209,7 +209,7 @@ export default function RosterRowDialog({
             {entry.match_state !== "DISCARDED" &&
               entry.match_state !== "MATCHED" && (
                 <Button color="warning" onClick={() => setMode("discard")}>
-                  Set aside
+                  Exclude
                 </Button>
               )}
           </>
@@ -222,7 +222,7 @@ export default function RosterRowDialog({
             // by staying off rather than by a dialog after the fact.
             disabled={busy || (mode === "discard" && reason.trim().length < 5)}
           >
-            {mode === "discard" ? "Set aside" : "Release"}
+            {mode === "discard" ? "Exclude" : "Release"}
           </Button>
         )}
       </DialogActions>

@@ -168,8 +168,8 @@ export default function LocationCascade({
                 {...params}
                 placeholder={
                   lockDistrict && !selection.district_id
-                    ? "Pick a group first"
-                    : "Pick a district"
+                    ? "Select a group first"
+                    : "Select a district"
                 }
                 hiddenLabel
               />
@@ -187,7 +187,7 @@ export default function LocationCascade({
             disabled={disabled || !selection.district_id}
             size="small"
             renderInput={(params) => (
-              <TextField {...params} placeholder={selection.district_id ? "Pick a TA" : "Pick a district first"} hiddenLabel />
+              <TextField {...params} placeholder={selection.district_id ? "Select a TA" : "Select a district first"} hiddenLabel />
             )}
             isOptionEqualToValue={(o, v) => o.id === v.id}
           />
@@ -204,7 +204,7 @@ export default function LocationCascade({
             disabled={disabled || !selection.ta_id}
             size="small"
             renderInput={(params) => (
-              <TextField {...params} placeholder={selection.ta_id ? "Pick a GVH" : "Pick a TA first"} hiddenLabel />
+              <TextField {...params} placeholder={selection.ta_id ? "Select a GVH" : "Select a TA first"} hiddenLabel />
             )}
             isOptionEqualToValue={(o, v) => o.id === v.id}
           />
@@ -216,7 +216,7 @@ export default function LocationCascade({
           error={errors?.village_id}
           hint={
             !selection.gvh_id
-              ? "Pick a GVH to load villages."
+              ? "Select a GVH to load villages."
               : `${villages.length} village${villages.length === 1 ? "" : "s"} in this GVH.`
           }
         >
@@ -228,7 +228,7 @@ export default function LocationCascade({
             disabled={disabled || !selection.gvh_id}
             size="small"
             renderInput={(params) => (
-              <TextField {...params} placeholder={selection.gvh_id ? "Pick a village" : "Pick a GVH first"} hiddenLabel />
+              <TextField {...params} placeholder={selection.gvh_id ? "Select a village" : "Select a GVH first"} hiddenLabel />
             )}
             isOptionEqualToValue={(o, v) => o.id === v.id}
           />
@@ -236,7 +236,7 @@ export default function LocationCascade({
       </FieldGrid>
 
       <FieldGrid cols={2}>
-        <FormField label="EPA (optional)" hint="Picking an EPA narrows the section list when the village has no pivot row.">
+        <FormField label="EPA (optional)" hint="Selecting an EPA narrows the section list when the village has no linked section.">
           <Autocomplete<EpaRecord>
             options={epas}
             getOptionLabel={(e) => e.name}
@@ -245,7 +245,7 @@ export default function LocationCascade({
             disabled={disabled || !selection.district_id}
             size="small"
             renderInput={(params) => (
-              <TextField {...params} placeholder={selection.district_id ? "Pick an EPA" : "Pick a district first"} hiddenLabel />
+              <TextField {...params} placeholder={selection.district_id ? "Select an EPA" : "Select a district first"} hiddenLabel />
             )}
             isOptionEqualToValue={(o, v) => o.id === v.id}
           />
@@ -256,10 +256,10 @@ export default function LocationCascade({
           error={errors?.section_id}
           hint={
             villagePivotEmpty
-              ? "This village has no recorded section — pick an EPA above to see the area's sections, or leave blank."
+              ? "This village has no recorded section — select an EPA above to see the area's sections, or leave blank."
               : sections.length > 0
               ? `${sections.length} section${sections.length === 1 ? "" : "s"} available.`
-              : "Pick a village or an EPA to load sections."
+              : "Select a village or an EPA to load sections."
           }
         >
           <Autocomplete<SectionRecord>
@@ -270,7 +270,7 @@ export default function LocationCascade({
             disabled={disabled || sections.length === 0}
             size="small"
             renderInput={(params) => (
-              <TextField {...params} placeholder={sections.length ? "Pick a section" : "—"} hiddenLabel />
+              <TextField {...params} placeholder={sections.length ? "Select a section" : "—"} hiddenLabel />
             )}
             isOptionEqualToValue={(o, v) => o.id === v.id}
           />
@@ -280,7 +280,7 @@ export default function LocationCascade({
       {!isReady && !disabled && (
         <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
           District and Village are required. Section is optional when the
-          village has no recorded pivot row.
+          village has no linked section.
         </Typography>
       )}
 

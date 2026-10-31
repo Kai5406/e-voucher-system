@@ -31,7 +31,7 @@ export default function GroupAllocationResult({
     members === 0
       ? "This group has no members yet."
       : issued === 0
-        ? "Nothing left to issue."
+        ? "No vouchers to issue."
         : skipped === 0
           ? `Issued ${issued} voucher${issued === 1 ? "" : "s"}.`
           : `Issued ${issued} of ${members} — ${skipped} skipped.`;
@@ -42,8 +42,8 @@ export default function GroupAllocationResult({
       : issued === 0
         ? "Every member either already holds this entitlement or is not validated yet. The reasons are listed below."
         : skipped === 0
-          ? "Every member of the group received one."
-          : "The skipped members are listed below. Clear the reasons and run it again — anyone already served is skipped, not issued twice.";
+          ? "A voucher was issued to every member of the group."
+          : "The skipped members are listed below. Resolve the reasons and run the allocation again; members already issued a voucher are skipped and will not receive a second one.";
 
   return (
     <Stack spacing={2}>

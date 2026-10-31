@@ -93,7 +93,7 @@ export default function DistrictEpaPicker({
               <TextField
                 {...params}
                 hiddenLabel
-                placeholder={districtsLoading ? "Loading districts…" : "Pick a district"}
+                placeholder={districtsLoading ? "Loading districts…" : "Select a district"}
                 error={Boolean(errors?.district_id)}
                 InputProps={{
                   ...params.InputProps,
@@ -132,10 +132,10 @@ export default function DistrictEpaPicker({
                 hiddenLabel
                 placeholder={
                   !value.district_id
-                    ? "Pick a district first"
+                    ? "Select a district first"
                     : epasLoading
                     ? "Loading EPAs…"
-                    : "Pick an EPA"
+                    : "Select an EPA"
                 }
                 error={Boolean(errors?.epa_id)}
                 InputProps={{

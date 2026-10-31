@@ -28,7 +28,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-const STATUS_LABEL: Record<VoucherStatus, string> = { ISSUED: "Issued", PARTIALLY_REDEEMED: "Partly collected", REDEEMED: "Redeemed", CANCELLED: "Cancelled", EXPIRED: "Expired" };
+const STATUS_LABEL: Record<VoucherStatus, string> = { ISSUED: "Issued", PARTIALLY_REDEEMED: "Partially redeemed", REDEEMED: "Redeemed", CANCELLED: "Cancelled", EXPIRED: "Expired" };
 const STATUS_COLOR: Record<VoucherStatus, "default" | "primary" | "success" | "warning" | "error"> = {
   ISSUED: "primary", PARTIALLY_REDEEMED: "warning", REDEEMED: "success", CANCELLED: "default", EXPIRED: "warning",
 };

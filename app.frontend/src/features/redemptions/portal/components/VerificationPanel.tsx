@@ -199,7 +199,7 @@ export default function VerificationPanel({
 
       if (served.fingerprints.length === 0 || served.verificationTicket === null) {
         setScanError(
-          `${subjectName} has no fingerprint on file, so there is nothing to compare against.`,
+          `${subjectName} has no fingerprint on file. Fingerprint verification is not possible.`,
         );
         return;
       }
@@ -237,21 +237,21 @@ export default function VerificationPanel({
     choices.push({
       method: "FINGERPRINT",
       label: `${subjectName}'s fingerprint matched`,
-      hint: "Scan below. This cannot be chosen by hand — it is set by the scanner.",
+      hint: "Use the scanner below. This option is set by the scanner and cannot be selected manually.",
     });
   }
   if (cardAccepted) {
     choices.push({
       method: "NATIONAL_ID",
-      label: `${subjectName} showed their national ID card`,
-      hint: "Check that the photo and the name match the person in front of you.",
+      label: `${subjectName} presented their national ID card`,
+      hint: "Confirm that the photograph and name match the person presenting the card.",
     });
   }
   if (mayOverride) {
     choices.push({
       method: "OVERRIDE",
       label: "Hand over with no second factor",
-      hint: "You are vouching for this hand-over by name. It is recorded and read by the programme office.",
+      hint: "This hand-over is recorded under your name and reviewed by the programme office.",
     });
   }
 
@@ -284,7 +284,7 @@ export default function VerificationPanel({
             color: "text.secondary",
           }}
         >
-          How did you check this is the right person?
+          Identity verification
         </Typography>
         <Chip
           size="small"
@@ -295,7 +295,7 @@ export default function VerificationPanel({
       </Stack>
 
       <Typography sx={{ fontSize: 12.5, color: "text.secondary", mb: 1.5 }}>
-        The voucher number proves the entitlement exists. It does not prove who is collecting it.
+        The voucher number confirms the entitlement. It does not confirm the identity of the person collecting.
       </Typography>
 
       {/* What this person can offer. On screen now, not at Confirm-time. */}
@@ -345,7 +345,7 @@ export default function VerificationPanel({
               disabled={disabled || scanning}
             >
               {scanning
-                ? "Put the finger on the pad…"
+                ? "Place the finger on the scanner…"
                 : matched
                   ? "Scan again"
                   : `Scan ${subjectName}'s finger`}
@@ -365,9 +365,9 @@ export default function VerificationPanel({
 
           {failedScore !== null && (
             <Alert severity="error" sx={{ fontSize: 12.5, mt: 1 }}>
-              <AlertTitle sx={{ fontSize: 12.5, fontWeight: 700 }}>That finger did not match</AlertTitle>
-              A badly placed finger looks exactly like the wrong person, so try once more — flat on
-              the pad, and still. If it will not match, use another check rather than guessing.
+              <AlertTitle sx={{ fontSize: 12.5, fontWeight: 700 }}>Fingerprint did not match</AlertTitle>
+              A poorly placed finger can fail to match. Scan once more with the finger flat and still
+              on the pad. If it still does not match, use another verification method.
               <Box sx={{ mt: 0.5, fontFamily: "monospace", fontSize: 11.5 }}>score {failedScore}</Box>
             </Alert>
           )}
@@ -390,17 +390,17 @@ export default function VerificationPanel({
             : bridgeProblem
               ? bridgeProblem.charAt(0).toLowerCase() + bridgeProblem.slice(1)
               : "no fingerprint scanner is set up on this computer"}
-          . Redeem on the dealer handset app.
+          . Connect a fingerprint scanner to this computer, or process this redemption on the dealer handset app.
           {mayOverride
-            ? " If that is not possible, you can authorise this hand-over below — it will be recorded as an override."
+            ? " If that is not possible, this hand-over may be authorised below and will be recorded as an override."
             : " An administrator can authorise an exception if the beneficiary cannot wait."}
         </Alert>
       )}
 
       {choices.length === 0 ? (
         <Alert severity="warning" sx={{ fontSize: 12.5 }}>
-          There is nothing this screen can check. Redeem on the dealer handset app, where the
-          fingerprint can be scanned.
+          No verification method is available on this screen. Connect a fingerprint scanner to this
+          computer, or process this redemption on the dealer handset app.
         </Alert>
       ) : (
         <RadioGroup
@@ -449,28 +449,28 @@ export default function VerificationPanel({
             fullWidth
             multiline
             minRows={2}
-            label="Why is this going out with nothing checked?"
-            placeholder="e.g. Both hands bandaged after an accident; the group chairperson vouched for him."
+            label="Reason for override"
+            placeholder="e.g. Beneficiary's hands injured; identity confirmed by the group chairperson."
             value={value.note}
             disabled={disabled}
             onChange={(e) => onChange({ ...value, note: e.target.value })}
             error={noteTooShort && value.note.length > 0}
             helperText={
               noteTooShort
-                ? "A sentence, please. This is kept against your name."
-                : "Kept against your name and read by the programme office."
+                ? "Enter at least one full sentence. This is recorded under your name."
+                : "Recorded under your name and reviewed by the programme office."
             }
           />
           <Alert severity="warning" sx={{ fontSize: 12.5 }}>
-            Every override is counted and reviewed. A run of them from one shop is the pattern this
-            record exists to show.
+            Every override is counted and reviewed. Repeated overrides from a single shop are subject
+            to investigation.
           </Alert>
         </Stack>
       )}
 
       {value.method === null && choices.length > 0 && (
         <Typography sx={{ fontSize: 12.5, color: "warning.dark", mt: 1.25, fontWeight: 600 }}>
-          Choose one before you confirm. Nothing is pre-selected on purpose.
+          Select a verification method before confirming.
         </Typography>
       )}
     </Box>

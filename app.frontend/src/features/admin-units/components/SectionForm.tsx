@@ -120,7 +120,7 @@ export default function SectionForm({
         <FormSection
           icon={AgricultureIcon}
           title="Section"
-          description="Leaf of the agricultural-extension tier. Sits under one EPA; pick a district to narrow the EPA list."
+          description="The lowest agricultural extension unit. Each section belongs to one EPA; select a district to narrow the EPA list."
         >
           <FieldGrid cols={2}>
             <FormField label="District" required error={errors.district_id?.message}>
@@ -137,7 +137,7 @@ export default function SectionForm({
                     size="small"
                     isOptionEqualToValue={(o, v) => o.id === v.id}
                     renderInput={(params) => (
-                      <TextField {...params} placeholder="Pick a district" hiddenLabel error={Boolean(errors.district_id)} />
+                      <TextField {...params} placeholder="Select a district" hiddenLabel error={Boolean(errors.district_id)} />
                     )}
                   />
                 )}
@@ -160,7 +160,7 @@ export default function SectionForm({
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        placeholder={districtId ? "Pick an EPA" : "Pick a district first"}
+                        placeholder={districtId ? "Select an EPA" : "Select a district first"}
                         hiddenLabel
                         error={Boolean(errors.epa_id)}
                       />
@@ -181,11 +181,11 @@ export default function SectionForm({
         <FormSection
           icon={LinkIcon}
           title="Villages served"
-          description="Villages in the picked district that this section serves. Type to search — list is large."
+          description="Villages in the selected district that this section serves. Type to search; the list is large."
         >
           {!districtId ? (
             <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-              Pick a district above to load villages.
+              Select a district above to load villages.
             </Typography>
           ) : (
             <Controller

@@ -143,6 +143,6 @@ describe("Fingerprint desk", () => {
   it("says when nobody is waiting", async () => {
     queueOf();
     render(wrap(<FingerprintDeskPage />));
-    expect(await screen.findByText(/nobody is waiting/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no beneficiaries are waiting/i)).toBeInTheDocument();
   });
 });

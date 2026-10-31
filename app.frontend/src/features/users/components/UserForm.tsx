@@ -82,7 +82,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
             setError(key as keyof UserFormValues, { message: messages[0] });
           });
         }
-        setFormError(data?.message ?? "Could not save the user.");
+        setFormError(data?.message ?? "Unable to save the user.");
       } else {
         setFormError("Unexpected error. Please try again.");
       }
@@ -103,7 +103,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
         <FormSection
           icon={AccountCircleIcon}
           title="Identity"
-          description="Who this user is — name shows up everywhere they appear, email is the sign-in handle."
+          description="The user's name is displayed throughout the system; the email address is used to sign in."
         >
           <FieldGrid cols={2}>
             <FormField label="Full name" required error={errors.name?.message}>
@@ -131,7 +131,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
         <FormSection
           icon={CategoryIcon}
           title="Account type"
-          description="What kind of person this account is for. Independent of roles — type classifies the human, roles control what they can do. Most accounts are Internal; pick Dealer for an agro-dealer who needs to be linked to a shop."
+          description="The category of account holder. Account type classifies the user; roles determine what the user can do. Most accounts are Internal; select Agro-dealer for a dealer who must be linked to a shop."
         >
           <Controller
             name="user_type"
@@ -154,13 +154,13 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
                   {
                     value: "DEALER",
                     label: "Agro-dealer",
-                    description: "Shop owner / operator. Linkable to one AgroDealer record; routed to the redemption portal at login.",
+                    description: "Shop owner or operator. Linked to one agro-dealer record; directed to the redemption portal on sign-in.",
                     icon: StoreIcon,
                   },
                   {
                     value: "FARMER",
                     label: "Farmer",
-                    description: "Beneficiary. Reserved — no farmer logins yet.",
+                    description: "Beneficiary. Reserved — farmer sign-in is not yet available.",
                     icon: AgricultureIcon,
                   },
                   {
@@ -178,7 +178,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
         <FormSection
           icon={AdminPanelSettingsIcon}
           title="Roles"
-          description="A user can hold one or many roles. Their effective permissions are the union of every role's grants — independent of the account type above."
+          description="A user may hold one or more roles. Effective permissions are the combined permissions of all assigned roles, independent of the account type."
         >
           <Controller
             name="roles"
@@ -211,7 +211,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
                       {...params}
                       hiddenLabel
                       placeholder={
-                        (field.value ?? []).length === 0 ? "Pick one or more roles" : ""
+                        (field.value ?? []).length === 0 ? "Select one or more roles" : ""
                       }
                       error={Boolean(errors.roles)}
                     />
@@ -228,8 +228,8 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
           title={mode === "create" ? "Initial password" : "Change password"}
           description={
             mode === "create"
-              ? "Set the password the user will sign in with. They can change it themselves later from their profile."
-              : "Leave blank to keep the current password. Otherwise, must be at least 8 characters."
+              ? "Set the password for the user's first sign-in. The user can change it later from their profile."
+              : "Leave blank to keep the current password. A new password must be at least 8 characters."
           }
         >
           <FormField
@@ -327,8 +327,8 @@ function UserFormSidebar({
           </Stack>
           {roles.length === 0 ? (
             <Typography sx={{ fontSize: 12.5, color: "text.disabled" }}>
-              No roles assigned yet. This user will be able to sign in but won't see anything until
-              you give them at least one role.
+              No roles assigned. The user will be able to sign in but will have no access until at
+              least one role is assigned.
             </Typography>
           ) : (
             <Stack gap={1}>
@@ -366,8 +366,8 @@ function UserFormSidebar({
                 lineHeight: 1.4,
               }}
             >
-              Dealer-type account without the <strong>dealer</strong> role — they'll be linkable to
-              a shop but won't be able to redeem until a role with the Redeem vouchers permission
+              Agro-dealer account without the <strong>dealer</strong> role. The account can be linked
+              to a shop but cannot redeem vouchers until a role with the Redeem vouchers permission
               is assigned.
             </Typography>
           )}
@@ -404,8 +404,8 @@ function UserFormSidebar({
             </Typography>
             <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.5 }}>
               {mode === "create"
-                ? "Tell the user to sign in once and immediately change their password from their profile page."
-                : "Permissions flow from role assignments. To grant or revoke a permission, edit it on the role itself in the Roles & Permissions matrix."}
+                ? "Instruct the user to sign in and change their password from the profile page immediately."
+                : "Permissions are derived from role assignments. To grant or revoke a permission, edit the role in the Roles & Permissions matrix."}
             </Typography>
           </Box>
         </Stack>

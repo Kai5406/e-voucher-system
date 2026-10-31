@@ -69,7 +69,7 @@ export default function OperationsDashboard() {
         </ChartCard>
       </Grid>
       <Grid item xs={12} md={6}>
-        <ChartCard title="Validation pipeline" subtitle="Where farmers sit in community validation.">
+        <ChartCard title="Validation pipeline" subtitle="Farmers by community validation status.">
           <BarChart
             series={validationChart.series}
             categories={validationChart.categories}

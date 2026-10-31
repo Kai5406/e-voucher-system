@@ -92,16 +92,16 @@ export default function UnlinkedDealerScreen({ onRetry }: UnlinkedDealerScreenPr
               mt: 0.25,
             }}
           >
-            Your account isn't linked to a dealer shop yet
+            Your account is not yet linked to a dealer shop
           </Typography>
         </Box>
       </Stack>
 
       <Box sx={{ px: 3, py: 2.5 }}>
         <Typography sx={{ fontSize: 14, color: "text.secondary", lineHeight: 1.55 }}>
-          You're signed in as a dealer, but no shop is connected to your account.
-          Until an administrator links your account to your shop, you can sign in but
-          you can't redeem vouchers.
+          You are signed in as a dealer, but no shop is linked to your account.
+          Vouchers cannot be redeemed until an administrator links your account to
+          your shop.
         </Typography>
 
         <Box
@@ -122,13 +122,13 @@ export default function UnlinkedDealerScreen({ onRetry }: UnlinkedDealerScreenPr
               </Typography>
               {isAdmin ? (
                 <Typography sx={{ fontSize: 13, color: "text.secondary", mt: 0.5 }}>
-                  Open the agro-dealer record for this shop, pick your user account
-                  in the <strong>Linked user</strong> field, and save. Then come back
-                  and refresh.
+                  Open the agro-dealer record for this shop, select your user account
+                  in the <strong>Linked user</strong> field, and save. Then return to
+                  this page and refresh.
                 </Typography>
               ) : (
                 <Typography sx={{ fontSize: 13, color: "text.secondary", mt: 0.5 }}>
-                  Contact your programme administrator and ask them to open
+                  Contact your programme administrator and request that they open
                   <strong> Agro-dealers → your shop → Linked user</strong> and select
                   your account. Then refresh this page.
                 </Typography>
@@ -147,10 +147,10 @@ export default function UnlinkedDealerScreen({ onRetry }: UnlinkedDealerScreenPr
               variant="text"
               color="inherit"
               startIcon={<EmailIcon sx={{ fontSize: 16 }} />}
-              href="mailto:?subject=Please%20link%20my%20dealer%20account&body=Hello%2C%20my%20redemption%20portal%20account%20isn%27t%20linked%20to%20my%20shop%20yet.%20Could%20you%20open%20Agro-dealers%20%E2%86%92%20my%20shop%20%E2%86%92%20Linked%20user%20and%20select%20my%20account%3F%20Thanks."
+              href="mailto:?subject=Request%20to%20link%20my%20dealer%20account&body=Hello%2C%20my%20Redemption%20Portal%20account%20is%20not%20yet%20linked%20to%20my%20shop.%20Please%20open%20Agro-dealers%20%E2%86%92%20my%20shop%20%E2%86%92%20Linked%20user%20and%20select%20my%20account.%20Thank%20you."
               sx={{ fontWeight: 600, fontSize: 13 }}
             >
-              Email admin
+              Email administrator
             </Button>
           )}
           {isAdmin && (
@@ -172,7 +172,7 @@ export default function UnlinkedDealerScreen({ onRetry }: UnlinkedDealerScreenPr
             onClick={onRetry}
             sx={{ fontWeight: 600, fontSize: 13 }}
           >
-            I've been linked — refresh
+            Refresh status
           </Button>
         </Stack>
       </Box>

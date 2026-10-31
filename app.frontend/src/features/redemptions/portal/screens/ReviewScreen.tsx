@@ -80,7 +80,7 @@ const STATUS_TONE: Record<
     border: "rgba(0,110,182,0.25)",
   },
   PARTIALLY_REDEEMED: {
-    label: "Partly collected — more to hand over",
+    label: "Partially collected — inputs outstanding",
     bg: "rgba(0,110,182,0.08)",
     fg: "#004f88",
     border: "rgba(0,110,182,0.25)",
@@ -413,7 +413,7 @@ export default function ReviewScreen({
               mb: 1.5,
             }}
           >
-            Package — what to hand over
+            Package — inputs to issue
           </Typography>
           {pkg ? (
             <Stack spacing={1.5}>
@@ -427,8 +427,8 @@ export default function ReviewScreen({
                   {open && (
                     <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
                       {partial
-                        ? "This package can be collected over more than one visit. Untick anything the farmer is not taking today."
-                        : "This package is collected in one visit. Everything below is handed over now."}
+                        ? "This package may be collected over more than one visit. Untick any input the farmer is not collecting today."
+                        : "This package must be collected in a single visit. All inputs below will be issued now."}
                     </Typography>
                   )}
                   {pkg.items.map((item) => {
@@ -491,7 +491,7 @@ export default function ReviewScreen({
                   })}
                   {open && partial && nothingChosen && (
                     <Typography sx={{ fontSize: 12.5, color: "error.main" }}>
-                      Tick at least one input to hand over.
+                      Select at least one input to issue.
                     </Typography>
                   )}
                 </Stack>
@@ -608,7 +608,7 @@ export default function ReviewScreen({
               value="GROUP_LEADER"
               control={<Radio size="small" />}
               disabled={leaders.length === 0}
-              label={<Typography sx={{ fontSize: 13.5 }}>A leader of their group</Typography>}
+              label={<Typography sx={{ fontSize: 13.5 }}>A group office bearer</Typography>}
             />
           </RadioGroup>
           {leaders.length === 0 && (
@@ -634,8 +634,8 @@ export default function ReviewScreen({
                 </Select>
               </FormControl>
               <Alert severity="warning" sx={{ fontSize: 12.5 }}>
-                Check the leader's own ID card. The farmer will be texted the leader's name, so a
-                collection they did not send anyone for can be reported.
+                Verify the group leader's own ID card. The farmer will be notified by SMS of the
+                leader's name, so that any unauthorised collection can be reported.
               </Alert>
             </Stack>
           )}
@@ -673,7 +673,7 @@ export default function ReviewScreen({
           disabled={busy}
           sx={{ fontWeight: 600 }}
         >
-          Look up another
+          Look up another voucher
         </Button>
         <Box sx={{ flex: 1 }} />
         <Button

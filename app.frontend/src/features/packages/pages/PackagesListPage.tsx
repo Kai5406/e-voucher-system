@@ -156,7 +156,7 @@ export default function PackagesListPage() {
                 icon={Inventory2Icon}
                 size="compact"
                 title="No packages match this search"
-                description={`Nothing for "${search}". Try a different name, season, or type.`}
+                description={`No results for "${search}". Try a different name, season, or type.`}
                 primary={{ label: "Clear search", onClick: () => setSearch(""), variant: "outlined" }}
               />
             ) : (
@@ -196,7 +196,7 @@ export default function PackagesListPage() {
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="Delete package"
-        message={`Delete ${toDelete?.name ?? "this package"}? Items will be removed; existing vouchers may break.`}
+        message={`Delete ${toDelete?.name ?? "this package"}? Its items will be removed, and existing vouchers issued against it may become invalid.`}
         confirmLabel="Delete"
         loading={deleting}
         onConfirm={confirmDelete}

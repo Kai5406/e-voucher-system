@@ -78,7 +78,7 @@ export default function SmsLogViewPage() {
       toast.success(await resendSmsLog(log.id));
       await load();
     } catch {
-      toast.error("Could not queue a resend for this message.");
+      toast.error("Unable to queue a resend for this message.");
     } finally {
       setBusy(false);
     }

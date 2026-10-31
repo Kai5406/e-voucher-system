@@ -52,7 +52,7 @@ export default function RegionForm({ mode, defaultValues, submitLabel, onSubmit 
         <FormSection
           icon={PublicIcon}
           title="Region"
-          description="Top-level administrative tier. Malawi has three: North, Central, South."
+          description="Top-level administrative unit. Malawi has three regions: North, Central and South."
         >
           <FieldGrid cols={2}>
             <FormField label="Code" required error={errors.code?.message} hint="Short identifier (e.g. NTH).">

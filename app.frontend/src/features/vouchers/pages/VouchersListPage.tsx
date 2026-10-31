@@ -21,7 +21,7 @@ import { PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES, type PackageTypeTone } from ".
 
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   ISSUED: "Issued",
-  PARTIALLY_REDEEMED: "Partly collected",
+  PARTIALLY_REDEEMED: "Partially redeemed",
   REDEEMED: "Redeemed",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
@@ -45,7 +45,7 @@ const FILTERS: FilterDef[] = [
     label: "Status",
     options: [
       { value: "ISSUED", label: "Issued" },
-      { value: "PARTIALLY_REDEEMED", label: "Partly collected" },
+      { value: "PARTIALLY_REDEEMED", label: "Partially redeemed" },
       { value: "REDEEMED", label: "Redeemed" },
       { value: "CANCELLED", label: "Cancelled" },
       { value: "EXPIRED", label: "Expired" },
@@ -114,7 +114,7 @@ export default function VouchersListPage() {
       setToCancel(null);
       await load();
     } catch {
-      toast.error("Cancel failed.");
+      toast.error("Unable to cancel the voucher.");
     } finally {
       setBusy(false);
     }
@@ -128,7 +128,7 @@ export default function VouchersListPage() {
       setToDelete(null);
       await load();
     } catch {
-      toast.error("Delete failed.");
+      toast.error("Unable to delete the voucher.");
     } finally {
       setBusy(false);
     }
@@ -344,7 +344,7 @@ export default function VouchersListPage() {
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="Delete voucher"
-        message={`Permanently delete voucher ${toDelete?.voucher_code ?? ""}? This bypasses audit history — usually you want Cancel.`}
+        message={`Permanently delete voucher ${toDelete?.voucher_code ?? ""}? This bypasses the audit history; cancelling the voucher is normally the appropriate action.`}
         confirmLabel="Delete"
         loading={busy}
         onConfirm={confirmDelete}

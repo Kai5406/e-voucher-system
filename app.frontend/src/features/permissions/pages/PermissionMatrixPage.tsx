@@ -134,7 +134,7 @@ export default function PermissionMatrixPage() {
       setMatrix(await getMatrix());
       setError(null);
     } catch {
-      setError("Could not load the permission matrix.");
+      setError("Unable to load the permission matrix.");
     } finally {
       setLoading(false);
     }
@@ -175,7 +175,7 @@ export default function PermissionMatrixPage() {
       const message = axios.isAxiosError(err)
         ? (err.response?.data as { message?: string } | undefined)?.message
         : undefined;
-      setError(message ?? "Could not update permission. Please try again.");
+      setError(message ?? "Unable to update permission. Please try again.");
     }
   };
 
@@ -212,7 +212,7 @@ export default function PermissionMatrixPage() {
       const message = axios.isAxiosError(err)
         ? (err.response?.data as { message?: string } | undefined)?.message
         : undefined;
-      setError(message ?? "Could not toggle permission. Please try again.");
+      setError(message ?? "Unable to toggle permission. Please try again.");
     }
   };
 
@@ -256,7 +256,7 @@ export default function PermissionMatrixPage() {
           | { message?: string; errors?: Record<string, string[]> }
           | undefined;
         const first = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;
-        setNewRoleError(first ?? data?.message ?? "Could not create role.");
+        setNewRoleError(first ?? data?.message ?? "Unable to create role.");
       } else {
         setNewRoleError("Unexpected error.");
       }
@@ -299,7 +299,7 @@ export default function PermissionMatrixPage() {
           | { message?: string; errors?: Record<string, string[]> }
           | undefined;
         const first = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;
-        setRenameError(first ?? data?.message ?? "Could not rename role.");
+        setRenameError(first ?? data?.message ?? "Unable to rename role.");
       } else {
         setRenameError("Unexpected error.");
       }
@@ -323,7 +323,7 @@ export default function PermissionMatrixPage() {
       const message = axios.isAxiosError(err)
         ? (err.response?.data as { message?: string } | undefined)?.message
         : undefined;
-      toast.error("Could not delete role.", { description: message });
+      toast.error("Unable to delete role.", { description: message });
       setRoleToDelete(null);
     } finally {
       setDeleting(false);
@@ -360,7 +360,7 @@ export default function PermissionMatrixPage() {
   }
 
   if (!matrix) {
-    return <Typography color="text.secondary">Could not load the permission matrix.</Typography>;
+    return <Typography color="text.secondary">Unable to load the permission matrix.</Typography>;
   }
 
   const { modules, roles } = matrix;
@@ -517,7 +517,7 @@ export default function PermissionMatrixPage() {
                       <Tooltip
                         title={
                           hasUsers
-                            ? `Cannot delete — ${userLabel} still assigned. Reassign them first.`
+                            ? `Cannot delete — ${userLabel} still assigned. Reassign before deleting.`
                             : "Delete role"
                         }
                       >
@@ -612,7 +612,7 @@ export default function PermissionMatrixPage() {
                       fontSize: 13,
                     }}
                   >
-                    No action permissions defined in the catalog yet.
+                    No action permissions are defined in the catalog.
                   </Box>
                 )
               : actions.map((action) => (

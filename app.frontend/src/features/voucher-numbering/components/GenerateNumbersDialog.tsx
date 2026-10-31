@@ -62,13 +62,13 @@ export default function GenerateNumbersDialog({
         setPreview(result.data);
       } else {
         toast.success(
-          `${result.meta.numbered.toLocaleString()} numbers written across ${result.meta.fos} farmer organisation${result.meta.fos === 1 ? "" : "s"}.`,
+          `${result.meta.numbered.toLocaleString()} numbers assigned across ${result.meta.fos} farmer organisation${result.meta.fos === 1 ? "" : "s"}.`,
         );
         reset();
         onDone();
       }
     } catch {
-      toast.error("Could not generate numbers.");
+      toast.error("Unable to generate numbers.");
     } finally {
       setBusy(false);
     }
@@ -93,10 +93,9 @@ export default function GenerateNumbersDialog({
       <DialogContent>
         <Alert severity="info" sx={{ mb: 3 }}>
           <AlertTitle>A number here grants nothing</AlertTitle>
-          It is a label waiting for a person. The line still has to be married
-          to somebody enrolled, and that person still has to be validated,
-          before any voucher exists. A sheet of numbers is not a sheet of
-          entitlements.
+          It is a reference only. The line must still be verified against an
+          enrolled beneficiary, and that beneficiary validated, before any
+          voucher exists. A sheet of numbers is not a list of entitlements.
         </Alert>
 
         <TextField
@@ -109,9 +108,9 @@ export default function GenerateNumbersDialog({
             setPreview(null);
           }}
           disabled={busy}
-          helperText="Leave on 'All' to do every organisation still waiting."
+          helperText="Select 'All' to number every organisation awaiting numbers."
         >
-          <MenuItem value="">All waiting ({fosAwaiting.length})</MenuItem>
+          <MenuItem value="">All awaiting ({fosAwaiting.length})</MenuItem>
           {fosAwaiting.map((code) => (
             <MenuItem key={code} value={code}>
               {code}
@@ -122,7 +121,7 @@ export default function GenerateNumbersDialog({
         {preview && totals && (
           <Stack spacing={2} sx={{ mt: 3 }}>
             <Typography variant="subtitle2">
-              Dry run — nothing has been written
+              Dry run — no changes have been saved
             </Typography>
 
             <Typography variant="body2">
@@ -160,8 +159,8 @@ export default function GenerateNumbersDialog({
             {totals.problems.length > 0 && (
               <Alert severity="warning">
                 <AlertTitle>
-                  {totals.problems.length} thing
-                  {totals.problems.length === 1 ? "" : "s"} to know about
+                  {totals.problems.length} issue
+                  {totals.problems.length === 1 ? "" : "s"} to review
                 </AlertTitle>
                 <Stack component="ul" sx={{ pl: 2, m: 0 }}>
                   {totals.problems.slice(0, 10).map((problem) => (
@@ -180,7 +179,7 @@ export default function GenerateNumbersDialog({
 
             {totals.numbered === 0 && (
               <Alert severity="info">
-                Nothing to number. Every line in this scope already has one.
+                No lines to number. Every line in this scope is already numbered.
               </Alert>
             )}
           </Stack>
@@ -191,7 +190,7 @@ export default function GenerateNumbersDialog({
           Close
         </Button>
         <Button onClick={() => void run(true)} disabled={busy}>
-          {preview ? "Check again" : "Check first (dry run)"}
+          {preview ? "Run dry run again" : "Preview (dry run)"}
         </Button>
         {/* Only offered once a dry run has been seen. */}
         <Button
@@ -199,7 +198,7 @@ export default function GenerateNumbersDialog({
           onClick={() => void run(false)}
           disabled={busy || !preview || (totals?.numbered ?? 0) === 0}
         >
-          Write the numbers
+          Assign numbers
         </Button>
       </DialogActions>
     </Dialog>

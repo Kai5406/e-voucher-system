@@ -174,7 +174,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
         <FormSection
           icon={StoreIcon}
           title="Shop"
-          description="Identity of the agro-dealer business — shop and the human running it."
+          description="Identity of the agro-dealer business — the shop and its owner."
         >
           <FieldGrid cols={2}>
             <FormField label="Shop name" required error={errors.shop_name?.message}>
@@ -201,7 +201,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
         <FormSection
           icon={LocationOnIcon}
           title="Location"
-          description="Dealers sit at the District + EPA level. District-match fraud signals at redemption time compare this against each farmer's district."
+          description="Dealers are registered at District and EPA level. At redemption, this district is compared with each farmer's district to flag possible fraud."
         >
           <DistrictEpaPicker
             value={{
@@ -257,7 +257,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
         <FormSection
           icon={VerifiedIcon}
           title="Device & accreditation"
-          description="How the dealer redeems vouchers, and where they sit in the accreditation flow."
+          description="How the dealer redeems vouchers, and the dealer's current accreditation status."
         >
           <Stack spacing={2.5}>
             <Controller
@@ -541,7 +541,7 @@ function DealerFormSidebar(props: {
             </>
           ) : (
             <Typography sx={{ fontSize: 12, color: "text.disabled" }}>
-              No user linked yet. Dealer won't be able to redeem vouchers until linked.
+              No user linked yet. The dealer cannot redeem vouchers until a user is linked.
             </Typography>
           )}
         </Box>

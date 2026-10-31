@@ -87,7 +87,7 @@ export default function GroupsListPage() {
       setToDelete(null);
       await load();
     } catch {
-      toast.error("Delete failed.");
+      toast.error("Unable to delete the group.");
     } finally {
       setDeleting(false);
     }
@@ -298,7 +298,7 @@ export default function GroupsListPage() {
               <EmptyState
                 icon={GroupsIcon}
                 title="No farmer groups yet"
-                description="Farmer groups are the backbone of the programme — register clubs and cooperatives before adding their members."
+                description="Farmers are registered through their groups. Register clubs and cooperatives before adding their members."
                 primary={
                   canWrite
                     ? { label: "Register first group", onClick: () => navigate("/groups/create") }

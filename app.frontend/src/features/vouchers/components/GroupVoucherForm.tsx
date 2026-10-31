@@ -129,7 +129,7 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
             setError(field as keyof GroupVoucherFormValues, { message: messages[0] });
           });
         }
-        setFormError(data?.message ?? "Could not run the group allocation.");
+        setFormError(data?.message ?? "Unable to run the group allocation.");
       } else {
         setFormError("Unexpected error. Please try again.");
       }
@@ -145,7 +145,7 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
         onCancel={() => navigate("/vouchers")}
         submitting={isSubmitting}
         submitDisabled={!isDirty}
-        bannerHint={groupId && packageId ? "Ready to run" : "Pick a group and a package"}
+        bannerHint={groupId && packageId ? "Ready to run" : "Select a group and a package"}
       >
         {leading}
 
@@ -181,7 +181,7 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
                   loading={groupsLoading}
                   loadingText="Searching…"
                   noOptionsText={
-                    groupSearch.trim() ? "No group matches that search" : "No groups yet"
+                    groupSearch.trim() ? "No group matches that search" : "No groups registered"
                   }
                   renderOption={(props, option) => {
                     const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
@@ -235,7 +235,7 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
         <FormSection
           icon={Inventory2Icon}
           title="Package"
-          description="Only active packages are listed. Every member who receives one gets the same package."
+          description="Only active packages are listed. All members issued a voucher receive the same package."
         >
           <Controller
             control={control}
@@ -276,7 +276,7 @@ export default function GroupVoucherForm({ leading, submitLabel, onSubmit }: Gro
                     <TextField
                       {...params}
                       hiddenLabel
-                      placeholder="Pick a package…"
+                      placeholder="Select a package…"
                       error={Boolean(fieldState.error)}
                     />
                   )}
@@ -336,7 +336,7 @@ function GroupAllocationPreview({
       <Box sx={{ p: 2.5 }}>
         {!group ? (
           <Typography sx={{ fontSize: 12.5, color: "text.disabled" }}>
-            Pick a group above to see how many members this run will consider.
+            Select a group above to see how many members this run will consider.
           </Typography>
         ) : (
           <Stack gap={1.25}>
@@ -407,8 +407,8 @@ function GroupAllocationPreview({
             }}
           >
             <Typography sx={{ fontSize: 12, color: "primary.dark", lineHeight: 1.5 }}>
-              Safe to repeat — a member who already holds this entitlement is skipped, never
-              issued a second voucher.
+              This run may be repeated safely. A member who already holds this entitlement is
+              skipped and is never issued a second voucher.
             </Typography>
           </Box>
         )}

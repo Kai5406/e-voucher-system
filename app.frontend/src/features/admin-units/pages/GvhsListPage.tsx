@@ -130,7 +130,7 @@ export default function GvhsListPage() {
 
   return (
     <>
-      <PageHeader title="GVHs" subtitle="Group Village Heads — customary tier under TAs." />
+      <PageHeader title="GVHs" subtitle="Group Village Heads — customary authorities within Traditional Authorities." />
       <AdminUnitFilters caption={caption}>
         <Autocomplete
           size="small"
@@ -152,7 +152,7 @@ export default function GvhsListPage() {
           sx={{ width: 220, bgcolor: "background.paper" }}
           isOptionEqualToValue={(o, v) => o.id === v.id}
           renderInput={(params) => (
-            <TextField {...params} placeholder={districtId ? "TA" : "Pick district first"} hiddenLabel />
+            <TextField {...params} placeholder={districtId ? "TA" : "Select district first"} hiddenLabel />
           )}
         />
       </AdminUnitFilters>
@@ -179,7 +179,7 @@ export default function GvhsListPage() {
             <EmptyState
               icon={GroupsIcon}
               title="No GVHs yet"
-              description="Group Village Heads each hold many villages — the leaf of the customary tier."
+              description="Each Group Village Head oversees one or more villages."
               primary={canWrite ? { label: "Add GVH", onClick: () => navigate("/admin-units/gvhs/create") } : undefined}
             />
           ),

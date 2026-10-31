@@ -82,7 +82,7 @@ export default function SmsLogListPage() {
       toast.success(await resendSmsLog(row.id));
       await load();
     } catch {
-      toast.error("Could not queue a resend for that message.");
+      toast.error("Unable to queue a resend for this message.");
     } finally {
       setBusy(false);
     }
@@ -233,7 +233,7 @@ export default function SmsLogListPage() {
     <>
       <PageHeader
         title="SMS delivery log"
-        subtitle="What the carrier did with every message — the record that says whether beneficiaries are actually being reached."
+        subtitle="Carrier delivery status for every message sent, confirming whether beneficiaries are being reached."
       />
 
       <CountStrip
@@ -261,8 +261,8 @@ export default function SmsLogListPage() {
               <EmptyState
                 icon={TextsmsIcon}
                 size="compact"
-                title="Nothing matches these filters"
-                description="Try a different delivery status, or clear the search."
+                title="No messages match the current filters"
+                description="Select a different delivery status or clear the search."
                 primary={{
                   label: "Clear all",
                   onClick: () => {
@@ -276,7 +276,7 @@ export default function SmsLogListPage() {
               <EmptyState
                 icon={TextsmsIcon}
                 title="No messages sent yet"
-                description="Once vouchers start going out, every SMS and the carrier's answer to it will be recorded here."
+                description="Each SMS sent and its carrier delivery response will be recorded here once vouchers are issued."
               />
             );
           },

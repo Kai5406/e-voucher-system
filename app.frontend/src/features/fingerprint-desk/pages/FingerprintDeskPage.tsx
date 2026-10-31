@@ -92,7 +92,7 @@ export default function FingerprintDeskPage() {
       setQueueTotal(page.meta.total);
       setQueueError(null);
     } catch (error) {
-      setQueueError(refusal(error, "Could not load the queue."));
+      setQueueError(refusal(error, "Unable to load the queue."));
     } finally {
       setQueueLoading(false);
     }
@@ -129,14 +129,14 @@ export default function FingerprintDeskPage() {
     <Box>
       <PageHeader
         title="Fingerprint desk"
-        subtitle="People the phone verified without fingerprints. Check who they are, then take their fingers on this computer."
+        subtitle="Beneficiaries verified on a handset without fingerprints. Confirm identity, then capture fingerprints on this computer."
         crumbs={[{ label: "Verification" }, { label: "Fingerprint desk" }]}
       />
 
       {!scannerReady && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          No fingerprint scanner is ready on this computer. Plug the scanner in and check that the scanner bridge is
-          running (its icon is by the clock).
+          No fingerprint scanner is ready on this computer. Connect the scanner and confirm that the scanner bridge is
+          running (its icon appears next to the clock).
         </Alert>
       )}
 
@@ -166,7 +166,7 @@ export default function FingerprintDeskPage() {
                 </Box>
               ) : queue.length === 0 ? (
                 <Typography sx={{ fontSize: 13, color: "text.secondary", py: 2 }}>
-                  Nobody is waiting. People appear here a few seconds after a phone sends them.
+                  No beneficiaries are waiting. Beneficiaries appear here a few seconds after a handset submits them.
                 </Typography>
               ) : (
                 <List dense disablePadding>
@@ -202,7 +202,7 @@ export default function FingerprintDeskPage() {
           ) : (
             <Card variant="outlined">
               <CardContent>
-                <Typography sx={{ color: "text.secondary" }}>Choose the person standing at the desk.</Typography>
+                <Typography sx={{ color: "text.secondary" }}>Select the beneficiary present at the desk.</Typography>
               </CardContent>
             </Card>
           )}
@@ -230,7 +230,7 @@ function DeskPerson({
   useEffect(() => {
     fingersOnFile(farmer.id)
       .then(setFingers)
-      .catch((error) => setMessage({ tone: "error", text: refusal(error, "Could not read this person's fingers.") }));
+      .catch((error) => setMessage({ tone: "error", text: refusal(error, "Unable to retrieve the fingerprints on file for this beneficiary.") }));
   }, [farmer.id]);
 
   // A photo on file means the face is the check. With no photo (somebody
@@ -254,7 +254,7 @@ function DeskPerson({
       if (reading.quality < MIN_USABLE_QUALITY) {
         setMessage({
           tone: "warning",
-          text: `That read was too faint (quality ${reading.quality}). Lift the finger, wipe it and the glass, then press flat and firm.`,
+          text: `The capture was too faint (quality ${reading.quality}). Lift the finger, clean the finger and the scanner glass, then press flat and firmly.`,
         });
         return;
       }
@@ -266,7 +266,7 @@ function DeskPerson({
       );
       setMessage({ tone: "success", text: `${FINGER_LABEL[finger] ?? finger} saved (quality ${reading.quality}).` });
     } catch (error) {
-      setMessage({ tone: "error", text: refusal(error, "That finger was not saved.") });
+      setMessage({ tone: "error", text: refusal(error, "The fingerprint was not saved.") });
     } finally {
       setScanning(null);
     }
@@ -293,7 +293,7 @@ function DeskPerson({
             ) : (
               <Box>
                 <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 1 }}>
-                  No photo on file. Ask for their National ID card and type the number from it.
+                  No photo on file. Request the National ID card and enter the number shown on it.
                 </Typography>
                 <TextField
                   size="small"
@@ -303,7 +303,7 @@ function DeskPerson({
                   error={typedId.length >= 8 && check === null}
                   helperText={
                     typedId.length >= 8 && check === null
-                      ? "Not the number on file. Check the card. It may be somebody else."
+                      ? "This is not the number on file. Check the card; it may belong to another person."
                       : " "
                   }
                 />
@@ -311,7 +311,7 @@ function DeskPerson({
             )}
 
             <Typography sx={{ fontWeight: 700, mt: 2, mb: 1 }}>
-              2. Take {fingers ? `${needed} more finger${needed === 1 ? "" : "s"}` : "their fingers"}
+              2. Capture {fingers ? `${needed} more finger${needed === 1 ? "" : "s"}` : "fingerprints"}
             </Typography>
 
             {fingers === null ? (
@@ -345,7 +345,7 @@ function DeskPerson({
 
             {complete && (
               <Alert severity="success" sx={{ mt: 2 }} action={<Button onClick={onDone}>Next person</Button>}>
-                All fingers are on file. They can go.
+                All required fingerprints are on file. The beneficiary may leave the desk.
               </Alert>
             )}
           </Box>

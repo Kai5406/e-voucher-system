@@ -115,11 +115,12 @@ function ErrorPanel({ error, onRetry }: { error: Error; onRetry: () => void }) {
             mb: 0.5,
           }}
         >
-          This page hit a problem
+          This page could not be displayed
         </Typography>
         <Typography sx={{ fontSize: 13.5, color: "text.secondary", mb: 2, lineHeight: 1.6 }}>
-          Nothing you were doing has been lost — the page just failed to draw. Try it again, or go
-          back to the dashboard. If it keeps happening, tell your administrator what you were doing.
+          An error occurred while displaying this page. No data has been lost. Try again, or return
+          to the dashboard. If the problem persists, report it to your administrator with details of
+          the action being performed.
         </Typography>
 
         {/* The message, not the stack: enough for a support call to be useful,

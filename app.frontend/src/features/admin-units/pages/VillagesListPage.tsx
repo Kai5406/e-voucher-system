@@ -138,7 +138,7 @@ export default function VillagesListPage() {
 
   return (
     <>
-      <PageHeader title="Villages" subtitle="Leaves of the customary tier. ~10k rows nationally — filter by district before browsing." />
+      <PageHeader title="Villages" subtitle="The lowest customary unit. Approximately 10,000 villages nationally — filter by district before browsing." />
       <AdminUnitFilters caption={caption}>
         <Autocomplete
           size="small"
@@ -160,7 +160,7 @@ export default function VillagesListPage() {
           sx={{ width: 200, bgcolor: "background.paper" }}
           isOptionEqualToValue={(o, v) => o.id === v.id}
           renderInput={(params) => (
-            <TextField {...params} placeholder={districtId ? "TA" : "Pick district first"} hiddenLabel />
+            <TextField {...params} placeholder={districtId ? "TA" : "Select district first"} hiddenLabel />
           )}
         />
         <Autocomplete
@@ -173,7 +173,7 @@ export default function VillagesListPage() {
           sx={{ width: 200, bgcolor: "background.paper" }}
           isOptionEqualToValue={(o, v) => o.id === v.id}
           renderInput={(params) => (
-            <TextField {...params} placeholder={taId ? "GVH" : "Pick TA first"} hiddenLabel />
+            <TextField {...params} placeholder={taId ? "GVH" : "Select TA first"} hiddenLabel />
           )}
         />
       </AdminUnitFilters>
@@ -200,7 +200,7 @@ export default function VillagesListPage() {
             <EmptyState
               icon={HomeWorkIcon}
               title="No villages yet"
-              description="Villages are where farmers actually live. Sections link to villages via a pivot."
+              description="Villages record where farmers reside. Each village may be linked to one or more sections."
               primary={canWrite ? { label: "Add village", onClick: () => navigate("/admin-units/villages/create") } : undefined}
             />
           ),

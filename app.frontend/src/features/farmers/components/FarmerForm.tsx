@@ -115,9 +115,9 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
             setError(field as keyof FarmerFormValues, { message: messages[0] });
           });
         }
-        setFormError(data?.message ?? "Could not save the farmer.");
+        setFormError(data?.message ?? "Unable to save the farmer.");
       } else {
-        setFormError("Unexpected error. Please try again.");
+        setFormError("An unexpected error occurred. Please try again.");
       }
     }
   };
@@ -137,7 +137,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
         <FormSection
           icon={BadgeIcon}
           title="Identity"
-          description="Who is this farmer? National ID + phone are the two unique handles we use to find them later."
+          description="National ID and phone number are the two unique identifiers used to locate this farmer."
         >
           <FieldGrid cols={2}>
             <Box sx={{ gridColumn: { md: "1 / -1" } }}>
@@ -193,7 +193,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
             <Box sx={{ gridColumn: { md: "1 / -1" } }}>
               <FormField
                 label="Biometric reference"
-                hint="Optional today — capture pipeline still being chosen."
+                hint="Optional."
                 error={errors.biometric_ref?.message}
               >
                 <TextField
@@ -213,7 +213,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
         <FormSection
           icon={GroupsIcon}
           title="Group"
-          description="Every farmer belongs to a registered club or cooperative."
+          description="Every farmer must belong to a registered club or cooperative."
         >
           <Controller
             name="group_id"
@@ -262,7 +262,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
         <FormSection
           icon={LocationOnIcon}
           title="Location"
-          description="Where does this farmer live? District is inherited from the group; pick the customary chain (TA → GVH → Village) and an extension Section. Section is optional — many villages have no pivot row."
+          description="Place of residence. District is inherited from the group; select the TA, GVH and village, and an extension section. Section is optional, as many villages are not linked to a section."
         >
           <LocationCascade
             lockDistrict
@@ -319,7 +319,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
             </FormField>
             <FormField
               label="Farm size (hectares)"
-              hint="Total cultivated land — optional."
+              hint="Total cultivated land (optional)."
               error={errors.farm_size_ha?.message}
             >
               <TextField
@@ -339,8 +339,8 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
               label="SMS language"
               hint={
                 selectedGroup?.language
-                  ? `Leave as "Same as group" to text them in ${SMS_LANGUAGE_LABELS[selectedGroup.language]}, the group's language.`
-                  : "Leave as \"Same as group\" unless this farmer wants their messages in a different language."
+                  ? `Leave as "Same as group" to send messages in ${SMS_LANGUAGE_LABELS[selectedGroup.language]}, the group's language.`
+                  : "Leave as \"Same as group\" unless the farmer requires messages in a different language."
               }
               error={errors.language?.message}
             >
@@ -380,7 +380,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
             </FormField>
             <FormField
               label="Role"
-              hint="Optional — tag a member as the group's chairperson, secretary, or treasurer."
+              hint="Optional. Assign the member as the group's chairperson, secretary or treasurer."
               error={errors.office_role?.message}
             >
               <TextField
@@ -412,7 +412,7 @@ export default function FarmerForm({ mode, defaultValues, submitLabel, onSubmit 
           title="Validation"
           description={
             mode === "create"
-              ? "New registrations default to pending until a community validator reviews."
+              ? "New registrations remain pending until reviewed by a community validator."
               : "Status transitions are recorded in the audit trail."
           }
         >
@@ -499,7 +499,7 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
           {!group ? (
             <Stack alignItems="flex-start" gap={0.75}>
               <Typography sx={{ fontSize: 13, color: "text.disabled" }}>
-                Pick a group above to see its details and remaining capacity.
+                Select a group above to view its details and remaining capacity.
               </Typography>
             </Stack>
           ) : (
@@ -579,11 +579,11 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
           </Box>
           <Box sx={{ lineHeight: 1.4 }}>
             <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: "text.primary" }}>
-              Why we collect this
+              Purpose of this data
             </Typography>
             <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.5 }}>
-              Demographic data drives reach reports for IFAD / SAPP II monitoring. Validation status
-              gates voucher allocation downstream.
+              Demographic data supports outreach reporting for IFAD / SAPP II monitoring. Validation
+              status determines eligibility for voucher allocation.
             </Typography>
           </Box>
         </Stack>

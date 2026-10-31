@@ -307,7 +307,7 @@ export default function FarmersListPage() {
 
   return (
     <>
-      <PageHeader title="Farmers" subtitle="Beneficiaries registered under farmer groups." />
+      <PageHeader title="Farmers" subtitle="Beneficiaries verified under farmer groups." />
 
       <Box
         sx={{
@@ -430,8 +430,8 @@ export default function FarmersListPage() {
               <EmptyState
                 icon={PersonIcon}
                 size="compact"
-                title="No farmers match the current filters"
-                description="Try clearing a filter or adjusting your search."
+                title="No beneficiaries match the current filters"
+                description="Clear a filter or adjust the search."
                 primary={{
                   label: "Clear all",
                   onClick: () => {
@@ -444,11 +444,11 @@ export default function FarmersListPage() {
             ) : (
               <EmptyState
                 icon={PersonIcon}
-                title="No farmers registered yet"
-                description="Farmers belong to groups. Register the first one to start building your beneficiary roster."
+                title="No beneficiaries verified yet"
+                description="Beneficiaries belong to farmer groups. Add the first beneficiary to begin building the register."
                 primary={
                   canWrite
-                    ? { label: "Register first farmer", onClick: () => navigate("/farmers/create") }
+                    ? { label: "Add first beneficiary", onClick: () => navigate("/farmers/create") }
                     : undefined
                 }
                 secondary={
@@ -467,7 +467,7 @@ export default function FarmersListPage() {
               <>
                 <ExportButton
                   onExport={() => exportFarmersCsv({ search: search.trim() || undefined, ...filters })}
-                  successMessage="Farmers exported. Check your downloads."
+                  successMessage="Farmers exported. The file is in your downloads folder."
                 />
                 {canWrite && (
                   <Button

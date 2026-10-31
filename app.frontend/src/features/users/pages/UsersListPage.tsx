@@ -267,7 +267,7 @@ export default function UsersListPage() {
               <EmptyState
                 icon={PersonIcon}
                 title="No users yet"
-                description="Create users and assign them one or more roles. Their effective permissions are the union of every role they hold."
+                description="Create users and assign one or more roles. Effective permissions are the combined permissions of all assigned roles."
                 primary={
                   canWrite
                     ? { label: "Create first user", onClick: () => navigate("/users/create") }

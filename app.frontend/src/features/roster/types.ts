@@ -70,9 +70,9 @@ export interface RosterProgress {
 }
 
 export const MATCH_STATE_LABELS: Record<RosterMatchState, string> = {
-  UNMATCHED: "Not yet found",
-  MATCHED: "Found",
-  DISCARDED: "Set aside",
+  UNMATCHED: "Not verified",
+  MATCHED: "Verified",
+  DISCARDED: "Excluded",
 };
 
 /**

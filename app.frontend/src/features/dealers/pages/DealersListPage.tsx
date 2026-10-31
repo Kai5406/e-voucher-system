@@ -100,7 +100,7 @@ export default function DealersListPage() {
       setToDelete(null);
       await load();
     } catch {
-      toast.error("Delete failed.");
+      toast.error("Unable to delete the dealer.");
     } finally {
       setDeleting(false);
     }

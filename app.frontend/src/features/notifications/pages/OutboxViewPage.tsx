@@ -76,7 +76,7 @@ export default function OutboxViewPage() {
       toast.success(await action());
       await load();
     } catch {
-      toast.error("That action did not go through. Please try again.");
+      toast.error("The action could not be completed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -163,8 +163,8 @@ export default function OutboxViewPage() {
                 Message
               </Typography>
               <Typography sx={{ fontSize: 12.5, color: "text.secondary", mb: 2 }}>
-                Rendered from the template as it stands right now — the outbox stores the
-                variables, not the prose, so a wording fix reaches messages still in the queue.
+                Rendered from the current template. The outbox stores the variables rather than the
+                message text, so template wording changes also apply to messages still queued.
               </Typography>
 
               {message.rendered_error ? (
@@ -238,26 +238,25 @@ export default function OutboxViewPage() {
             >
               <Typography sx={{ fontSize: 13, fontWeight: 700, mb: 0.5 }}>
                 {message.state === "UNREACHABLE"
-                  ? "Nobody was reachable at this address"
+                  ? "The recipient address is not valid"
                   : message.state === "EXHAUSTED"
-                    ? "Out of retries — this needs a human"
+                    ? "All retry attempts used — manual action required"
                     : message.state === "STALE"
-                      ? "Too old to send, so it was not sent"
+                      ? "Expired before sending — not sent"
                       : "Last attempt failed"}
               </Typography>
               <Typography sx={{ fontSize: 13 }}>{message.error}</Typography>
               {message.state === "UNREACHABLE" && (
                 <Typography sx={{ fontSize: 13, mt: 1 }}>
-                  The message below was never sent. Whoever this was for still believes nothing
-                  was issued to them — correct the number on their record, then re-issue.
+                  This message was not sent, and the recipient has not been notified of the issue.
+                  Correct the phone number on the recipient's record, then re-issue.
                 </Typography>
               )}
               {message.state === "STALE" && (
                 <Typography sx={{ fontSize: 13, mt: 1 }}>
-                  This was queued while SMS was switched off, and by the time it could have gone
-                  out it was no longer true enough to send. Retrying is not offered: it would
-                  deliver a message whose moment has passed. If it still matters, cause the event
-                  again.
+                  This message was queued while SMS delivery was disabled and was no longer current
+                  by the time it could be sent. Retrying is not offered because the content is out of
+                  date. If notification is still required, trigger the originating event again.
                 </Typography>
               )}
             </Alert>
@@ -311,7 +310,7 @@ export default function OutboxViewPage() {
       <ConfirmDialog
         open={confirmCancel}
         title="Cancel this message?"
-        message={`${message.template_code} to ${message.recipient} will never be sent. You can queue a fresh copy afterwards if you change your mind.`}
+        message={`${message.template_code} to ${message.recipient} will not be sent. A new copy may be queued afterwards if required.`}
         confirmLabel="Cancel message"
         loading={busy}
         onClose={() => setConfirmCancel(false)}

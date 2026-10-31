@@ -130,7 +130,7 @@ export default function ReportsIndexPage() {
     <>
       <PageHeader
         title="Reports"
-        subtitle="A short library of focused reports. Each one answers a single question and exports cleanly to CSV."
+        subtitle="Programme reports. Each report addresses a single question and can be exported to CSV."
       />
 
       <Stack spacing={3}>

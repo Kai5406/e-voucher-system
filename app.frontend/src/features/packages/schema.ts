@@ -32,12 +32,12 @@ export function packageSchema() {
         z.object({
           input_name: z.string().min(1, "Required").max(120),
           unit: z.string().min(1, "Required").max(20),
-          quantity: z.number().min(0.01, "Min 0.01").max(100000),
+          quantity: z.number().min(0.01, "Minimum 0.01").max(100000),
         }),
       )
       .min(1, "Add at least one item"),
   }).refine((values) => values.type !== "COMBO" || values.covers.length >= 2, {
-    message: "A combo covers at least two of fertilizer, seeds and pesticides",
+    message: "A combo must cover at least two of fertilizer, seeds and pesticides",
     path: ["covers"],
   });
 }

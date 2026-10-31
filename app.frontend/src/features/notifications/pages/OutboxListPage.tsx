@@ -37,7 +37,7 @@ const STATE_TILES: { key: OutboxState; label: string; tone: CountItem["tone"] }[
   // Last, and amber rather than red: the system made this call on purpose.
   // It earns a tile because the count is the honest answer to "has SMS been
   // off?", which nothing else on this page states.
-  { key: "STALE", label: "Too old to send", tone: "warning" },
+  { key: "STALE", label: "Expired before sending", tone: "warning" },
 ];
 
 function when(value: string | null): string {
@@ -102,7 +102,7 @@ export default function OutboxListPage() {
       toast.success(await action());
       await load();
     } catch {
-      toast.error("That action did not go through. Please try again.");
+      toast.error("The action could not be completed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -114,7 +114,7 @@ export default function OutboxListPage() {
         label: tile.label,
         value: stats.by_state[tile.key] ?? 0,
         tone: tile.tone,
-        hint: tile.key === "UNREACHABLE" ? "Fix the record" : undefined,
+        hint: tile.key === "UNREACHABLE" ? "Record requires correction" : undefined,
       }))
     : [];
 
@@ -180,7 +180,7 @@ export default function OutboxListPage() {
     },
     {
       field: "attempts",
-      headerName: "Tries",
+      headerName: "Attempts",
       width: 80,
       align: "right",
       headerAlign: "right",
@@ -273,7 +273,7 @@ export default function OutboxListPage() {
     <>
       <PageHeader
         title="Outbox"
-        subtitle="Every message the platform has queued, with its delivery attempts and the controls to recover a failure."
+        subtitle="All queued messages, with delivery attempts and controls for recovering failed messages."
         actions={
           retryable > 0 && can("notifications.resend") ? (
             <Button
@@ -306,17 +306,17 @@ export default function OutboxListPage() {
               onClick={() => setState("UNREACHABLE")}
               disabled={state === "UNREACHABLE"}
             >
-              Show them
+              Show messages
             </Button>
           }
         >
           <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
             {stats.unreachable} {stats.unreachable === 1 ? "message" : "messages"} could not be
-            addressed
+            delivered
           </Typography>
           <Typography sx={{ fontSize: 12.5 }}>
-            These beneficiaries were issued something but never told, because their record has no
-            usable phone number. Correct the number on the farmer, then re-issue.
+            These beneficiaries were not notified because their records have no valid phone number.
+            Correct the phone number on the farmer record, then re-issue.
           </Typography>
         </Alert>
       )}
@@ -342,8 +342,8 @@ export default function OutboxListPage() {
               <EmptyState
                 icon={OutboxIcon}
                 size="compact"
-                title="Nothing matches these filters"
-                description="Try a different state, or clear the search."
+                title="No messages match the current filters"
+                description="Select a different state or clear the search."
                 primary={{
                   label: "Clear all",
                   onClick: () => {
@@ -357,7 +357,7 @@ export default function OutboxListPage() {
               <EmptyState
                 icon={OutboxIcon}
                 title="The outbox is empty"
-                description="Messages appear here the moment a voucher is issued, redeemed, or a sign-in code goes out. Nothing has been queued yet."
+                description="Messages are listed here when a voucher is issued or redeemed, or when a sign-in code is sent. No messages have been queued."
               />
             );
           },
@@ -384,7 +384,7 @@ export default function OutboxListPage() {
         title="Cancel this message?"
         message={
           cancelling
-            ? `${cancelling.template_code} to ${cancelling.recipient} will never be sent. This cannot be undone, though you can queue a fresh copy afterwards.`
+            ? `${cancelling.template_code} to ${cancelling.recipient} will not be sent. This action cannot be undone; a new copy may be queued afterwards.`
             : ""
         }
         confirmLabel="Cancel message"

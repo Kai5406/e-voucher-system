@@ -102,7 +102,7 @@ export default function IdentityCheckPage() {
       setBridge(await scannerStatus());
     } catch (error) {
       setBridge(null);
-      setBridgeProblem(error instanceof BridgeError ? error.message : "Could not reach the scanner software.");
+      setBridgeProblem(error instanceof BridgeError ? error.message : "Unable to reach the scanner software.");
     } finally {
       if (!quiet) setCheckingBridge(false);
     }
@@ -217,7 +217,7 @@ export default function IdentityCheckPage() {
     <Box>
       <PageHeader
         title="Identity check"
-        subtitle="Type a National ID, then confirm the person with their fingerprint on this computer."
+        subtitle="Enter a National ID, then confirm the beneficiary's identity by fingerprint on this computer."
         crumbs={[{ label: "Redemption" }, { label: "Identity check" }]}
         actions={
           <Button
@@ -243,7 +243,7 @@ export default function IdentityCheckPage() {
             {checkingBridge ? (
               <Stack direction="row" alignItems="center" gap={0.75}>
                 <CircularProgress size={13} />
-                <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>Looking…</Typography>
+                <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>Checking…</Typography>
               </Stack>
             ) : scannerReady ? (
               <>
@@ -294,7 +294,7 @@ export default function IdentityCheckPage() {
                   mb: 1.5,
                 }}
               >
-                Step 1 — who do they say they are?
+                Step 1 — claimed identity
               </Typography>
 
               <Stack spacing={1.5}>
@@ -320,7 +320,7 @@ export default function IdentityCheckPage() {
                   value={finger}
                   disabled={looking || scanning}
                   onChange={(e) => setFinger(e.target.value)}
-                  helperText="Leave this alone to accept any finger they have on file."
+                  helperText="Leave blank to accept any finger on file."
                 >
                   <MenuItem value="">Any finger on file</MenuItem>
                   {Object.keys(FINGER_CODE).map((key) => (
@@ -336,7 +336,7 @@ export default function IdentityCheckPage() {
                   onClick={() => void find()}
                   disabled={looking || scanning || nationalId.trim().length === 0}
                 >
-                  {looking ? "Looking…" : "Find beneficiary"}
+                  {looking ? "Searching…" : "Find beneficiary"}
                 </Button>
               </Stack>
 
@@ -347,7 +347,7 @@ export default function IdentityCheckPage() {
               )}
 
               <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 1.75 }}>
-                Every lookup is recorded against your name, whether it finds anybody or not.
+                Every lookup is recorded against your account, whether or not a beneficiary is found.
               </Typography>
             </CardContent>
           </Card>
@@ -368,12 +368,12 @@ export default function IdentityCheckPage() {
                   mb: 1.5,
                 }}
               >
-                Step 2 — prove it is really them
+                Step 2 — fingerprint verification
               </Typography>
 
               {!lookup ? (
                 <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-                  Find a beneficiary first. Nothing is fetched until you do.
+                  Find a beneficiary first. No data is retrieved until a lookup is made.
                 </Typography>
               ) : (
                 <>
@@ -414,8 +414,8 @@ export default function IdentityCheckPage() {
 
                   {lookup.fingerprints.length === 0 ? (
                     <Alert severity="warning" sx={{ fontSize: 12.5 }}>
-                      This beneficiary has never been enrolled, so there is nothing to compare a
-                      finger against. Check them another way — this is not evidence against them.
+                      No fingerprints have been enrolled for this beneficiary, so there is nothing to
+                      compare against. Verify identity by another means; this is not evidence against them.
                     </Alert>
                   ) : (
                     <>
@@ -433,12 +433,12 @@ export default function IdentityCheckPage() {
                         onClick={() => void scan()}
                         disabled={scanning || !scannerReady}
                       >
-                        {scanning ? "Put the finger on the pad…" : "Scan finger and compare"}
+                        {scanning ? "Place the finger on the scanner…" : "Scan finger and compare"}
                       </Button>
 
                       {!scannerReady && (
                         <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 1 }}>
-                          The scanner above has to be ready first.
+                          The scanner above must be ready first.
                         </Typography>
                       )}
                     </>
@@ -476,8 +476,8 @@ export default function IdentityCheckPage() {
                           <>
                             The finger on the pad is not one of the{" "}
                             {result.compared === 1 ? "fingerprint" : `${result.compared} fingerprints`}{" "}
-                            on file for this National ID. A bad placement looks the same as the
-                            wrong person — try once more before concluding anything.
+                            on file for this National ID. Poor finger placement gives the same result
+                            as a different person; try once more before concluding anything.
                           </>
                         )}
 
@@ -512,8 +512,8 @@ export default function IdentityCheckPage() {
                             {lookup.verificationTicket}
                           </Typography>
                           <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.5 }}>
-                            This is what a redemption would quote to say the check really happened,
-                            and when. It is not needed for this trial.
+                            A redemption quotes this ticket as proof that the check took place, and
+                            when. It is not required for this trial.
                           </Typography>
                         </Box>
                       )}
@@ -528,10 +528,9 @@ export default function IdentityCheckPage() {
 
       <Alert severity="info" sx={{ fontSize: 12.5, mt: 2 }}>
         <AlertTitle sx={{ fontWeight: 700, fontSize: 13 }}>What this proves, and what it does not</AlertTitle>
-        A match proves the finger belongs to whoever enrolled under that National ID. It does not
-        prove the enrolment was honest, and it says nothing about what this person is entitled to.
-        The fingerprint read here never leaves this computer — only the stored templates travel, in
-        the other direction.
+        A match proves the finger belongs to the person enrolled under that National ID. It does not
+        prove that the enrolment was valid, and it does not establish entitlement. The fingerprint read
+        here never leaves this computer; only the stored templates are transferred, to this computer.
       </Alert>
     </Box>
   );

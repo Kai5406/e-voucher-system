@@ -62,7 +62,7 @@ export default function PrintSheetDialog({
     try {
       setPreview(await previewSheet(code));
     } catch {
-      setError("Could not read this FO's sheet.");
+      setError("Unable to load the sheet for this FO.");
       setPreview(null);
     } finally {
       setLoading(false);
@@ -88,7 +88,7 @@ export default function PrintSheetDialog({
       onPrinted();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not print the sheet.");
+      setError(err instanceof Error ? err.message : "Unable to print the sheet.");
     } finally {
       setPrinting(false);
     }
@@ -131,7 +131,7 @@ export default function PrintSheetDialog({
               <Chip
                 size="small"
                 variant="outlined"
-                label={`${preview.data.totals.lines_total} on PMU's list`}
+                label={`${preview.data.totals.lines_total} on the PMU list`}
                 sx={{ fontSize: 11, height: 22, fontWeight: 600 }}
               />
               <Chip
@@ -145,7 +145,7 @@ export default function PrintSheetDialog({
                   size="small"
                   color="warning"
                   variant="outlined"
-                  label={`${preview.data.totals.lines_unnumbered} with no number`}
+                  label={`${preview.data.totals.lines_unnumbered} without a number`}
                   sx={{ fontSize: 11, height: 22, fontWeight: 600 }}
                 />
               )}
@@ -163,24 +163,26 @@ export default function PrintSheetDialog({
                 This sheet is a list of live voucher numbers
               </AlertTitle>
               It is watermarked and stamped with a print reference, your name and
-              the time. The counter must still check a fingerprint or a national ID
-              card before anything is handed over — the sheet says so on its own
-              face. Counters must check: {preview.meta.verification_policy_label}.
+              the time of printing. As stated on the sheet, the counter must still
+              verify the beneficiary by fingerprint or national ID card before any
+              inputs are issued. Required verification:{" "}
+              {preview.meta.verification_policy_label}.
             </Alert>
 
             {preview.data.totals.lines_unnumbered > 0 && (
               <Alert severity="info" sx={{ fontSize: 12.5 }}>
                 <strong>{preview.data.totals.lines_unnumbered}</strong> of these
                 beneficiaries have no number yet. They are printed at the end of
-                the sheet rather than left off it, so nobody is missed — but there
-                is nothing to hand them until numbers are generated.
+                the sheet rather than left off it, so that no beneficiary is
+                omitted, but no inputs can be issued to them until numbers are
+                generated.
               </Alert>
             )}
 
             {!preview.meta.printable && (
               <Alert severity="error" sx={{ fontSize: 12.5 }}>
-                Nobody in this FO has a voucher number, so the sheet would print an
-                empty column. Generate numbers for this FO first.
+                No beneficiary in this FO has a voucher number, so the sheet would
+                print an empty column. Generate numbers for this FO first.
               </Alert>
             )}
 
@@ -188,8 +190,8 @@ export default function PrintSheetDialog({
               <Alert severity="warning" sx={{ fontSize: 12.5 }}>
                 This FO has been printed <strong>{priorPrints.length}</strong>{" "}
                 {priorPrints.length === 1 ? "time" : "times"} already. Each sheet
-                carries the same numbers and a different reference, so the old
-                copies still work. Collect them in if you can.
+                carries the same numbers and a different reference, so earlier
+                copies remain valid. Retrieve earlier copies where possible.
               </Alert>
             )}
 
@@ -211,9 +213,9 @@ export default function PrintSheetDialog({
                   <TableHead>
                     <TableRow>
                       <TableCell>Reference</TableCell>
-                      <TableCell>Print</TableCell>
-                      <TableCell>By</TableCell>
-                      <TableCell>When</TableCell>
+                      <TableCell>Print no.</TableCell>
+                      <TableCell>Printed by</TableCell>
+                      <TableCell>Printed at</TableCell>
                       <TableCell>Reason</TableCell>
                     </TableRow>
                   </TableHead>
@@ -241,16 +243,16 @@ export default function PrintSheetDialog({
               fullWidth
               multiline
               minRows={2}
-              label={isReprint ? "Why is this being printed again?" : "Reason (optional)"}
-              placeholder="e.g. The chairperson lost the first copy in the rain."
+              label={isReprint ? "Reason for reprint" : "Reason (optional)"}
+              placeholder="e.g. Original sheet damaged."
               value={note}
               disabled={printing}
               onChange={(e) => setNote(e.target.value)}
               error={noteTooShort && note.length > 0}
               helperText={
                 isReprint
-                  ? "A sentence, please. It is printed on the sheet and kept with the record."
-                  : "Printed on the sheet and kept with the record."
+                  ? "Enter at least one full sentence. The reason is printed on the sheet and recorded."
+                  : "Printed on the sheet and recorded."
               }
             />
 

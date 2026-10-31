@@ -57,7 +57,7 @@ export default function VoucherSheetsPage() {
       setFos(index.data);
       setPrints(history);
     } catch {
-      toast.error("Could not load the voucher sheets.");
+      toast.error("Unable to load the voucher sheets.");
     } finally {
       setLoading(false);
     }
@@ -81,22 +81,22 @@ export default function VoucherSheetsPage() {
     <Box>
       <PageHeader
         title="Voucher sheets"
-        subtitle="One printable sheet per farmer organisation — the paper backup for telling a beneficiary their voucher number."
+        subtitle="One printable sheet per farmer organisation, used as the paper channel for informing beneficiaries of their voucher numbers."
       />
 
       {/* Said once, at the top. The sheet is not an authorisation. */}
       <Alert severity="info" sx={{ mb: 2.5, fontSize: 12.5 }}>
         A sheet carries live voucher numbers. Every print is watermarked, stamped
         with a reference and recorded against the person who printed it. A number
-        on the sheet proves the entitlement exists — it never proves who is
-        collecting it, and the counter must still check a fingerprint or an ID
-        card.
+        on the sheet confirms the entitlement; it never proves who is collecting
+        it, and the counter must still verify the beneficiary by fingerprint or
+        national ID card.
       </Alert>
 
       {fos.length === 0 ? (
         <EmptyState
           title="No farmer organisations on the roster"
-          description="Import PMU's beneficiary list first. Sheets are built from the roster, one per FO."
+          description="Import the beneficiary list first. Sheets are generated from the roster, one per FO."
         />
       ) : (
         <Card variant="outlined" sx={{ mb: 2.5 }}>
@@ -119,8 +119,8 @@ export default function VoucherSheetsPage() {
               <TableHead>
                 <TableRow>
                   <TableCell>FO</TableCell>
-                  <TableCell align="right">On PMU&rsquo;s list</TableCell>
-                  <TableCell align="right">With a number</TableCell>
+                  <TableCell align="right">On PMU list</TableCell>
+                  <TableCell align="right">Numbered</TableCell>
                   <TableCell align="right">Prints</TableCell>
                   <TableCell>Last printed</TableCell>
                   <TableCell align="right" />
@@ -166,7 +166,7 @@ export default function VoucherSheetsPage() {
                           !mayPrint
                             ? "You do not have permission to print a voucher sheet."
                             : !fo.printable
-                              ? "Nobody in this FO has a voucher number yet. Generate numbers first — Vouchers → Numbering."
+                              ? "No beneficiary in this FO has a voucher number yet. Generate numbers first under Vouchers → Numbering."
                               : ""
                         }
                       >
@@ -195,16 +195,16 @@ export default function VoucherSheetsPage() {
       <Card variant="outlined">
         <CardContent>
           <Typography sx={{ fontSize: 14, fontWeight: 700, mb: 0.5 }}>
-            Sheets that have been printed
+            Print history
           </Typography>
           <Typography sx={{ fontSize: 12.5, color: "text.secondary", mb: 1.5 }}>
-            A sheet found somewhere it should not be names its own print reference.
-            This is where that reference leads.
+            Every printed sheet carries a unique print reference. A sheet found
+            outside its intended use can be traced to its record below.
           </Typography>
 
           {prints.length === 0 ? (
             <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
-              Nothing has been printed yet.
+              No sheets have been printed.
             </Typography>
           ) : (
             <Table size="small">
@@ -212,11 +212,11 @@ export default function VoucherSheetsPage() {
                 <TableRow>
                   <TableCell>Reference</TableCell>
                   <TableCell>FO</TableCell>
-                  <TableCell align="right">Print</TableCell>
+                  <TableCell align="right">Print no.</TableCell>
                   <TableCell align="right">Numbers</TableCell>
                   <TableCell>Range</TableCell>
-                  <TableCell>By</TableCell>
-                  <TableCell>When</TableCell>
+                  <TableCell>Printed by</TableCell>
+                  <TableCell>Printed at</TableCell>
                   <TableCell>Reason</TableCell>
                 </TableRow>
               </TableHead>
@@ -264,7 +264,7 @@ export default function VoucherSheetsPage() {
         mayPrint={mayPrint}
         onClose={() => setPrintingFo(null)}
         onPrinted={() => {
-          toast.success("Sheet printed. The print is recorded.");
+          toast.success("Sheet printed and recorded.");
           void load();
         }}
       />

@@ -62,7 +62,7 @@ export default function DistrictForm({ mode, defaultValues, submitLabel, onSubmi
         <FormSection
           icon={LocationCityIcon}
           title="District"
-          description="An agricultural district under a region. Vote codes match the Ministry of Finance line — splits like LLE/LLW share their parent vote."
+          description="An agricultural district within a region. Vote codes correspond to the Ministry of Finance vote line; split districts such as LLE/LLW share their parent vote."
         >
           <FieldGrid cols={2}>
             <Box sx={{ gridColumn: { md: "1 / -1" } }}>
@@ -82,7 +82,7 @@ export default function DistrictForm({ mode, defaultValues, submitLabel, onSubmi
                       renderInput={(params) => (
                         <TextField
                           {...params}
-                          placeholder="Pick a region"
+                          placeholder="Select a region"
                           hiddenLabel
                           error={Boolean(errors.region_id)}
                         />

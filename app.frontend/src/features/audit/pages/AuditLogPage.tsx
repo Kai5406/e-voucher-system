@@ -244,7 +244,7 @@ export default function AuditLogPage() {
       setRows(res.data);
       setRowCount(res.meta.total);
     } catch {
-      setLoadError("Could not load the audit trail. Please retry.");
+      setLoadError("Unable to load the audit trail. Please retry.");
     } finally {
       setLoading(false);
     }
@@ -507,7 +507,7 @@ export default function AuditLogPage() {
     <>
       <PageHeader
         title="Audit log"
-        subtitle="Every consequential action across the programme — who did what, when, on what, and from where. Click a row to inspect the full record."
+        subtitle="All significant actions across the programme: who performed each action, when, on which record, and from where. Select a row to view the full record."
         actions={
           canExport ? (
             <ExportButton
@@ -521,7 +521,7 @@ export default function AuditLogPage() {
       <Stack direction="row" gap={0.75} alignItems="center" sx={{ mb: 1.5 }}>
         <LockIcon sx={{ fontSize: 13, color: "text.disabled" }} />
         <Typography sx={{ fontSize: 11.5, fontStyle: "italic", color: "text.disabled" }}>
-          Read-only record — entries cannot be edited or deleted by anyone.
+          Read-only record — entries cannot be edited or deleted.
         </Typography>
       </Stack>
 
@@ -695,7 +695,7 @@ export default function AuditLogPage() {
                 <EmptyState
                   icon={ErrorOutlineIcon}
                   size="compact"
-                  title="Couldn't load the audit trail"
+                  title="Unable to load the audit trail"
                   description={loadError}
                   primary={{ label: "Retry", onClick: () => void load(), variant: "outlined" }}
                 />
@@ -709,7 +709,7 @@ export default function AuditLogPage() {
                 description={
                   hasAny
                     ? "Try clearing a filter or widening the time range."
-                    : "Once people sign in, register farmers, allocate vouchers, or change roles, the audit trail will appear here."
+                    : "Actions such as sign-ins, farmer registrations, voucher allocations and role changes will be recorded here."
                 }
                 primary={hasAny ? { label: "Clear filters", onClick: clearAll, variant: "outlined" } : undefined}
               />

@@ -16,11 +16,11 @@ export interface UserFormValues {
 export function userSchema(mode: "create" | "edit") {
   return z.object({
     name: z.string().min(1, "Name is required").max(255),
-    email: z.string().min(1, "Email is required").email("Enter a valid email"),
+    email: z.string().min(1, "Email is required").email("Enter a valid email address"),
     user_type: z.enum(USER_TYPES as [UserType, ...UserType[]], {
-      message: "Pick a user type",
+      message: "Select a user type",
     }),
-    roles: z.array(z.string()).min(1, "Pick at least one role"),
+    roles: z.array(z.string()).min(1, "Select at least one role"),
     password:
       mode === "create"
         ? z.string().min(8, "At least 8 characters")

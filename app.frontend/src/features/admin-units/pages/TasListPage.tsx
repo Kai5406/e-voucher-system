@@ -121,7 +121,7 @@ export default function TasListPage() {
 
   return (
     <>
-      <PageHeader title="Traditional Authorities" subtitle="Customary leadership tier under a district." />
+      <PageHeader title="Traditional Authorities" subtitle="Customary authorities within each district." />
       <AdminUnitFilters caption={caption}>
         <Autocomplete
           size="small"
@@ -157,7 +157,7 @@ export default function TasListPage() {
             <EmptyState
               icon={AccountBalanceIcon}
               title="No TAs yet"
-              description="TAs sit between district and Group Village Heads in the customary tier."
+              description="Traditional Authorities are organised under districts, and Group Village Heads under Traditional Authorities."
               primary={canWrite ? { label: "Add TA", onClick: () => navigate("/admin-units/tas/create") } : undefined}
             />
           ),

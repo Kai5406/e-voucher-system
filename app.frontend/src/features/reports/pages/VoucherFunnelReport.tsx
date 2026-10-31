@@ -146,7 +146,7 @@ export default function VoucherFunnelReport() {
   const headline =
     top > 0
       ? `${fmt(top)} farmers entered the funnel — ${fmt(final)} reached redemption (${conversion}% end-to-end).`
-      : `No registered farmers yet — the funnel is empty.`;
+      : `No farmers registered yet.`;
   const subhead =
     packageType || seasonId
       ? `Filtered${seasonId ? ` to ${filters.seasons.find((s) => s.id === seasonId)?.name ?? "season"}` : ""}${packageType ? ` · ${packageType.toLowerCase()} package only` : ""}.`

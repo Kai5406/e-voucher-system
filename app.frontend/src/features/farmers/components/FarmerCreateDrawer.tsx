@@ -135,9 +135,9 @@ export default function FarmerCreateDrawer({
             setError(field as keyof FarmerFormValues, { message: messages[0] });
           });
         }
-        setFormError(data?.message ?? "Could not register the farmer.");
+        setFormError(data?.message ?? "Unable to register the farmer.");
       } else {
-        setFormError("Unexpected error. Please try again.");
+        setFormError("An unexpected error occurred. Please try again.");
       }
     }
   };
@@ -336,7 +336,7 @@ export default function FarmerCreateDrawer({
         {isFull && (
           <Alert severity="warning" sx={{ borderRadius: 1.5 }}>
             This group has reached its capacity ({group.max_members} members). Increase the
-            cap from the group edit page before adding more.
+            limit on the group edit page before adding more members.
           </Alert>
         )}
         {formError && (
@@ -348,7 +348,7 @@ export default function FarmerCreateDrawer({
         <FormSection
           icon={GroupsIcon}
           title="Identity"
-          description="Name, national ID, phone. Biometric optional."
+          description="Name, national ID and phone. Biometric reference is optional."
         >
           <FieldGrid cols={1}>
             <FormField label="Full name" required error={errors.full_name?.message}>
@@ -409,7 +409,7 @@ export default function FarmerCreateDrawer({
           <FieldGrid cols={1}>
             <FormField
               label="Biometric reference"
-              hint="Optional today — capture pipeline still being chosen."
+              hint="Optional."
               error={errors.biometric_ref?.message}
             >
               <TextField
@@ -428,7 +428,7 @@ export default function FarmerCreateDrawer({
         <FormSection
           icon={GroupsIcon}
           title="Demographics"
-          description="Age, household, farm size, disability — all M&E disaggregators."
+          description="Age, household size, farm size and disability, used for M&E reporting."
         >
           <FieldGrid cols={3}>
             <FormField label="Age" required error={errors.age?.message}>
@@ -494,7 +494,7 @@ export default function FarmerCreateDrawer({
         <FormSection
           icon={LocationOnIcon}
           title="Location"
-          description="District is inherited from the group. Pick the customary chain (TA → GVH → Village) and an extension Section. Section is optional when the village has no pivot row."
+          description="District is inherited from the group. Select the TA, GVH and village, and an extension section. Section is optional where the village is not linked to a section."
         >
           <LocationCascade
             lockDistrict
@@ -523,7 +523,7 @@ export default function FarmerCreateDrawer({
         <FormSection
           icon={StarIcon}
           title="Role (optional)"
-          description="Tag this farmer as the group's chairperson, secretary, or treasurer. Only one member can hold each role."
+          description="Assign this farmer as the group's chairperson, secretary or treasurer. Each role can be held by only one member."
         >
           <FieldGrid cols={1}>
             <FormField label="Role" error={errors.office_role?.message}>
@@ -581,10 +581,10 @@ export default function FarmerCreateDrawer({
       >
         <Typography sx={{ fontSize: 12, color: "text.secondary", flex: 1 }}>
           {isFull
-            ? "Capacity reached — close and increase the cap to add more."
+            ? "Capacity reached. Close this panel and increase the group limit to add more members."
             : recentlyAdded.length > 0
-            ? "Tip: form will reset after each save so you can keep going."
-            : "Tip: fields reset on save — register members one after another."}
+            ? "The form resets after each save, ready for the next member."
+            : "The form resets after each save so members can be registered in sequence."}
         </Typography>
         <Button color="inherit" onClick={onClose} sx={{ flexShrink: 0 }}>
           Done

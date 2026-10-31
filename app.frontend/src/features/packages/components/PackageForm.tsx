@@ -173,7 +173,7 @@ export default function PackageForm({
                       <TextField
                         {...params}
                         hiddenLabel
-                        placeholder="Pick a season…"
+                        placeholder="Select a season…"
                         error={Boolean(errors.season_id)}
                       />
                     )}
@@ -225,7 +225,7 @@ export default function PackageForm({
                     required
                     hint={
                       itemsFrozen
-                        ? "Frozen with the type: vouchers have been issued against it."
+                        ? "Cannot be changed: vouchers have been issued against this package."
                         : "Tick every entitlement this package fills. A farmer holding it cannot be issued those separately."
                     }
                     error={errors.covers?.message}

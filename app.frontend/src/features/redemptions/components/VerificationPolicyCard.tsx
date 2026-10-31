@@ -79,8 +79,8 @@ export default function VerificationPolicyCard() {
       const message =
         err && typeof err === "object" && "response" in err
           ? ((err as { response?: { data?: { message?: string } } }).response?.data?.message ??
-            "Could not change the policy.")
-          : "Could not change the policy.";
+            "Unable to change the policy.")
+          : "Unable to change the policy.";
       setError(message);
     } finally {
       setSaving(false);
@@ -154,12 +154,12 @@ export default function VerificationPolicyCard() {
       </Box>
 
       <Dialog open={open} onClose={() => !saving && setOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>What must a counter check?</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Redemption verification policy</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
             <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-              This changes the next hand-over, not past ones. Every redemption keeps a copy of the
-              rule that was in force on its day.
+              This change applies to future redemptions only. Each redemption records the policy
+              in force at the time it was made.
             </Typography>
 
             <RadioGroup value={choice} onChange={(_, v) => setChoice(v as VerificationPolicy)}>
@@ -184,15 +184,16 @@ export default function VerificationPolicyCard() {
             {choice === "BIOMETRIC" && wouldExclude > 0 && (
               <Alert severity="warning" sx={{ fontSize: 12.5 }}>
                 <strong>{wouldExclude}</strong> validated beneficiaries have no fingerprint on file.
-                Under this rule every one of them needs a written override to collect — one dealer's
-                word instead of an ID card. Enrol them first if you can.
+                Under this policy, each of them will require a written override to collect, which
+                relies on the dealer's declaration rather than an identity document. Enrol their
+                fingerprints first where possible.
               </Alert>
             )}
 
             {choice === "BIOMETRIC" && (
               <Alert severity="info" sx={{ fontSize: 12.5 }}>
-                A fingerprint cannot be scanned in a web browser. Under this rule, redemption has to
-                happen on the dealer handset app.
+                Under this policy, every redemption needs a fingerprint match: on the dealer handset app,
+                or at a computer with a fingerprint scanner and the scanner bridge installed.
               </Alert>
             )}
 
@@ -201,11 +202,11 @@ export default function VerificationPolicyCard() {
               fullWidth
               multiline
               minRows={2}
-              label="Why is this changing?"
+              label="Reason for change"
               placeholder="e.g. Enrolment reached 96% in both districts; PMU approved on 1 November."
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              helperText="Kept with the change. Somebody will ask in six months who tightened it and why."
+              helperText="Recorded in the audit trail with this change."
             />
 
             {error && <Alert severity="error">{error}</Alert>}
@@ -222,7 +223,7 @@ export default function VerificationPolicyCard() {
             startIcon={saving ? <CircularProgress size={14} color="inherit" /> : undefined}
             sx={{ fontWeight: 700 }}
           >
-            {saving ? "Saving…" : "Change the rule"}
+            {saving ? "Saving…" : "Apply policy"}
           </Button>
         </DialogActions>
       </Dialog>

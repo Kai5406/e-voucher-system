@@ -68,7 +68,7 @@ export async function lookupByNationalId(
 /** The server's own sentence, which is usually better than anything invented here. */
 export function lookupErrorMessage(err: unknown): string {
   if (!err || typeof err !== "object" || !("response" in err)) {
-    return "Could not reach the server.";
+    return "Unable to reach the server.";
   }
 
   const response = (err as { response?: { status?: number; data?: { message?: string } } }).response;
@@ -77,14 +77,14 @@ export function lookupErrorMessage(err: unknown): string {
     return response.data?.message ?? "No beneficiary was found for that National ID.";
   }
   if (response?.status === 422) {
-    return response.data?.message ?? "That National ID does not look right.";
+    return response.data?.message ?? "The National ID is not in a valid format.";
   }
   if (response?.status === 429) {
-    return "Too many lookups in a short time. Wait a minute and try again.";
+    return "Too many lookups in a short period. Wait one minute and try again.";
   }
   if (response?.status === 403) {
     return "You do not have permission to look up a beneficiary's fingerprint.";
   }
 
-  return response?.data?.message ?? "Could not look that National ID up.";
+  return response?.data?.message ?? "Unable to look up that National ID.";
 }

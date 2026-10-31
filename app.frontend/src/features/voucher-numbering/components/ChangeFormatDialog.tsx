@@ -57,7 +57,7 @@ export default function ChangeFormatDialog({
       toast.success(result.meta.message);
       onDone();
     } catch {
-      toast.error("Could not change the format.");
+      toast.error("Unable to change the format.");
     } finally {
       setSaving(false);
     }
@@ -88,10 +88,10 @@ export default function ChangeFormatDialog({
                     <Stack>
                       <Typography variant="body1">
                         {format.label}
-                        {format.value === current && " (in use now)"}
+                        {format.value === current && " (current)"}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        Looks like {format.example}
+                        Example: {format.example}
                       </Typography>
                     </Stack>
                   }
@@ -102,8 +102,8 @@ export default function ChangeFormatDialog({
                   sx={{ pl: 4 }}
                 >
                   {format.guessable
-                    ? "Can be guessed from another number. Can be printed before anybody is enrolled."
-                    : "Cannot be guessed. Cannot be printed in advance — the number does not exist until the voucher does."}
+                    ? "Predictable from another number. Can be printed before beneficiaries are enrolled."
+                    : "Not predictable. Cannot be printed in advance — the number is created only when the voucher is issued."}
                 </Typography>
               </Stack>
             ))}
@@ -112,21 +112,21 @@ export default function ChangeFormatDialog({
 
         {selected?.guessable && changed && (
           <Alert severity="warning" sx={{ mt: 3 }}>
-            <AlertTitle>The counter must check the person</AlertTitle>
-            Once numbers run in order, the number alone is not proof of anything
-            — whoever holds the paper can read off the next one. A fingerprint
-            or ID check at redemption stops being optional.
+            <AlertTitle>The counter must verify the person</AlertTitle>
+            When numbers are issued in sequence, a number alone proves nothing,
+            as the holder of a sheet can infer the next number. Fingerprint or
+            National ID verification at redemption becomes mandatory.
           </Alert>
         )}
 
         <Alert severity="info" sx={{ mt: 2 }}>
-          Vouchers already issued <strong>do not change</strong>. No printed
-          sheet becomes wrong because of this. Renumbering what already exists
-          is a separate, deliberate step.
+          Vouchers already issued <strong>do not change</strong>. Printed
+          sheets are not affected. Renumbering existing vouchers is a separate
+          step.
         </Alert>
 
         <TextField
-          label="Why (optional)"
+          label="Reason (optional)"
           placeholder="e.g. PMU instruction of 24 October"
           fullWidth
           multiline
@@ -134,7 +134,7 @@ export default function ChangeFormatDialog({
           value={note}
           onChange={(event) => setNote(event.target.value)}
           sx={{ mt: 3 }}
-          helperText="Recorded against the change. Somebody will ask in six months."
+          helperText="Recorded in the audit trail with this change."
         />
       </DialogContent>
       <DialogActions>

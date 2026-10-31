@@ -72,7 +72,7 @@ export default function GvhForm({ mode, defaultValues, submitLabel, onSubmit }: 
         <FormSection
           icon={GroupsIcon}
           title="Group Village Head"
-          description="Customary tier under a Traditional Authority. Pick the district first to narrow the TA list."
+          description="Customary authority within a Traditional Authority. Select the district first to narrow the TA list."
         >
           <FieldGrid cols={2}>
             <FormField label="District" required error={errors.district_id?.message}>
@@ -89,7 +89,7 @@ export default function GvhForm({ mode, defaultValues, submitLabel, onSubmit }: 
                     size="small"
                     isOptionEqualToValue={(o, v) => o.id === v.id}
                     renderInput={(params) => (
-                      <TextField {...params} placeholder="Pick a district" hiddenLabel error={Boolean(errors.district_id)} />
+                      <TextField {...params} placeholder="Select a district" hiddenLabel error={Boolean(errors.district_id)} />
                     )}
                   />
                 )}
@@ -112,7 +112,7 @@ export default function GvhForm({ mode, defaultValues, submitLabel, onSubmit }: 
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        placeholder={districtId ? "Pick a TA" : "Pick a district first"}
+                        placeholder={districtId ? "Select a TA" : "Select a district first"}
                         hiddenLabel
                         error={Boolean(errors.ta_id)}
                       />

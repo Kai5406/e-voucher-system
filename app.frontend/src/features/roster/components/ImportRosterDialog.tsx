@@ -110,7 +110,7 @@ export default function ImportRosterDialog({
           setFailure(
             error instanceof Error
               ? error.message
-              : "Lost track of the import. Check the import history.",
+              : "Unable to retrieve the import status. Check the import history.",
           );
         }
       }, 1500);
@@ -135,7 +135,7 @@ export default function ImportRosterDialog({
         setBusy(false);
         setUploadPercent(null);
         setFailure(
-          error instanceof Error ? error.message : "The upload was refused.",
+          error instanceof Error ? error.message : "The upload was rejected.",
         );
       }
     },
@@ -155,17 +155,17 @@ export default function ImportRosterDialog({
       fullWidth
     >
       <DialogTitle sx={{ fontSize: 16, fontWeight: 700 }}>
-        Load PMU's beneficiary list
+        Import beneficiary list
       </DialogTitle>
 
       <DialogContent dividers>
         <Stack spacing={2}>
           <Alert severity="info" variant="outlined">
-            <AlertTitle sx={{ fontSize: 13.5 }}>Do a dry run first</AlertTitle>
+            <AlertTitle sx={{ fontSize: 13.5 }}>Run a dry run first</AlertTitle>
             <Typography sx={{ fontSize: 12.5, lineHeight: 1.6 }}>
-              A dry run does everything a real load does and then undoes
-              itself, so what you see afterwards is exactly what a real load
-              would produce. Nothing is written until you press Commit.
+              A dry run performs every step of an import and then rolls back
+              all changes, so the results shown are exactly what an import
+              would produce. No data is saved until Commit is selected.
             </Typography>
           </Alert>
 
@@ -176,7 +176,7 @@ export default function ImportRosterDialog({
               startIcon={<UploadFileIcon />}
               disabled={busy}
             >
-              {file ? "Choose a different file" : "Choose the spreadsheet"}
+              {file ? "Select a different file" : "Select the spreadsheet"}
               <input
                 hidden
                 type="file"
@@ -196,15 +196,15 @@ export default function ImportRosterDialog({
               </Typography>
             )}
             <Typography sx={{ fontSize: 11.5, mt: 0.75, color: "text.secondary" }}>
-              .xlsx or .csv. An old .xls will be refused — open it in Excel and
-              use “Save As” to make an .xlsx.
+              .xlsx or .csv. Legacy .xls files are not accepted; open the file
+              in Excel and use “Save As” to save it as .xlsx.
             </Typography>
           </Box>
 
           {uploadPercent !== null && (
             <Box>
               <Typography sx={{ fontSize: 12, mb: 0.5 }}>
-                Sending the file… {uploadPercent}%
+                Uploading file… {uploadPercent}%
               </Typography>
               <LinearProgress variant="determinate" value={uploadPercent} />
             </Box>
@@ -213,7 +213,7 @@ export default function ImportRosterDialog({
           {batch && !batch.is_final && (
             <Box>
               <Typography sx={{ fontSize: 12.5, mb: 0.5 }}>
-                {batch.mode === "dry_run" ? "Dry run" : "Loading"} ·{" "}
+                {batch.mode === "dry_run" ? "Dry run" : "Importing"} ·{" "}
                 {batch.status_label}
                 {batch.total_rows
                   ? ` · ${(batch.processed_rows ?? 0).toLocaleString()} of ${batch.total_rows.toLocaleString()} rows`
@@ -233,7 +233,7 @@ export default function ImportRosterDialog({
           {batch?.failure_message && (
             <Alert severity="error" variant="outlined">
               <AlertTitle sx={{ fontSize: 13.5 }}>
-                The import stopped
+                The import was stopped
               </AlertTitle>
               <Typography sx={{ fontSize: 12.5 }}>
                 {batch.failure_message}
@@ -312,7 +312,7 @@ function Outcome({
   return (
     <Alert severity={committed ? "success" : "info"} variant="outlined">
       <AlertTitle sx={{ fontSize: 13.5 }}>
-        {committed ? "Loaded" : "Dry run finished — nothing was written"}
+        {committed ? "Import complete" : "Dry run complete. No data was saved."}
       </AlertTitle>
       <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1, mb: 1 }}>
         <Chip
@@ -329,7 +329,7 @@ function Outcome({
           <Chip
             size="small"
             color="warning"
-            label={`${batch.warning_count.toLocaleString()} to look at`}
+            label={`${batch.warning_count.toLocaleString()} for review`}
           />
         )}
       </Stack>
@@ -340,15 +340,15 @@ function Outcome({
 
 /** Human labels for the importer's tally keys. */
 const TALLY_LABELS: Record<string, string> = {
-  blank_name: "no name given",
+  blank_name: "no name provided",
   missing_national_id: "no national ID",
   malformed_national_id: "national ID not 8 characters",
-  unusable_gender: "gender not readable",
-  unresolved_district: "district did not resolve",
-  unresolved_epa: "EPA did not resolve",
-  unresolved_section: "section did not resolve",
-  repeated_national_id: "national ID shared with somebody else",
-  repeated_serial: "serial shared with somebody else",
+  unusable_gender: "gender not recognised",
+  unresolved_district: "district not resolved",
+  unresolved_epa: "EPA not resolved",
+  unresolved_section: "section not resolved",
+  repeated_national_id: "national ID shared with another record",
+  repeated_serial: "serial shared with another record",
   sheets: "sheets read",
   farmer_organisations: "farmer organisations",
 };
@@ -396,11 +396,11 @@ function Worklist({
   return (
     <Box>
       <Typography sx={{ fontSize: 13.5, fontWeight: 700, mb: 0.5 }}>
-        Rows to go and ask about ({total.toLocaleString()})
+        Rows requiring follow-up ({total.toLocaleString()})
       </Typography>
       <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 1 }}>
-        Every one of these was kept. Nothing was dropped and nothing was
-        corrected — the original value stays on the row as evidence.
+        All of these rows were retained. No rows were removed or corrected;
+        the original value is preserved on each row for reference.
       </Typography>
 
       <Box
@@ -437,7 +437,7 @@ function Worklist({
             target="_blank"
             rel="noreferrer"
           >
-            Download them all as a spreadsheet
+            Download all as a spreadsheet
           </Link>
           .
         </Typography>

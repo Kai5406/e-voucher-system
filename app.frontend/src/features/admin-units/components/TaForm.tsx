@@ -55,7 +55,7 @@ export default function TaForm({ mode, defaultValues, submitLabel, onSubmit }: T
         <FormSection
           icon={AccountBalanceIcon}
           title="Traditional Authority"
-          description="Customary leadership tier under a district. Has many Group Village Heads."
+          description="Customary authority within a district. Each Traditional Authority has one or more Group Village Heads."
         >
           <FieldGrid cols={2}>
             <Box sx={{ gridColumn: { md: "1 / -1" } }}>
@@ -75,7 +75,7 @@ export default function TaForm({ mode, defaultValues, submitLabel, onSubmit }: T
                       renderInput={(params) => (
                         <TextField
                           {...params}
-                          placeholder="Pick a district"
+                          placeholder="Select a district"
                           hiddenLabel
                           error={Boolean(errors.district_id)}
                         />

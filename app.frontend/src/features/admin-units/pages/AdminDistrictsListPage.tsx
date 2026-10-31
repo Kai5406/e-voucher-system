@@ -153,7 +153,7 @@ export default function AdminDistrictsListPage() {
     <>
       <PageHeader
         title="Districts"
-        subtitle="Agricultural districts (BLK, LLE, LLW, DAE, DAW, MZN, MZS). FK target for groups and dealers."
+        subtitle="Agricultural districts (BLK, LLE, LLW, DAE, DAW, MZN, MZS). Each group and dealer is assigned to a district."
       />
       <AdminUnitFilters caption={caption}>
         <Autocomplete
@@ -196,7 +196,7 @@ export default function AdminDistrictsListPage() {
               <EmptyState
                 icon={LocationCityIcon}
                 title="No districts yet"
-                description="Districts are the FK target for every group and dealer in the system."
+                description="Districts are referenced by every group and dealer in the system."
                 primary={
                   canWrite
                     ? { label: "Add district", onClick: () => navigate("/admin-units/districts/create") }

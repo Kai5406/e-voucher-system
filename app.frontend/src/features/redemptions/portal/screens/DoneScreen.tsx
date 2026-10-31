@@ -121,7 +121,7 @@ export default function DoneScreen({
             and confirm receipt.{" "}
             {complete
               ? "The voucher is now marked as redeemed."
-              : "The voucher stays open for what is still owed."}
+              : "The voucher remains open for the outstanding inputs."}
           </Typography>
         </Stack>
       </Box>
@@ -191,7 +191,7 @@ export default function DoneScreen({
                   mb: 0.75,
                 }}
               >
-                {handOver ? "Handed over now" : "Items"}
+                {handOver ? "Issued in this transaction" : "Items"}
               </Typography>
               <Stack spacing={0.5}>
                 {(handOver ? handedOver : pkg.items).map((item, i) => (
@@ -223,7 +223,7 @@ export default function DoneScreen({
                       mb: 0.75,
                     }}
                   >
-                    Still to collect
+                    Outstanding
                   </Typography>
                   <Stack spacing={0.5}>
                     {stillOwed.map((item) => (
@@ -250,7 +250,7 @@ export default function DoneScreen({
               and so an override is visible to the person it was used on. */}
           {handOver?.verification && (
             <ReceiptRow
-              label="Identified by"
+              label="Verification"
               value={
                 <Box sx={{ textAlign: "right" }}>
                   <Box sx={{ color: handOver.verification.overridden ? "warning.dark" : undefined }}>

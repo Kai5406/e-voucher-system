@@ -183,9 +183,9 @@ export default function FarmerViewPage() {
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const data = err.response?.data as { message?: string; errors?: Record<string, string[]> } | undefined;
-        setActionError(data?.message ?? "Could not change validation status.");
+        setActionError(data?.message ?? "Unable to change the validation status.");
       } else {
-        setActionError("Unexpected error.");
+        setActionError("An unexpected error occurred.");
       }
     } finally {
       setBusy(false);
@@ -272,7 +272,7 @@ export default function FarmerViewPage() {
                   <Typography>
                     {farmer.sms_language_label}
                     <Box component="span" sx={{ color: "text.secondary", fontSize: 12 }}>
-                      {farmer.language ? " · their own choice" : " · same as the group"}
+                      {farmer.language ? " · selected by the farmer" : " · inherited from the group"}
                     </Box>
                   </Typography>
                 </Field>

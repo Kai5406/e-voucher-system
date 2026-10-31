@@ -130,7 +130,7 @@ export default function RegionsListPage() {
     <>
       <PageHeader
         title="Regions"
-        subtitle="Top of the admin tree — North, Central, South. Districts roll up here."
+        subtitle="Top-level administrative units — North, Central and South. Each district belongs to a region."
       />
       <ResourceTable
         rows={rows}
@@ -149,14 +149,14 @@ export default function RegionsListPage() {
                 icon={PublicIcon}
                 size="compact"
                 title="No regions match this search"
-                description={`Nothing for "${search}". Try a different name or code.`}
+                description={`No results for "${search}". Try a different name or code.`}
                 primary={{ label: "Clear search", onClick: () => setSearch(""), variant: "outlined" }}
               />
             ) : (
               <EmptyState
                 icon={PublicIcon}
                 title="No regions yet"
-                description="Add the country's regions. Districts and the rest of the admin tree hang off here."
+                description="Add the country's regions. Districts and all other administrative units are organised under them."
                 primary={
                   canWrite
                     ? { label: "Add region", onClick: () => navigate("/admin-units/regions/create") }

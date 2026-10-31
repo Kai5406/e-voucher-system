@@ -60,10 +60,10 @@ describe("TwoFactorCard", () => {
     renderCard();
 
     await waitFor(() =>
-      expect(screen.getByText(/only written to the server log/i)).toBeInTheDocument(),
+      expect(screen.getByText(/written to the server log only/i)).toBeInTheDocument(),
     );
-    expect(screen.getByText(/Email · not set up on this server/i)).toBeInTheDocument();
-    expect(screen.getByText(/SMS · not set up on this server/i)).toBeInTheDocument();
+    expect(screen.getByText(/Email · not configured on this server/i)).toBeInTheDocument();
+    expect(screen.getByText(/SMS · not configured on this server/i)).toBeInTheDocument();
   });
 
   it("does not warn once a mail transport is configured", async () => {
@@ -76,7 +76,7 @@ describe("TwoFactorCard", () => {
     await waitFor(() =>
       expect(screen.getByText(/Email · available/i)).toBeInTheDocument(),
     );
-    expect(screen.queryByText(/only written to the server log/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/written to the server log only/i)).not.toBeInTheDocument();
   });
 
   it("offers setup when the authenticator is off", async () => {
@@ -107,7 +107,7 @@ describe("TwoFactorCard", () => {
     // Running out silently means losing the phone becomes an administrator's
     // problem, and the administrator may be the person locked out.
     await waitFor(() =>
-      expect(screen.getByText(/nearly out of recovery codes/i)).toBeInTheDocument(),
+      expect(screen.getByText(/few recovery codes remain/i)).toBeInTheDocument(),
     );
   });
 });

@@ -177,7 +177,7 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
         <FormSection
           icon={LocationOnIcon}
           title="Location"
-          description="Groups sit at the District + EPA level. The granular customary chain (TA → GVH → Village) is captured per farmer at registration."
+          description="Groups are registered at District and EPA level. Each farmer's customary location (TA → GVH → Village) is recorded at registration."
         >
           <DistrictEpaPicker
             value={{
@@ -283,7 +283,7 @@ function GroupFormSidebar(props: {
           <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
             <Typography sx={{ fontSize: 11.5, color: "text.secondary", lineHeight: 1.5 }}>
               Chairperson, secretary and treasurer are designated from the group's own
-              members — register the members first, then tag each one's role.
+              members — register the members first, then assign each office-bearer role.
             </Typography>
           </Box>
         </Box>

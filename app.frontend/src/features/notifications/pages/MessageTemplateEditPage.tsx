@@ -145,13 +145,13 @@ export default function MessageTemplateEditPage() {
       });
       apply(saved);
       toast.success("Template saved.", {
-        description: `${saved.label} now sends with your wording.`,
+        description: `${saved.label} will now be sent with the updated wording.`,
       });
     } catch (err) {
       const response = (err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } })
         .response?.data;
       const first = response?.errors ? Object.values(response.errors)[0]?.[0] : undefined;
-      setError(first ?? response?.message ?? "Could not save the template.");
+      setError(first ?? response?.message ?? "Unable to save the template.");
     } finally {
       setSaving(false);
     }
@@ -162,9 +162,9 @@ export default function MessageTemplateEditPage() {
     setSaving(true);
     try {
       apply(await resetMessageTemplate(template.id));
-      toast.success("Restored the wording this trigger shipped with.");
+      toast.success("Default wording restored.");
     } catch {
-      toast.error("Could not reset the template.");
+      toast.error("Unable to reset the template.");
     } finally {
       setSaving(false);
       setConfirmReset(false);
@@ -195,8 +195,8 @@ export default function MessageTemplateEditPage() {
             Variables
           </Typography>
           <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 1.5 }}>
-            Click one to drop it in at the cursor. These are the only values this trigger
-            supplies.
+            Click a variable to insert it at the cursor. Only these values are supplied by this
+            trigger.
           </Typography>
           <Stack spacing={1}>
             {template.variables.map((variable) => (
@@ -249,7 +249,7 @@ export default function MessageTemplateEditPage() {
             {previewing && <CircularProgress size={13} thickness={5} />}
           </Stack>
           <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 1.5 }}>
-            Rendered with sample values — this is what a beneficiary reads.
+            Rendered with sample values, as the recipient will see it.
           </Typography>
 
           <Box
@@ -291,14 +291,14 @@ export default function MessageTemplateEditPage() {
 
           {segments > 1 && (
             <Typography sx={{ mt: 1.25, fontSize: 11.5, color: "warning.dark", lineHeight: 1.5 }}>
-              Billed as {segments} messages per recipient. At national volume that is{" "}
-              {segments}× the SMS budget for this trigger.
+              Billed as {segments} messages per recipient. At national volume this is{" "}
+              {segments}× the SMS cost for this trigger.
             </Typography>
           )}
           {encoding === "UCS-2" && (
             <Typography sx={{ mt: 1, fontSize: 11.5, color: "warning.dark", lineHeight: 1.5 }}>
-              A character outside the GSM-7 alphabet dropped this to 70 characters per segment —
-              usually a curly quote or dash pasted from a word processor.
+              A character outside the GSM-7 alphabet has reduced the limit to 70 characters per
+              segment. This is usually a curly quotation mark or dash pasted from a word processor.
             </Typography>
           )}
         </CardContent>
@@ -333,8 +333,8 @@ export default function MessageTemplateEditPage() {
 
       {!editable && (
         <Alert severity="info" sx={{ mb: 2 }}>
-          You can read this template but not change it. Editing message wording needs the
-          “Edit message templates” permission.
+          This template is read-only. Editing message wording requires the “Edit message
+          templates” permission.
         </Alert>
       )}
 
@@ -347,7 +347,7 @@ export default function MessageTemplateEditPage() {
           submitDisabled={!editable || !dirty || unknown.length > 0}
           bannerHint={
             unknown.length > 0
-              ? "Unknown variable — fix before saving"
+              ? "Unknown variable — correct before saving"
               : dirty
                 ? "Unsaved changes"
                 : undefined
@@ -370,7 +370,7 @@ export default function MessageTemplateEditPage() {
             {supportsEmail && (
               <FormField
                 label="Email subject"
-                hint="Used only when this message goes out by email."
+                hint="Used only when this message is sent by email."
               >
                 <TextField
                   value={subject}
@@ -387,7 +387,7 @@ export default function MessageTemplateEditPage() {
             <FormField
               label="Body"
               required
-              hint={`Placeholders use braces, e.g. {${template.variables[0]?.name ?? "variable"}}. Anything else is sent literally.`}
+              hint={`Placeholders use braces, e.g. {${template.variables[0]?.name ?? "variable"}}. All other text is sent as written.`}
             >
               <TextField
                 value={body}
@@ -406,7 +406,7 @@ export default function MessageTemplateEditPage() {
             {unknown.length > 0 && (
               <Alert severity="error">
                 <Typography sx={{ fontSize: 13, fontWeight: 700, mb: 0.5 }}>
-                  {unknown.length === 1 ? "This variable" : "These variables"} will never be
+                  {unknown.length === 1 ? "This variable" : "These variables"} will not be
                   filled in
                 </Typography>
                 <Typography sx={{ fontSize: 13 }}>
@@ -421,9 +421,8 @@ export default function MessageTemplateEditPage() {
             {unused.length > 0 && (
               <Alert severity="warning">
                 <Typography sx={{ fontSize: 13 }}>
-                  Not used: {unused.map((name) => `{${name}}`).join(", ")}. That may be
-                  deliberate — dropping a variable saves characters — but check you did not lose
-                  one by accident.
+                  Not used: {unused.map((name) => `{${name}}`).join(", ")}. Omitting a variable
+                  reduces message length; confirm that the omission is intended.
                 </Typography>
               </Alert>
             )}
@@ -442,8 +441,8 @@ export default function MessageTemplateEditPage() {
                 <Box>
                   <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>Active</Typography>
                   <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                    Turning this off stops the message going out at all — the trigger still
-                    fires, but nothing reaches the recipient.
+                    When disabled, this message is not sent. The trigger still fires, but no
+                    message reaches the recipient.
                   </Typography>
                 </Box>
               }
@@ -455,7 +454,7 @@ export default function MessageTemplateEditPage() {
       <ConfirmDialog
         open={confirmReset}
         title="Restore the default wording?"
-        message="Your edits to this template will be replaced by the text it shipped with. This cannot be undone."
+        message="Your edits to this template will be replaced by the default wording. This action cannot be undone."
         confirmLabel="Reset"
         loading={saving}
         onClose={() => setConfirmReset(false)}

@@ -178,7 +178,7 @@ describe("the voucher sheets page", () => {
     render(wrap(<VoucherSheetsPage />));
 
     await waitFor(() =>
-      expect(screen.getByText(/Nothing has been printed yet/i)).toBeInTheDocument(),
+      expect(screen.getByText(/No sheets have been printed/i)).toBeInTheDocument(),
     );
   });
 });
@@ -243,7 +243,7 @@ describe("the print dialog", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByLabelText(/Why is this being printed again/i)).toBeInTheDocument(),
+      expect(screen.getByLabelText(/Reason for reprint/i)).toBeInTheDocument(),
     );
     expect(screen.getByRole("button", { name: /Print the sheet/i })).toBeDisabled();
     expect(print).not.toHaveBeenCalled();
@@ -269,9 +269,9 @@ describe("the print dialog", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByLabelText(/Why is this being printed again/i)).toBeInTheDocument(),
+      expect(screen.getByLabelText(/Reason for reprint/i)).toBeInTheDocument(),
     );
-    fireEvent.change(screen.getByLabelText(/Why is this being printed again/i), {
+    fireEvent.change(screen.getByLabelText(/Reason for reprint/i), {
       target: { value: "The chairperson lost the first copy in the rain." },
     });
     fireEvent.click(screen.getByRole("button", { name: /Print the sheet/i }));
@@ -320,7 +320,7 @@ describe("the print dialog", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText(/the old copies still work/i)).toBeInTheDocument(),
+      expect(screen.getByText(/earlier copies remain valid/i)).toBeInTheDocument(),
     );
     expect(screen.getByText("PR-5C6E4A4A")).toBeInTheDocument();
   });

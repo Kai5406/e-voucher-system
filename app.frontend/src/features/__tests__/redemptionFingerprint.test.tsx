@@ -202,7 +202,7 @@ describe("verifying a collector by fingerprint at the counter", () => {
     await waitFor(() => screen.getByRole("button", { name: /scan john phiri/i }));
     fireEvent.click(screen.getByRole("button", { name: /scan john phiri/i }));
 
-    await waitFor(() => expect(screen.getByText(/that finger did not match/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/fingerprint did not match/i)).toBeTruthy());
 
     // Cleared, never set. A failed check must not leave a method selected
     // behind it.
@@ -211,7 +211,7 @@ describe("verifying a collector by fingerprint at the counter", () => {
       expect.objectContaining({ method: "FINGERPRINT" }),
     );
     // And it says why a near-miss is not an accusation.
-    expect(screen.getByText(/looks exactly like the wrong person/i)).toBeTruthy();
+    expect(screen.getByText(/poorly placed finger can fail to match/i)).toBeTruthy();
   });
 
   it("drops a previous match the moment a new scan starts", async () => {
@@ -304,7 +304,7 @@ describe("verifying a collector by fingerprint at the counter", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText(/how did you check this is the right person/i)).toBeTruthy(),
+      expect(screen.getByText(/identity verification/i)).toBeTruthy(),
     );
     expect(screen.queryByRole("button", { name: /scan/i })).toBeNull();
   });

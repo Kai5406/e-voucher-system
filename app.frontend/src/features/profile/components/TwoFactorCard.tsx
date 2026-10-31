@@ -63,7 +63,7 @@ export default function TwoFactorCard() {
     try {
       setStatus(await fetchTwoFactorStatus());
     } catch {
-      setError("Could not read your security settings.");
+      setError("Unable to load your security settings.");
     } finally {
       setLoading(false);
     }
@@ -104,7 +104,7 @@ export default function TwoFactorCard() {
       setEnrolment(await startAuthenticatorEnrolment());
       setCode("");
     } catch {
-      setError("Could not start the setup. Try again.");
+      setError("Unable to start authenticator setup. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -118,11 +118,11 @@ export default function TwoFactorCard() {
       setEnrolment(null);
       setCode("");
       await load();
-      toast.success("Your authenticator app is set up.");
+      toast.success("Authenticator app enabled.");
     } catch {
       setError(
-        "That code did not match. Check your phone's clock is correct, then " +
-          "type the code showing now.",
+        "The code did not match. Confirm that the phone's clock is set correctly, then " +
+          "enter the code currently displayed.",
       );
     } finally {
       setBusy(false);
@@ -135,11 +135,11 @@ export default function TwoFactorCard() {
     try {
       if (passwordFor === "disable") {
         await disableAuthenticator(password);
-        toast.success("Authenticator app turned off.");
+        toast.success("Authenticator app disabled.");
         setRecoveryCodes(null);
       } else {
         setRecoveryCodes(await regenerateRecoveryCodes(password));
-        toast.success("New recovery codes made. The old ones no longer work.");
+        toast.success("New recovery codes generated. Previous codes are no longer valid.");
       }
       setPassword("");
       setPasswordFor(null);
@@ -170,8 +170,8 @@ export default function TwoFactorCard() {
           <Box>
             <Typography variant="h6">Two-step sign-in</Typography>
             <Typography variant="body2" color="text.secondary">
-              A second check after your password, so a stolen password is not
-              enough on its own.
+              An additional verification step after your password, so that a
+              compromised password alone is not sufficient to sign in.
             </Typography>
           </Box>
 
@@ -183,7 +183,7 @@ export default function TwoFactorCard() {
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <Chip
               size="small"
-              label={`Authenticator app · ${enabled ? "on" : "off"}`}
+              label={`Authenticator app · ${enabled ? "enabled" : "disabled"}`}
               color={enabled ? "success" : "default"}
               variant={enabled ? "filled" : "outlined"}
             />
@@ -191,33 +191,32 @@ export default function TwoFactorCard() {
               size="small"
               variant="outlined"
               color={status?.email.configured ? "default" : "warning"}
-              label={`Email · ${status?.email.configured ? "available" : "not set up on this server"}`}
+              label={`Email · ${status?.email.configured ? "available" : "not configured on this server"}`}
             />
             <Chip
               size="small"
               variant="outlined"
               color={status?.sms.configured ? "default" : "warning"}
-              label={`SMS · ${status?.sms.configured ? "available" : "not set up on this server"}`}
+              label={`SMS · ${status?.sms.configured ? "available" : "not configured on this server"}`}
             />
           </Stack>
 
           {!status?.email.configured && !status?.sms.configured && !enabled && (
             <Alert severity="warning">
-              This server cannot send you an email or an SMS yet, so your
-              sign-in code is only written to the server log. Setting up an
-              authenticator app fixes that without needing anything from the
-              ministry.
+              Email and SMS delivery are not configured on this server, so
+              sign-in codes are written to the server log only. Set up an
+              authenticator app to receive codes without email or SMS.
             </Alert>
           )}
 
           {recoveryCodes && (
             <Alert severity="info">
               <Typography sx={{ fontWeight: 700, mb: 1 }}>
-                Write these down now. They are shown once.
+                Record these codes now. They will not be shown again.
               </Typography>
               <Typography variant="body2" sx={{ mb: 1.5 }}>
-                Each one gets you in if you lose your phone, and each works
-                only once.
+                Each code grants access if your phone is unavailable, and each
+                can be used only once.
               </Typography>
               <Box
                 sx={{
@@ -237,7 +236,7 @@ export default function TwoFactorCard() {
                 sx={{ mt: 1.5 }}
                 onClick={() => setRecoveryCodes(null)}
               >
-                I have written them down
+                I have recorded these codes
               </Button>
             </Alert>
           )}
@@ -247,8 +246,8 @@ export default function TwoFactorCard() {
           {enrolment ? (
             <Stack spacing={2}>
               <Typography variant="body2">
-                Scan this with Google Authenticator, Microsoft Authenticator or
-                any similar app, then type the six digits it shows.
+                Scan this code with Google Authenticator, Microsoft Authenticator
+                or a similar app, then enter the six-digit code it displays.
               </Typography>
 
               {qrDataUrl && (
@@ -262,7 +261,7 @@ export default function TwoFactorCard() {
 
               <Box>
                 <Typography variant="body2" color="text.secondary">
-                  No camera? Type this key into the app instead:
+                  If scanning is not possible, enter this key in the app:
                 </Typography>
                 <Typography sx={{ fontFamily: "monospace", fontSize: 16, mt: 0.5 }}>
                   {enrolment.manual_key}
@@ -270,7 +269,7 @@ export default function TwoFactorCard() {
               </Box>
 
               <TextField
-                label="Code from the app"
+                label="Authenticator code"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 inputProps={{ maxLength: 6, style: { letterSpacing: 6, fontSize: 20 } }}
@@ -283,7 +282,7 @@ export default function TwoFactorCard() {
                   disabled={busy || code.length !== 6}
                   onClick={onConfirm}
                 >
-                  Turn it on
+                  Enable
                 </Button>
                 <Button disabled={busy} onClick={() => setEnrolment(null)}>
                   Cancel
@@ -294,8 +293,8 @@ export default function TwoFactorCard() {
             <Stack spacing={2}>
               <Typography variant="body2">
                 {passwordFor === "disable"
-                  ? "Type your password to turn the authenticator off."
-                  : "Type your password to make a new set of recovery codes. The old ones stop working."}
+                  ? "Enter your password to disable the authenticator app."
+                  : "Enter your password to generate new recovery codes. Previous codes will no longer be valid."}
               </Typography>
               <TextField
                 label="Your password"
@@ -311,7 +310,7 @@ export default function TwoFactorCard() {
                   disabled={busy || password.length === 0}
                   onClick={onGuardedAction}
                 >
-                  {passwordFor === "disable" ? "Turn it off" : "Make new codes"}
+                  {passwordFor === "disable" ? "Disable" : "Generate new codes"}
                 </Button>
                 <Button
                   disabled={busy}
@@ -327,26 +326,26 @@ export default function TwoFactorCard() {
           ) : enabled ? (
             <Stack spacing={1.5}>
               <Typography variant="body2" color="text.secondary">
-                Set up{" "}
+                Enabled{" "}
                 {status?.authenticator.confirmed_at
                   ? new Date(status.authenticator.confirmed_at).toLocaleDateString()
                   : ""}
                 . {status?.authenticator.recovery_codes_remaining ?? 0} recovery
-                codes left.
+                codes remaining.
               </Typography>
               {(status?.authenticator.recovery_codes_remaining ?? 0) <= 2 && (
                 <Alert severity="warning">
-                  You are nearly out of recovery codes. Make a new set before
-                  the last one is gone, or losing your phone means asking an
+                  Few recovery codes remain. Generate a new set before they are
+                  used up; otherwise, losing your phone will require an
                   administrator to reset your account.
                 </Alert>
               )}
               <Stack direction="row" spacing={1.5}>
                 <Button onClick={() => setPasswordFor("regenerate")}>
-                  New recovery codes
+                  Generate new recovery codes
                 </Button>
                 <Button color="error" onClick={() => setPasswordFor("disable")}>
-                  Turn off
+                  Disable
                 </Button>
               </Stack>
             </Stack>
@@ -356,7 +355,7 @@ export default function TwoFactorCard() {
                 Set up an authenticator app
               </Button>
               <Typography variant="body2" color="text.secondary">
-                Works with no network and costs nothing.
+                Works offline and at no cost.
               </Typography>
             </Stack>
           )}

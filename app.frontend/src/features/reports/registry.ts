@@ -28,7 +28,7 @@ export const reports: ReportSpec[] = [
   {
     slug: "district-reach",
     name: "District Reach",
-    question: "Where is the programme landing — and where is it strongest?",
+    question: "How is programme reach distributed across districts?",
     category: "Reach",
     accent: "#006eb6",
     icon: PublicIcon,
@@ -36,7 +36,7 @@ export const reports: ReportSpec[] = [
   {
     slug: "voucher-funnel",
     name: "Voucher Funnel",
-    question: "Of farmers we registered, how many made it to redemption?",
+    question: "Of the registered farmers, how many have reached redemption?",
     category: "Reach",
     accent: "#f9a825",
     icon: FilterAltIcon,
@@ -52,7 +52,7 @@ export const reports: ReportSpec[] = [
   {
     slug: "validation-pipeline",
     name: "Validation Pipeline",
-    question: "What's the validation backlog look like across districts?",
+    question: "What is the validation backlog in each district?",
     category: "Operations",
     accent: "#6a1b9a",
     icon: VerifiedIcon,

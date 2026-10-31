@@ -55,7 +55,7 @@ export default function RecentRedemptionsCard({ recent }: RecentRedemptionsCardP
       {recent.length === 0 ? (
         <Box sx={{ p: 4, textAlign: "center" }}>
           <Typography sx={{ fontSize: 13, color: "text.disabled" }}>
-            No redemptions yet. Your first one will appear here.
+            No redemptions recorded yet. Completed redemptions will appear here.
           </Typography>
         </Box>
       ) : (

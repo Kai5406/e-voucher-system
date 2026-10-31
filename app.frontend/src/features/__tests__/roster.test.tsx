@@ -39,7 +39,7 @@ const entry: RosterEntry = {
   epa_id: "e1",
   section_id: "s1",
   match_state: "UNMATCHED",
-  match_state_label: "Not yet found",
+  match_state_label: "Not verified",
   match_method: null,
   match_method_label: null,
   match_note: null,
@@ -87,8 +87,8 @@ describe("one row, opened", () => {
 
     // Both halves. Seeing the typo next to the verdict is what settles a
     // doubtful row: "the list says TSBS757, their card says H6AEQT1G".
-    expect(screen.getByText("What PMU sent")).toBeInTheDocument();
-    expect(screen.getByText("What we made of it")).toBeInTheDocument();
+    expect(screen.getByText("Source record (PMU)")).toBeInTheDocument();
+    expect(screen.getByText("Interpreted values")).toBeInTheDocument();
     expect(screen.getByText("TSBS757")).toBeInTheDocument();
     expect(
       screen.getByText(/not 8 letters or numbers/i),
@@ -114,11 +114,11 @@ describe("one row, opened", () => {
   it("will not set a line aside without a reason", async () => {
     render(wrap(<RosterRowDialog entry={entry} onClose={() => {}} onChanged={() => {}} />));
 
-    fireEvent.click(screen.getByRole("button", { name: /set aside/i }));
+    fireEvent.click(screen.getByRole("button", { name: /exclude/i }));
 
     // The confirm button stays off until a reason is typed, rather than
     // scolding afterwards. Somebody will ask why this beneficiary vanished.
-    const confirm = screen.getByRole("button", { name: /^set aside$/i });
+    const confirm = screen.getByRole("button", { name: /^exclude$/i });
     expect(confirm).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText(/reason/i), {
@@ -135,11 +135,11 @@ describe("one row, opened", () => {
 
     render(wrap(<RosterRowDialog entry={entry} onClose={() => {}} onChanged={onChanged} />));
 
-    fireEvent.click(screen.getByRole("button", { name: /set aside/i }));
+    fireEvent.click(screen.getByRole("button", { name: /exclude/i }));
     fireEvent.change(screen.getByLabelText(/reason/i), {
       target: { value: "Moved to Lilongwe" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^set aside$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^exclude$/i }));
 
     await waitFor(() => {
       expect(discard).toHaveBeenCalledWith("row-1", "Moved to Lilongwe");
@@ -151,7 +151,7 @@ describe("one row, opened", () => {
     const matched: RosterEntry = {
       ...entry,
       match_state: "MATCHED",
-      match_state_label: "Found",
+      match_state_label: "Verified",
       match_method: "NATIONAL_ID",
       match_method_label: "National ID",
       farmer_id: "f1",
@@ -168,7 +168,7 @@ describe("one row, opened", () => {
     );
     expect(screen.getByRole("button", { name: /release claim/i })).toBeInTheDocument();
     // A matched row cannot be set aside — the claim comes off first.
-    expect(screen.queryByRole("button", { name: /set aside/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /exclude/i })).toBeNull();
     unmount();
 
     render(wrap(<RosterRowDialog entry={entry} onClose={() => {}} onChanged={() => {}} />));
@@ -179,7 +179,7 @@ describe("one row, opened", () => {
     const matched: RosterEntry = {
       ...entry,
       match_state: "MATCHED",
-      match_state_label: "Found",
+      match_state_label: "Verified",
       farmer_id: "f1",
       farmer: {
         id: "f1",
@@ -195,7 +195,7 @@ describe("one row, opened", () => {
     // Saying so on screen matters: an officer who thinks releasing a claim
     // deletes the person will leave a wrong match in place instead.
     expect(
-      screen.getByText(/stays enrolled, fingerprints and all/i),
+      screen.getByText(/remains enrolled, including fingerprints/i),
     ).toBeInTheDocument();
   });
 

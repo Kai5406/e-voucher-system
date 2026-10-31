@@ -87,7 +87,7 @@ export default function RedemptionPortalPage() {
         const data = axios.isAxiosError(err)
           ? (err.response?.data as { message?: string } | undefined)
           : undefined;
-        setLookupError(data?.message ?? "Could not look up the voucher.");
+        setLookupError(data?.message ?? "Unable to retrieve the voucher.");
       }
     } finally {
       setLookupBusy(false);
@@ -124,7 +124,7 @@ export default function RedemptionPortalPage() {
       toast.success(
         done.completes_voucher
           ? `Voucher redeemed — ${n} input${n === 1 ? "" : "s"} handed over.`
-          : `${n} input${n === 1 ? "" : "s"} handed over — voucher still open.`,
+          : `${n} input${n === 1 ? "" : "s"} handed over — voucher remains open.`,
         { description: `${result.voucher.code} · ${result.farmer?.full_name ?? ""}`.trim() },
       );
       void loadDashboard();
@@ -134,7 +134,7 @@ export default function RedemptionPortalPage() {
           | { message?: string; errors?: Record<string, string[]> }
           | undefined;
         const first = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;
-        setRedeemError(first ?? data?.message ?? "Could not redeem this voucher.");
+        setRedeemError(first ?? data?.message ?? "Unable to redeem this voucher.");
       } else {
         setRedeemError("Unexpected error. Please try again.");
       }
@@ -175,7 +175,7 @@ export default function RedemptionPortalPage() {
             {dashboard?.dealer
               ? `${dashboard.dealer.shop_name} · ${dashboard.dealer.shop_code} · ${dashboard.dealer.district}`
               : isUnlinked
-              ? "Set-up step needed before you can redeem vouchers."
+              ? "Account setup is required before vouchers can be redeemed."
               : "Look up a voucher and confirm the inputs handed over to the farmer."}
           </Typography>
         </Box>

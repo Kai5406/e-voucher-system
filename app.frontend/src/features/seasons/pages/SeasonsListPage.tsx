@@ -148,7 +148,7 @@ export default function SeasonsListPage() {
                 icon={CalendarMonthIcon}
                 size="compact"
                 title="No seasons match this search"
-                description={`Nothing for "${search}". Try a different name or year.`}
+                description={`No results for "${search}". Try a different name or year.`}
                 primary={{ label: "Clear search", onClick: () => setSearch(""), variant: "outlined" }}
               />
             ) : (

@@ -282,7 +282,7 @@ function DrawerBody({ event, onClose }: { event: AuditEvent; onClose: () => void
             </Stack>
           ) : (
             <Typography sx={{ fontSize: 13, color: "text.disabled" }}>
-              System (no actor — anonymous or background process)
+              System (no user — anonymous or background process)
             </Typography>
           )}
         </Section>
@@ -309,7 +309,7 @@ function DrawerBody({ event, onClose }: { event: AuditEvent; onClose: () => void
             </Stack>
           ) : (
             <Typography sx={{ fontSize: 13, color: "text.disabled" }}>
-              No subject — operation isn't bound to a record (login, export, …).
+              No affected record — this operation is not linked to a record (sign-in, export, …).
             </Typography>
           )}
         </Section>
@@ -350,7 +350,7 @@ function DrawerBody({ event, onClose }: { event: AuditEvent; onClose: () => void
                   onClick={() => setShowRawJson((v) => !v)}
                   sx={{ fontSize: 11, color: "text.secondary" }}
                 >
-                  {showRawJson ? "Show prose" : "View raw JSON"}
+                  {showRawJson ? "Show formatted view" : "View raw JSON"}
                 </Button>
               }
             >

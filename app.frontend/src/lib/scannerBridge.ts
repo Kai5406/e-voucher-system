@@ -106,21 +106,21 @@ export function bridgeErrorMessage(code: BridgeErrorCode, fallback?: string): st
     case "BRIDGE_NOT_FOUND":
       return "No fingerprint scanner software is running on this computer. Install the fingerprint bridge, or use a handset.";
     case "FORBIDDEN_ORIGIN":
-      return "The fingerprint bridge on this computer is not set up to work with this site. Re-run its installer and enter this site's address.";
+      return "The fingerprint bridge on this computer is not configured for this site. Re-run its installer and enter the address of this site.";
     case "SDK_MISSING":
       return "The scanner software on this computer is incomplete, so it cannot read a finger.";
     case "NOT_ATTACHED":
-      return "No scanner is plugged in. Connect it and try again.";
+      return "No scanner is connected. Connect the scanner and try again.";
     case "BUSY":
       return "The scanner is already busy with another read. Wait a moment and try again.";
     case "CAPTURE_TIMEOUT":
       return "No finger was read in time. Place the finger flat on the pad and hold it still.";
     case "CAPTURE_FAILED":
-      return "That read was not clear enough to use. Clean the pad and the finger, then try again.";
+      return "The fingerprint image was not clear enough. Clean the pad and the finger, then try again.";
     case "WIRE_MISMATCH":
-      return "The fingerprint bridge on this computer is a different version from this site. Update it.";
+      return "The fingerprint bridge on this computer is not compatible with this version of the site. Update the bridge.";
     case "READER_FAULT":
-      return "The scanner reported a fault. Unplug it, plug it back in, and try again.";
+      return "The scanner reported a fault. Disconnect and reconnect the scanner, then try again.";
     default:
       return fallback ?? "The scanner could not be used. Try again, or use a handset.";
   }
@@ -271,7 +271,7 @@ export async function verifyFinger(
     // has to be sent down another route, not reported as an impostor.
     throw new BridgeError(
       "BAD_REQUEST",
-      "This beneficiary has no fingerprint on file, so there is nothing to compare against.",
+      "No fingerprint is on file for this beneficiary, so fingerprint verification is not possible.",
     );
   }
 

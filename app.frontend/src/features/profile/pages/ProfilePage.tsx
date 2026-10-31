@@ -66,7 +66,7 @@ export default function ProfilePage() {
           });
           setProfileErrors(flat);
         }
-        toast.error("Could not update profile.", { description: data?.message });
+        toast.error("Unable to update profile.", { description: data?.message });
       } else {
         toast.error("Unexpected error.");
       }
@@ -87,7 +87,7 @@ export default function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("Password changed.", { description: "Use your new password next time you sign in." });
+      toast.success("Password changed.", { description: "Use the new password the next time you sign in." });
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const data = err.response?.data as
@@ -100,7 +100,7 @@ export default function ProfilePage() {
           });
           setPasswordErrors(flat);
         }
-        toast.error("Could not change password.", { description: data?.message });
+        toast.error("Unable to change password.", { description: data?.message });
       } else {
         toast.error("Unexpected error.");
       }
@@ -281,7 +281,7 @@ export default function ProfilePage() {
               </Typography>
               {(user.roles ?? []).length === 0 ? (
                 <Typography sx={{ fontSize: 13, color: "text.disabled" }}>
-                  No roles assigned. Ask an administrator.
+                  No roles assigned. Contact an administrator.
                 </Typography>
               ) : (
                 <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
@@ -312,7 +312,7 @@ export default function ProfilePage() {
               </Typography>
               {user.permissions.length === 0 ? (
                 <Typography sx={{ fontSize: 13, color: "text.disabled" }}>
-                  Your roles grant no permissions yet.
+                  Your assigned roles do not grant any permissions.
                 </Typography>
               ) : (
                 <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>

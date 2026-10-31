@@ -31,12 +31,12 @@ const highlights: Highlight[] = [
   {
     icon: <GroupsRoundedIcon />,
     title: "Group registration",
-    desc: "Onboard farmer clubs & cooperatives with built-in de-duplication.",
+    desc: "Register farmer clubs and cooperatives with built-in de-duplication.",
   },
   {
     icon: <ConfirmationNumberRoundedIcon />,
     title: "Voucher allocation",
-    desc: "Issue and track subsidized fertilizer & seed vouchers.",
+    desc: "Issue and track subsidized fertilizer and seed vouchers.",
   },
   {
     icon: <VerifiedUserRoundedIcon />,
@@ -109,7 +109,7 @@ export default function Login() {
 
       routeFor(result.session);
     } catch (err) {
-      setError(errorMessage(err, "Login failed. Check your credentials."));
+      setError(errorMessage(err, "Sign-in failed. Check your email address and password."));
     }
   };
 
@@ -121,7 +121,7 @@ export default function Login() {
       routeFor(await verifyChallenge(challenge.id, code));
     } catch (err) {
       setCode("");
-      setError(errorMessage(err, "That code was not accepted."));
+      setError(errorMessage(err, "The verification code was not accepted."));
     }
   };
 
@@ -142,11 +142,11 @@ export default function Login() {
       setCooldown(next.resend_after_seconds ?? 0);
       setNotice(
         next.channel === "TOTP"
-          ? "Type the code from your authenticator app."
-          : `A code is on its way to ${next.destination}.`,
+          ? "Enter the code shown in your authenticator app."
+          : `A verification code has been sent to ${next.destination}.`,
       );
     } catch (err) {
-      setError(errorMessage(err, "Could not switch to that method."));
+      setError(errorMessage(err, "Unable to switch to the selected verification method."));
     }
   };
 
@@ -157,9 +157,9 @@ export default function Login() {
       const refreshed = await resendChallenge(challenge.id);
       setChallenge(refreshed);
       setCooldown(refreshed.resend_after_seconds ?? 0);
-      setNotice(`A new code is on its way to ${refreshed.destination}.`);
+      setNotice(`A new verification code has been sent to ${refreshed.destination}.`);
     } catch (err) {
-      setError(errorMessage(err, "Could not send another code just yet."));
+      setError(errorMessage(err, "Unable to send another code at this time. Please wait and try again."));
     }
   };
 
@@ -318,14 +318,14 @@ export default function Login() {
           </Stack>
 
           <Typography variant="h4" sx={{ mb: 0.5 }}>
-            {challenge ? "Verify it's you" : "Welcome back"}
+            {challenge ? "Verify your identity" : "Sign in"}
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 4 }}>
             {challenge
               ? challenge.channel === "TOTP"
-                ? "Open your authenticator app and type the code it is showing."
-                : `We sent a 6-digit code to ${challenge.destination}. Enter it to finish signing in.`
-              : "Sign in to continue to your dashboard."}
+                ? "Open your authenticator app and enter the code displayed."
+                : `A 6-digit code has been sent to ${challenge.destination}. Enter it to complete sign-in.`
+              : "Sign in to continue to the e-Voucher System."}
           </Typography>
 
           {challenge?.delivery_is_logged && (
@@ -334,9 +334,9 @@ export default function Login() {
                file — which is not a second factor, and an administrator who
                is not told believes it is. */
             <Alert severity="warning" sx={{ mb: 3 }}>
-              This server has no email or SMS set up yet, so your code was only
-              written to the server log. Ask your administrator for it, then set
-              up an authenticator app so this stops happening.
+              Email and SMS delivery are not configured on this server, so the
+              code was written to the server log only. Obtain the code from your
+              administrator, then set up an authenticator app.
             </Alert>
           )}
 
@@ -359,7 +359,7 @@ export default function Login() {
             <form onSubmit={onVerify}>
               <Stack spacing={2.5}>
                 <TextField
-                  label={challenge.channel === "TOTP" ? "Code from your app" : "Verification code"}
+                  label={challenge.channel === "TOTP" ? "Authenticator code" : "Verification code"}
                   value={code}
                   onChange={(e) =>
                     setCode(
@@ -377,7 +377,7 @@ export default function Login() {
                   autoFocus
                   required
                   fullWidth
-                  helperText={`Expires ${new Date(challenge.expires_at).toLocaleTimeString()} · ${challenge.attempts_remaining} attempts left`}
+                  helperText={`Expires ${new Date(challenge.expires_at).toLocaleTimeString()} · ${challenge.attempts_remaining} attempts remaining`}
                   inputProps={{ maxLength: 11, style: { letterSpacing: 6, fontSize: 22 } }}
                 />
                 <Button
@@ -406,7 +406,7 @@ export default function Login() {
                 {otherChannels.length > 0 && (
                   <Box>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                      Can't get that code?
+                      Alternative verification methods
                     </Typography>
                     <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                       {otherChannels.map((choice) => (
@@ -461,8 +461,8 @@ export default function Login() {
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 4, textAlign: "center" }}>
             {challenge
-              ? "Didn't expect this code? Your password may be compromised — tell your administrator."
-              : "Access is role-based. Contact your administrator if you can't sign in."}
+              ? "If you did not request this code, your password may be compromised. Notify your administrator immediately."
+              : "Access is role-based. Contact your administrator if you are unable to sign in."}
           </Typography>
         </Box>
       </Box>
