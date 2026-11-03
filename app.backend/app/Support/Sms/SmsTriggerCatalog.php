@@ -55,7 +55,7 @@ class SmsTriggerCatalog
                 'description' => 'Sent the moment a voucher is allocated to a beneficiary. '
                     .'For most beneficiaries this message IS the voucher — there is no paper and no app — '
                     .'so it must carry both the code and the entitlement.',
-                'default_body' => 'Dear {farmer_name}, your FISP voucher is {voucher_code}. Entitlement: {entitlement}. '
+                'default_body' => 'Dear {farmer_name}, your SAPP II voucher is {voucher_code}. Entitlement: {entitlement}. '
                     .'Present code {voucher_code} and your national ID at an accredited agro-dealer. '
                     .'Not you? Report to your extension officer.',
                 'variables' => [
@@ -129,7 +129,7 @@ class SmsTriggerCatalog
                 'stale_after_hours' => 168,
                 'description' => 'Sent when a voucher is cancelled, so the beneficiary does not travel to a shop '
                     .'with a voucher that will be refused on arrival.',
-                'default_body' => 'Dear {farmer_name}, FISP voucher {voucher_code} has been cancelled and can no longer '
+                'default_body' => 'Dear {farmer_name}, SAPP II voucher {voucher_code} has been cancelled and can no longer '
                     .'be redeemed. Contact your extension officer for details.',
                 'variables' => [
                     'farmer_name' => $farmerName,
