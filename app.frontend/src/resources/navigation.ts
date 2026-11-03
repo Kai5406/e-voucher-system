@@ -6,6 +6,7 @@ import DashboardIcon from "@mui/icons-material/esm/Dashboard";
 import StoreIcon from "@mui/icons-material/esm/Store";
 import AssessmentIcon from "@mui/icons-material/esm/Assessment";
 import HistoryIcon from "@mui/icons-material/esm/History";
+import CompareArrowsIcon from "@mui/icons-material/esm/CompareArrows";
 import FingerprintIcon from "@mui/icons-material/esm/Fingerprint";
 
 export interface NavItemDef {
@@ -31,6 +32,7 @@ const staticItems: InternalItem[] = [
   { navGroup: "overview", sort: 0, label: "Dashboard", path: "/dashboard", icon: DashboardIcon, permissions: ["dashboards.view"] },
   { navGroup: "registration", sort: 50, label: "Fingerprint desk", path: "/fingerprint-desk", icon: FingerprintIcon, permissions: ["farmers.enrol_biometrics"] },
   { navGroup: "registration", sort: 51, label: "Remote scanner", path: "/remote-scanner", icon: FingerprintIcon, permissions: ["farmers.enrol_biometrics"] },
+  { navGroup: "registration", sort: 52, label: "Matching", path: "/matching", icon: CompareArrowsIcon, permissions: ["roster.view"] },
   { navGroup: "redemption", sort: 1, label: "Redemption Portal", path: "/dealer", icon: StoreIcon, permissions: ["redemptions.create"] },
   { navGroup: "redemption", sort: 2, label: "Identity check", path: "/identity-check", icon: FingerprintIcon, permissions: ["farmers.verify_identity"] },
   { navGroup: "oversight", sort: 0, label: "Reports", path: "/reports", icon: AssessmentIcon, permissions: ["reports.view"] },

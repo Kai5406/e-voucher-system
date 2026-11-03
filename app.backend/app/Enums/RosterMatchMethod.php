@@ -19,19 +19,27 @@ enum RosterMatchMethod: string
     /** An enumerator picked the row from a shortlist. Always needs a note. */
     case MANUAL = 'MANUAL';
 
+    /**
+     * Matched afterwards at the office, from the matching queue: somebody
+     * verified in the field whose card did not meet their line on the list.
+     * Always needs a note.
+     */
+    case OFFICE = 'OFFICE';
+
     public function label(): string
     {
         return match ($this) {
             self::NATIONAL_ID => 'National ID match',
             self::NAME => 'Name match within FO',
             self::MANUAL => 'Confirmed by field officer',
+            self::OFFICE => 'Confirmed at the office',
         };
     }
 
     /** True when a human made the call and the note is therefore required. */
     public function needsNote(): bool
     {
-        return $this === self::MANUAL;
+        return $this === self::MANUAL || $this === self::OFFICE;
     }
 
     /** @return list<string> */

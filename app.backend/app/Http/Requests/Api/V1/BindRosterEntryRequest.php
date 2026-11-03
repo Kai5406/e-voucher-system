@@ -34,7 +34,7 @@ class BindRosterEntryRequest extends FormRequest
             'roster_entry_id' => ['required', 'uuid', 'exists:beneficiary_roster,id'],
             'farmer_id' => ['required', 'uuid', 'exists:farmers,id'],
             'match_method' => ['required', 'string', Rule::enum(RosterMatchMethod::class)],
-            'match_note' => ['nullable', 'string', 'max:1000', 'required_if:match_method,MANUAL'],
+            'match_note' => ['nullable', 'string', 'max:1000', 'required_if:match_method,MANUAL,OFFICE'],
         ];
     }
 

@@ -7,6 +7,7 @@ import RedemptionPortalPage from "../features/redemptions/pages/RedemptionPortal
 import IdentityCheckPage from "../features/identity-check/pages/IdentityCheckPage";
 import FingerprintDeskPage from "../features/fingerprint-desk/pages/FingerprintDeskPage";
 import RemoteScannerPage from "../features/remote-scanner/pages/RemoteScannerPage";
+import RosterMatchingPage from "../features/roster-matching/pages/RosterMatchingPage";
 import ProfilePage from "../features/profile/pages/ProfilePage";
 import AuditLogPage from "../features/audit/pages/AuditLogPage";
 import ReportsIndexPage from "../features/reports/pages/ReportsIndexPage";
@@ -79,6 +80,16 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={["farmers.enrol_biometrics"]}>
               <FingerprintDeskPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Matching: verified people not found on the PMU list. */}
+        <Route
+          path="matching"
+          element={
+            <ProtectedRoute permissions={["roster.view"]}>
+              <RosterMatchingPage />
             </ProtectedRoute>
           }
         />

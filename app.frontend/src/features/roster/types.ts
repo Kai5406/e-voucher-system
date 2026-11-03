@@ -10,7 +10,7 @@
 
 export type RosterMatchState = "UNMATCHED" | "MATCHED" | "DISCARDED";
 
-export type RosterMatchMethod = "NATIONAL_ID" | "NAME" | "MANUAL";
+export type RosterMatchMethod = "NATIONAL_ID" | "NAME" | "MANUAL" | "OFFICE";
 
 export interface RosterEntry {
   id: string;

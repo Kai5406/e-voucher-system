@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\V1\RemoteCaptureController;
 use App\Http\Controllers\Api\V1\ReportsController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\RosterController;
+use App\Http\Controllers\Api\V1\RosterReconcileController;
 use App\Http\Controllers\Api\V1\SeasonController;
 use App\Http\Controllers\Api\V1\SmsLogController;
 use App\Http\Controllers\Api\V1\StatsController;
@@ -434,6 +435,8 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:roster.view')->group(function () {
             Route::get('roster', [RosterController::class, 'index']);
             Route::get('roster/progress', [RosterController::class, 'progress']);
+            // The matching queue. Before roster/{rosterEntry} so it is not taken for an id.
+            Route::get('roster/reconcile', [RosterReconcileController::class, 'index']);
             Route::post('roster/suggest', [RosterController::class, 'suggest']);
             Route::get('roster/{rosterEntry}', [RosterController::class, 'show']);
 
@@ -444,6 +447,9 @@ Route::prefix('v1')->group(function () {
         });
         Route::middleware('permission:roster.match')->group(function () {
             Route::post('roster/bind', [RosterController::class, 'bind']);
+            Route::post('roster/reconcile/{farmer}/confirm', [RosterReconcileController::class, 'confirm']);
+            Route::post('roster/reconcile/{farmer}/not-on-list', [RosterReconcileController::class, 'notOnList']);
+            Route::post('roster/reconcile/{farmer}/reopen', [RosterReconcileController::class, 'reopen']);
             Route::post('roster/{rosterEntry}/unbind', [RosterController::class, 'unbind']);
             Route::post('roster/{rosterEntry}/discard', [RosterController::class, 'discard']);
         });

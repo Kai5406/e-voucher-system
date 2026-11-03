@@ -67,6 +67,7 @@ class Farmer extends Model
             'gps_lat' => 'float',
             'gps_lng' => 'float',
             'photo_captured_at' => 'datetime',
+            'roster_checked_at' => 'datetime',
             'photo_bytes' => 'integer',
         ];
     }
