@@ -137,6 +137,26 @@ class SmsTriggerCatalog
                 ],
             ],
 
+            'VOUCHER_PIN' => [
+                'label' => 'Voucher PIN',
+                'channels' => [MessageChannel::SMS],
+                // A week. The PIN stays valid until replaced, so a late one
+                // still works; older than that, the officer has probably
+                // replaced it already.
+                'stale_after_hours' => 168,
+                'description' => 'Sends a member their own secret PIN for their voucher. Two members can share '
+                    .'one voucher number; the PIN is theirs alone. Keep the line telling them not to share it.',
+                'default_body' => 'Dear {farmer_name}, your PIN for voucher {voucher_code} is {pin}. '
+                    .'Keep it secret. Type it yourself at the shop and never tell it to anyone, not even the dealer.',
+                'variables' => [
+                    'farmer_name' => $farmerName,
+                    'voucher_code' => $voucherCode,
+                    // Encrypted in the outbox until sent, wiped after, and
+                    // masked in the SMS log: see OutboxService.
+                    'pin' => ['description' => "The member's secret six-digit PIN", 'sample' => '582614', 'secret' => true],
+                ],
+            ],
+
             'LOGIN_CODE' => [
                 'label' => 'Sign-in verification code',
                 // The only trigger that travels both ways: SMS to someone
@@ -224,6 +244,20 @@ class SmsTriggerCatalog
     public function variablesFor(?string $code): array
     {
         return $this->all()[$code]['variables'] ?? [];
+    }
+
+    /**
+     * The variables of a trigger that must never be stored or logged in
+     * clear, such as a PIN.
+     *
+     * @return list<string>
+     */
+    public function secretVariables(?string $code): array
+    {
+        return array_keys(array_filter(
+            $this->variablesFor($code),
+            fn (array $v): bool => (bool) ($v['secret'] ?? false),
+        ));
     }
 
     /**

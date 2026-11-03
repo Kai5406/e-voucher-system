@@ -132,6 +132,7 @@ class PermissionsCatalog
                 'actions' => [
                     ['key' => 'vouchers.allocate', 'label' => 'Allocate vouchers'],
                     ['key' => 'vouchers.cancel', 'label' => 'Cancel vouchers'],
+                    ['key' => 'vouchers.reset_pin', 'label' => 'Send a member a new PIN'],
                     ['key' => 'vouchers.delete', 'label' => 'Delete vouchers'],
                 ],
             ],

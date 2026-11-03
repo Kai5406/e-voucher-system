@@ -110,6 +110,16 @@ class Voucher extends Model
     }
 
     /** Live from the entitlement's point of view: ISSUED or part-collected. */
+    /**
+     * The member's PIN, as a hash. See VoucherPinService.
+     *
+     * @return HasOne<VoucherPin, $this>
+     */
+    public function pin(): HasOne
+    {
+        return $this->hasOne(VoucherPin::class);
+    }
+
     public function isOpen(): bool
     {
         return in_array($this->status, [self::STATUS_ISSUED, self::STATUS_PARTIALLY_REDEEMED], true);

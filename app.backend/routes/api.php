@@ -378,6 +378,8 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:vouchers.allocate');
         Route::post('vouchers/{voucher}/cancel', [VoucherController::class, 'cancel'])
             ->middleware('permission:vouchers.cancel');
+        Route::post('vouchers/{voucher}/pin', [VoucherController::class, 'resetPin'])
+            ->middleware(['permission:vouchers.reset_pin', 'throttle:20,1']);
         Route::delete('vouchers/{voucher}', [VoucherController::class, 'destroy'])
             ->middleware('permission:vouchers.delete');
 
@@ -403,6 +405,8 @@ Route::prefix('v1')->group(function () {
         Route::get('redemptions/verification-policy', [RedemptionController::class, 'verificationPolicy'])
             ->middleware('permission:redemptions.view|redemptions.create');
         Route::put('redemptions/verification-policy', [RedemptionController::class, 'setVerificationPolicy'])
+            ->middleware('permission:redemptions.update');
+        Route::put('redemptions/pin-required', [RedemptionController::class, 'setPinRequired'])
             ->middleware('permission:redemptions.update');
         Route::post('redemptions', [RedemptionController::class, 'store'])
             ->middleware('permission:redemptions.create');

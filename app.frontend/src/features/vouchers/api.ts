@@ -71,6 +71,12 @@ export async function allocateGroupVouchers(
   return data.data;
 }
 
+/** Send the member a new PIN. The old one stops working at once. */
+export async function resetVoucherPin(id: string): Promise<string> {
+  const { data } = await api.post<{ message: string }>(`/v1/vouchers/${id}/pin`);
+  return data.message;
+}
+
 export async function cancelVoucher(id: string): Promise<VoucherRecord> {
   const { data } = await api.post<{ data: VoucherRecord }>(`/v1/vouchers/${id}/cancel`);
   return data.data;

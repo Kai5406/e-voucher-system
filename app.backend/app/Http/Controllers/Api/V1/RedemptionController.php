@@ -66,6 +66,8 @@ class RedemptionController extends Controller
                 // Tightening the policy while this is true is a decision to
                 // push people onto overrides, and it should be taken knowingly.
                 'tightening_would_exclude' => $coverage['uncovered'],
+                // Whether a hand-over must quote the member's PIN.
+                'pin_required' => $this->settings->pinRequired(),
             ],
             'meta' => [
                 // There is no setting that accepts a voucher number on its
@@ -94,6 +96,23 @@ class RedemptionController extends Controller
             $request->user(),
             (string) $request->validated('note'),
         );
+
+        return $this->verificationPolicy();
+    }
+
+    /**
+     * Turn the PIN requirement on or off at the counter. Leave it off until
+     * SMS is live: with the log driver nobody has received a PIN.
+     */
+    public function setPinRequired(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'required' => ['required', 'boolean'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->settings->setPinRequired((bool) $data['required'], $request->user(), $data['note'] ?? null);
+        $this->settings->flush();
 
         return $this->verificationPolicy();
     }

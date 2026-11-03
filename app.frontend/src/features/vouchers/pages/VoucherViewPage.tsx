@@ -3,9 +3,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Box, Button, Card, CardContent, Chip, CircularProgress, Divider, Stack, Typography } from "@mui/material";
 import CancelIcon from "@mui/icons-material/esm/Cancel";
+import PasswordIcon from "@mui/icons-material/esm/Password";
+import { useAuth } from "../../../context/AuthContext";
+import { useToast } from "../../../lib/toast";
 import PageHeader from "../../../components/resource/PageHeader";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
-import { cancelVoucher, getVoucher } from "../api";
+import { cancelVoucher, getVoucher, resetVoucherPin } from "../api";
 import type { VoucherPackageType, VoucherRecord, VoucherStatus } from "../types";
 import { PACKAGE_TYPE_LABELS } from "../../packages/types";
 
@@ -39,6 +42,9 @@ export default function VoucherViewPage() {
   const [voucher, setVoucher] = useState<VoucherRecord | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmPin, setConfirmPin] = useState(false);
+  const { can } = useAuth();
+  const toast = useToast();
 
   const load = useCallback(async () => {
     setVoucher(await getVoucher(id));
@@ -51,6 +57,18 @@ export default function VoucherViewPage() {
     try { await cancelVoucher(id); setConfirmCancel(false); await load(); } finally { setBusy(false); }
   };
 
+  const onResetPin = async () => {
+    setBusy(true);
+    try {
+      toast.success(await resetVoucherPin(id));
+      setConfirmPin(false);
+    } catch {
+      toast.error("The new PIN was not sent.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!voucher) {
     return <Box sx={{ p: 6, display: "grid", placeItems: "center" }}><CircularProgress /></Box>;
   }
@@ -61,11 +79,18 @@ export default function VoucherViewPage() {
         title={voucher.voucher_code}
         crumbs={[{ label: "Vouchers", to: "/vouchers" }, { label: voucher.voucher_code }]}
         actions={
-          voucher.status === "ISSUED" ? (
-            <Button variant="outlined" color="error" size="small" startIcon={<CancelIcon sx={{ fontSize: 16 }} />} onClick={() => setConfirmCancel(true)}>
-              Cancel voucher
-            </Button>
-          ) : undefined
+          <Stack direction="row" spacing={1}>
+            {can("vouchers.reset_pin") && (voucher.status === "ISSUED" || voucher.status === "PARTIALLY_REDEEMED") && (
+              <Button variant="outlined" size="small" startIcon={<PasswordIcon sx={{ fontSize: 16 }} />} onClick={() => setConfirmPin(true)}>
+                Send new PIN
+              </Button>
+            )}
+            {voucher.status === "ISSUED" && (
+              <Button variant="outlined" color="error" size="small" startIcon={<CancelIcon sx={{ fontSize: 16 }} />} onClick={() => setConfirmCancel(true)}>
+                Cancel voucher
+              </Button>
+            )}
+          </Stack>
         }
       />
       <Card sx={{ maxWidth: 640 }}>
@@ -148,6 +173,15 @@ export default function VoucherViewPage() {
         loading={busy}
         onConfirm={onCancel}
         onClose={() => setConfirmCancel(false)}
+      />
+      <ConfirmDialog
+        open={confirmPin}
+        title="Send a new PIN"
+        message="A new 6-digit PIN goes by SMS to the phone on file. The old PIN stops working at once, and any lock from wrong tries is cleared."
+        confirmLabel="Send new PIN"
+        loading={busy}
+        onConfirm={onResetPin}
+        onClose={() => setConfirmPin(false)}
       />
     </>
   );

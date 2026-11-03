@@ -17,6 +17,7 @@ use App\Services\Auditor;
 use App\Services\CsvExporter;
 use App\Services\SettingsService;
 use App\Services\VoucherLookupService;
+use App\Services\VoucherPinService;
 use App\Services\VoucherService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -532,6 +533,24 @@ class VoucherController extends Controller
         return VoucherResource::make(
             $this->vouchers->cancel($voucher)->load(['farmer', 'package', 'group', 'season'])
         );
+    }
+
+    /**
+     * Send the member a new PIN. The old one stops working at once, and the
+     * new one goes only to the phone on file.
+     */
+    public function resetPin(Request $request, Voucher $voucher): JsonResponse
+    {
+        if (! $voucher->isOpen()) {
+            return response()->json(['message' => 'This voucher is no longer open, so it needs no PIN.'], 422);
+        }
+
+        $pin = app(VoucherPinService::class)->issue($voucher, $request->user(), 'reset');
+
+        return response()->json([
+            'message' => 'A new PIN is on its way to the phone on file. The old PIN no longer works.',
+            'data' => ['issued_at' => $pin->issued_at?->toIso8601String()],
+        ]);
     }
 
     public function destroy(Voucher $voucher): JsonResponse

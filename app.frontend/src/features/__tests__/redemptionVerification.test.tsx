@@ -170,6 +170,7 @@ describe("the policy card", () => {
     ],
     biometric_coverage: { enrolled: 40, validated: 100, percent: 40, uncovered: 60 },
     tightening_would_exclude: 60,
+    pin_required: false,
   };
 
   it("shows what tightening would cost, before the choice is made", async () => {

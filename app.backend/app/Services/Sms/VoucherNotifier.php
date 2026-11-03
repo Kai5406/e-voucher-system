@@ -40,10 +40,37 @@ class VoucherNotifier
             templateCode: 'VOUCHER_ISSUED',
             variables: [
                 'farmer_name' => $this->firstName($farmer->full_name),
-                'voucher_code' => $voucher->voucher_code,
+                // The number the member was told, shared or not.
+                'voucher_code' => $voucher->voucher_number ?? $voucher->voucher_code,
                 'entitlement' => $this->entitlement($voucher),
                 'package_name' => $voucher->package?->name ?? $voucher->package_type,
                 'season' => $voucher->season?->name,
+                'farmer_id' => $farmer->getKey(),
+            ],
+            correlationType: OutboxMessage::CORRELATION_VOUCHER,
+            correlationId: $voucher->getKey(),
+            language: $farmer->smsLanguage()->value,
+        ) !== null;
+    }
+
+    /**
+     * Send a member their own secret PIN. The only place it exists in clear.
+     */
+    public function voucherPin(Voucher $voucher, string $pin): bool
+    {
+        $farmer = $voucher->farmer;
+
+        if ($farmer === null) {
+            return false;
+        }
+
+        return $this->dispatcher->send(
+            to: $farmer->phone,
+            templateCode: 'VOUCHER_PIN',
+            variables: [
+                'farmer_name' => $this->firstName($farmer->full_name),
+                'voucher_code' => $voucher->voucher_number ?? $voucher->voucher_code,
+                'pin' => $pin,
                 'farmer_id' => $farmer->getKey(),
             ],
             correlationType: OutboxMessage::CORRELATION_VOUCHER,
@@ -113,7 +140,8 @@ class VoucherNotifier
             templateCode: 'VOUCHER_REDEEMED',
             variables: [
                 'farmer_name' => $this->firstName($farmer->full_name),
-                'voucher_code' => $voucher->voucher_code,
+                // The number the member was told, shared or not.
+                'voucher_code' => $voucher->voucher_number ?? $voucher->voucher_code,
                 'dealer_name' => $handOver->dealer()?->shop_name ?? 'an accredited dealer',
                 'redeemed_at' => $handOver->redeemedAt()?->format('d/m/Y H:i') ?? now()->format('d/m/Y H:i'),
                 'collected' => $this->collected($handOver),
@@ -145,7 +173,8 @@ class VoucherNotifier
             templateCode: 'VOUCHER_PARTIALLY_REDEEMED',
             variables: [
                 'farmer_name' => $this->firstName($farmer->full_name),
-                'voucher_code' => $voucher->voucher_code,
+                // The number the member was told, shared or not.
+                'voucher_code' => $voucher->voucher_number ?? $voucher->voucher_code,
                 'dealer_name' => $handOver->dealer()?->shop_name ?? 'an accredited dealer',
                 'redeemed_at' => $handOver->redeemedAt()?->format('d/m/Y H:i') ?? now()->format('d/m/Y H:i'),
                 'collected' => $this->collected($handOver),
@@ -218,7 +247,8 @@ class VoucherNotifier
             templateCode: 'VOUCHER_CANCELLED',
             variables: [
                 'farmer_name' => $this->firstName($farmer->full_name),
-                'voucher_code' => $voucher->voucher_code,
+                // The number the member was told, shared or not.
+                'voucher_code' => $voucher->voucher_number ?? $voucher->voucher_code,
                 'farmer_id' => $farmer->getKey(),
             ],
             correlationType: OutboxMessage::CORRELATION_VOUCHER,

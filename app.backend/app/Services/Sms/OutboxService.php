@@ -11,9 +11,11 @@ use App\Models\OutboxMessage;
 use App\Models\User;
 use App\Services\Auditor;
 use App\Support\Sms\SmsTriggerCatalog;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The outbox: queue a message, claim it, deliver it, record what happened.
@@ -45,6 +47,14 @@ class OutboxService
         ?string $language = null,
         MessageChannel $channel = MessageChannel::SMS,
     ): OutboxMessage {
+        // A secret (a PIN) is never stored in clear, even for the minute it
+        // waits here: this table is read by operators and lives in backups.
+        foreach ($this->triggers->secretVariables($templateCode) as $key) {
+            if (isset($variables[$key]) && $variables[$key] !== '') {
+                $variables[$key] = self::SEALED.Crypt::encryptString((string) $variables[$key]);
+            }
+        }
+
         return OutboxMessage::create([
             'template_code' => $templateCode,
             'channel' => $channel,
@@ -137,9 +147,11 @@ class OutboxService
      */
     public function deliver(OutboxMessage $message, int $maxAttempts): bool
     {
+        [$variables, $secrets] = $this->unseal($message);
+
         $body = $this->templates->renderTrigger(
             $message->template_code,
-            $message->variables ?? [],
+            $variables,
             $message->language?->value,
         );
 
@@ -160,7 +172,7 @@ class OutboxService
                 $message->recipient,
                 $body,
                 $message->template_code,
-                $this->contextFor($message),
+                $this->contextFor($message) + ['secrets' => $secrets],
             ),
             MessageChannel::EMAIL => $this->deliverEmail($message, $body),
         };
@@ -181,6 +193,8 @@ class OutboxService
             'sent_at' => now(),
             'error' => null,
             'next_attempt_at' => null,
+            // Gone once it has reached the phone: nothing here needs it again.
+            'variables' => $this->wipeSecrets($message),
         ])->save();
 
         return true;
@@ -396,6 +410,14 @@ class OutboxService
      */
     public function requeue(OutboxMessage $original, ?User $actor = null): OutboxMessage
     {
+        // A PIN is not resent from here: the copy may already be wiped, and a
+        // PIN that went astray must be replaced, not repeated.
+        if ($this->triggers->secretVariables($original->template_code) !== []) {
+            throw ValidationException::withMessages([
+                'message' => 'A PIN cannot be resent from the outbox. Send the member a new PIN from their voucher instead.',
+            ]);
+        }
+
         $copy = $this->enqueue(
             templateCode: $original->template_code,
             recipient: $original->recipient,
@@ -443,6 +465,50 @@ class OutboxService
      *
      * @return array<string, mixed>
      */
+    /** Marks a variable the outbox encrypted. */
+    private const SEALED = 'sealed:';
+
+    /**
+     * The variables with every secret decrypted, and the secret values, so
+     * the gateway can mask them in its own log.
+     *
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private function unseal(OutboxMessage $message): array
+    {
+        $variables = $message->variables ?? [];
+        $secrets = [];
+
+        foreach ($this->triggers->secretVariables($message->template_code) as $key) {
+            $value = (string) ($variables[$key] ?? '');
+            if (str_starts_with($value, self::SEALED)) {
+                $value = Crypt::decryptString(substr($value, strlen(self::SEALED)));
+                $variables[$key] = $value;
+            }
+            if ($value !== '') {
+                $secrets[] = $value;
+            }
+        }
+
+        return [$variables, $secrets];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function wipeSecrets(OutboxMessage $message): array
+    {
+        $variables = $message->variables ?? [];
+
+        foreach ($this->triggers->secretVariables($message->template_code) as $key) {
+            if (array_key_exists($key, $variables)) {
+                $variables[$key] = '[sent]';
+            }
+        }
+
+        return $variables;
+    }
+
     private function contextFor(OutboxMessage $message): array
     {
         if ($message->correlation_type !== OutboxMessage::CORRELATION_VOUCHER) {

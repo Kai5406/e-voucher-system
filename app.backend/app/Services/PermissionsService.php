@@ -39,6 +39,10 @@ class PermissionsService
             'seasons.view',
             'packages.view',
             'vouchers.view',
+            // A member who lost their PIN, or whose phone changed, goes to
+            // their extension officer. The new PIN goes only to the phone on
+            // file, and the fingerprint is still the main check.
+            'vouchers.reset_pin',
             // An officer sees which format is in use, because it changes what
             // they tell a beneficiary about their number. They cannot change
             // it, generate numbers or renumber anything.

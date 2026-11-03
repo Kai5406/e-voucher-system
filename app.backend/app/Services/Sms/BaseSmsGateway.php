@@ -37,23 +37,43 @@ abstract class BaseSmsGateway implements SmsGateway
      */
     abstract protected function transmit(string $to, string $message): SmsSendResult;
 
+    /** @var list<string> values to mask in anything this gateway keeps */
+    protected array $secrets = [];
+
+    /**
+     * The message as it may be stored or logged: every secret replaced.
+     */
+    protected function redact(string $message): string
+    {
+        foreach ($this->secrets as $secret) {
+            $message = str_replace((string) $secret, str_repeat('•', mb_strlen((string) $secret)), $message);
+        }
+
+        return $message;
+    }
+
     /**
      * @param  array<string, mixed>  $context
      */
     public function sendSms(string $to, string $message, ?string $templateCode = null, array $context = []): ?string
     {
+        // Secrets in this message (a PIN) are masked in everything kept
+        // below: the log file, the sms_logs row, and the log driver's line.
+        // Only transmit() sees the real text.
+        $this->secrets = array_values(array_filter((array) ($context['secrets'] ?? [])));
+
         Log::channel('sms')->info('Sending SMS', [
             'gateway' => $this->name(),
             'to' => $to,
             'template' => $templateCode,
-            'message_preview' => mb_substr($message, 0, 50),
+            'message_preview' => mb_substr($this->redact($message), 0, 50),
         ]);
 
         // Open the audit row up-front so a crash mid-send still leaves evidence
         // that we attempted to notify this beneficiary.
         $log = SmsLog::create([
             'recipient' => $to,
-            'message' => $message,
+            'message' => $this->redact($message),
             'template_code' => $templateCode,
             'gateway' => $this->name(),
             'status' => 'PENDING',

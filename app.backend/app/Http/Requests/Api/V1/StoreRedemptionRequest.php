@@ -65,6 +65,10 @@ class StoreRedemptionRequest extends FormRequest
             // called from a command or a test that never passed through here.
             'verification_method' => ['required', Rule::enum(VerificationMethod::class)],
 
+            // The member's secret PIN, typed by the member. Checked whenever
+            // it is sent; required only when the programme says so.
+            'pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
+
             // The ticket from `POST verify/identity` that backs a fingerprint
             // claim. Only meaningful with FINGERPRINT, and the service decides
             // whether its absence is an offline match or a missing check — the

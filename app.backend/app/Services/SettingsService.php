@@ -37,6 +37,13 @@ class SettingsService
     /** How much proof the counter must have. See [VerificationPolicy]. */
     public const REDEMPTION_VERIFICATION_POLICY = 'redemptions.verification_policy';
 
+    /**
+     * Whether a hand-over must quote the member's PIN. Off by default, and
+     * it should stay off until SMS is live: with the log driver nobody has
+     * received a PIN.
+     */
+    public const REDEMPTION_PIN_REQUIRED = 'redemptions.pin_required';
+
     private const CACHE_PREFIX = 'setting:';
 
     private const CACHE_SECONDS = 60;
@@ -160,8 +167,19 @@ class SettingsService
         $this->set(self::REDEMPTION_VERIFICATION_POLICY, $policy->value, $actor, $note);
     }
 
+    public function pinRequired(): bool
+    {
+        return $this->get(self::REDEMPTION_PIN_REQUIRED) === '1';
+    }
+
+    public function setPinRequired(bool $required, ?User $actor = null, ?string $note = null): void
+    {
+        $this->set(self::REDEMPTION_PIN_REQUIRED, $required ? '1' : '0', $actor, $note);
+    }
+
     public function flush(): void
     {
+        Cache::forget(self::CACHE_PREFIX.self::REDEMPTION_PIN_REQUIRED);
         Cache::forget(self::CACHE_PREFIX.self::VOUCHER_CODE_FORMAT);
         Cache::forget(self::CACHE_PREFIX.self::REDEMPTION_VERIFICATION_POLICY);
     }

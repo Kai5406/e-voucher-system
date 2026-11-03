@@ -101,12 +101,21 @@ export interface VerificationPolicyState {
    * before the choice, not after.
    */
   tightening_would_exclude: number;
+  /** Whether a hand-over must quote the member's secret PIN. */
+  pin_required: boolean;
 }
 
 export async function getVerificationPolicy(): Promise<VerificationPolicyState> {
   const { data } = await api.get<{ data: VerificationPolicyState }>(
     "/v1/redemptions/verification-policy",
   );
+  return data.data;
+}
+
+export async function setPinRequired(required: boolean): Promise<VerificationPolicyState> {
+  const { data } = await api.put<{ data: VerificationPolicyState }>("/v1/redemptions/pin-required", {
+    required,
+  });
   return data.data;
 }
 

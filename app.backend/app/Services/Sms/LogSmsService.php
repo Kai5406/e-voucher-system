@@ -39,7 +39,9 @@ class LogSmsService extends BaseSmsGateway
 
         Log::channel('sms')->info('SMS (not sent — log driver)', [
             'to' => $to,
-            'message' => $message,
+            // Masked: with this driver the log IS the delivery, and a PIN in
+            // a log file on the server is a PIN anybody with a shell holds.
+            'message' => $this->redact($message),
             'message_id' => $messageId,
         ]);
 

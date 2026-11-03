@@ -14,13 +14,14 @@ import {
   Radio,
   RadioGroup,
   Stack,
+  Switch,
   TextField,
   Typography,
 } from "@mui/material";
 import ShieldIcon from "@mui/icons-material/esm/Shield";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
-import { getVerificationPolicy, setVerificationPolicy, type VerificationPolicyState } from "../api";
+import { getVerificationPolicy, setPinRequired, setVerificationPolicy, type VerificationPolicyState } from "../api";
 import type { VerificationPolicy } from "../types";
 
 /**
@@ -84,6 +85,15 @@ export default function VerificationPolicyCard() {
       setError(message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const togglePin = async (required: boolean) => {
+    try {
+      setState(await setPinRequired(required));
+      toast.success(required ? "Counters now ask for the member's PIN." : "The PIN is no longer required at counters.");
+    } catch {
+      toast.error("Unable to change the PIN setting.");
     }
   };
 
@@ -151,6 +161,24 @@ export default function VerificationPolicyCard() {
             />
           )}
         </Stack>
+
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1.5 }}>
+          <FormControlLabel
+            sx={{ mr: 0 }}
+            control={
+              <Switch
+                size="small"
+                checked={state.pin_required}
+                disabled={!mayChange}
+                onChange={(e) => void togglePin(e.target.checked)}
+              />
+            }
+            label={<Typography sx={{ fontSize: 13, fontWeight: 600 }}>Member PIN required at the counter</Typography>}
+          />
+        </Stack>
+        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+          Leave this off until SMS is live. While messages are only logged, no member has received a PIN.
+        </Typography>
       </Box>
 
       <Dialog open={open} onClose={() => !saving && setOpen(false)} maxWidth="sm" fullWidth>

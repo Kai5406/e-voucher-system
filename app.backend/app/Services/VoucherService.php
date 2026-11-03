@@ -113,6 +113,10 @@ class VoucherService
         // farmer about a voucher that does not exist.
         $this->notifier->voucherIssued($voucher);
 
+        // The member's own PIN, in its own SMS. After the issue message, so
+        // the PIN arrives second and reads as belonging to that voucher.
+        app(VoucherPinService::class)->issue($voucher, $allocator, 'allocated');
+
         return $voucher;
     }
 

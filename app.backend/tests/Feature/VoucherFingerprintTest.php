@@ -190,5 +190,5 @@ it('falls back to the package name when a package has no items', function () {
         'package_id' => $package->id,
     ]);
 
-    expect(OutboxMessage::sole()->variables['entitlement'])->toBe('Legume Pack');
+    expect(OutboxMessage::where('template_code', 'VOUCHER_ISSUED')->sole()->variables['entitlement'])->toBe('Legume Pack');
 });

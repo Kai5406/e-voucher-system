@@ -80,7 +80,7 @@ it('alerts the beneficiary when a voucher is issued', function () {
         'package_id' => $ctx['package']->id,
     ]);
 
-    $queued = OutboxMessage::sole();
+    $queued = OutboxMessage::where('template_code', 'VOUCHER_ISSUED')->sole();
     expect($queued->template_code)->toBe('VOUCHER_ISSUED')
         ->and($queued->recipient)->toBe('+265888123456')
         ->and($queued->state)->toBe(OutboxMessageStatus::PENDING)
@@ -162,7 +162,8 @@ it('does alert once the allocation commits', function () {
         ]);
     });
 
-    expect(OutboxMessage::count())->toBe(1);
+    // The voucher message, plus the member's PIN in its own SMS.
+    expect(OutboxMessage::where('template_code', 'VOUCHER_ISSUED')->count())->toBe(1);
 });
 
 it('issues the voucher even when the farmer has an unusable phone number', function () {
@@ -190,7 +191,7 @@ it('records an unreachable beneficiary instead of silently skipping them', funct
 
     // The failure that used to be invisible: issued a voucher, never told them,
     // nothing on screen to say so. The row is what makes it countable.
-    $queued = OutboxMessage::sole();
+    $queued = OutboxMessage::where('template_code', 'VOUCHER_ISSUED')->sole();
 
     expect($queued->state)->toBe(OutboxMessageStatus::UNREACHABLE)
         ->and($queued->correlation_id)->toBe($voucher->id)
@@ -212,5 +213,5 @@ it('records an unreachable beneficiary when no phone number is on record at all'
         'package_id' => $ctx['package']->id,
     ]);
 
-    expect(OutboxMessage::sole()->recipient)->toBe('(none on record)');
+    expect(OutboxMessage::where('template_code', 'VOUCHER_ISSUED')->sole()->recipient)->toBe('(none on record)');
 });

@@ -91,6 +91,11 @@ class RedemptionService
         // voucher's current state.
         $verified = $this->verify($data, $redeemedBy);
 
+        // The member's PIN, also before the transaction and for the same
+        // reason: a wrong PIN is counted and audited, and the count must
+        // survive the refusal it causes.
+        $data['pin_verified'] = $this->checkPin($data, $redeemedBy);
+
         try {
             /** @var Collection<int, Redemption> $rows */
             $rows = DB::transaction(fn (): Collection => $this->handOver($data, $dealer, $redeemedBy, $verified));
@@ -148,6 +153,33 @@ class RedemptionService
         [, $collector] = $this->resolveCollector($data, $voucher);
 
         return $this->verification->check($data, $voucher, $collector, $redeemedBy);
+    }
+
+    /**
+     * Check the PIN when one was typed, or when the programme requires one.
+     * Returns whether a PIN was checked and matched.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function checkPin(array $data, ?User $redeemedBy): bool
+    {
+        $pin = $data['pin'] ?? null;
+        $required = app(SettingsService::class)->pinRequired();
+
+        if (($pin === null || $pin === '') && ! $required) {
+            return false;
+        }
+
+        /** @var Voucher $voucher */
+        $voucher = Voucher::query()->findOrFail($data['voucher_id']);
+
+        if (! $voucher->isOpen()) {
+            return false;
+        }
+
+        app(VoucherPinService::class)->verify($voucher, $pin, $redeemedBy);
+
+        return true;
     }
 
     /**
@@ -239,6 +271,7 @@ class RedemptionService
             // collector was verified is not auditable.
             ...$verified->attributes(),
             'completes_voucher' => $completes && $i === $last,
+            'pin_verified' => (bool) ($data['pin_verified'] ?? false),
             'client_reference' => $data['client_reference'] ?? null,
             'channel' => $data['channel'] ?? 'WEB',
             'gps_lat' => $data['gps_lat'] ?? null,
