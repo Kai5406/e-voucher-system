@@ -122,7 +122,7 @@ class VoucherRecalibrationService
         // a fallback random code, which is the opposite of what was asked for.
         $rosterNumbered = 0;
 
-        if ($to === VoucherCodeFormat::SEQUENTIAL) {
+        if ($to->canPreGenerate()) {
             foreach ($this->fosInScope($foCode) as $fo) {
                 $result = $this->numbers->generateForFo($fo, $dryRun, $runId, $actor);
                 $rosterNumbered += $result['numbered'];
@@ -244,8 +244,9 @@ class VoucherRecalibrationService
         ]);
 
         $voucher->voucher_code = $next;
+        $voucher->voucher_number = VoucherCodeFormat::numberFor($next);
         $voucher->voucher_code_format = $to;
-        $voucher->code_from_roster = $to === VoucherCodeFormat::SEQUENTIAL;
+        $voucher->code_from_roster = $to->canPreGenerate();
         $voucher->save();
 
         // The QR payload carries the code inside a sealed claim set, so a
@@ -313,7 +314,7 @@ class VoucherRecalibrationService
      */
     private function wasCommunicated(Voucher $voucher): bool
     {
-        if ($voucher->voucher_code_format === VoucherCodeFormat::SEQUENTIAL) {
+        if ($voucher->voucher_code_format?->canPreGenerate()) {
             return true;
         }
 

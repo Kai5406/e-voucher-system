@@ -45,11 +45,23 @@ enum VoucherCodeFormat: string
      */
     case SEQUENTIAL = 'SEQUENTIAL';
 
+    /**
+     * `BLK001-0001` — the serial PMU's list already gives, used as it is.
+     *
+     * Nothing is generated: the serial is copied onto the line. PMU gives two
+     * members one serial, so the number is shared; each member's own code is
+     * the serial and their place in the pair (`BLK001-0001/1`, `/2`), because
+     * each still has their own package. Guessable in the same way as
+     * SEQUENTIAL, so the fingerprint and the member's PIN carry the weight.
+     */
+    case PROVIDED = 'PROVIDED';
+
     public function label(): string
     {
         return match ($this) {
             self::RANDOM => 'Random (V-XXXXXXXX)',
             self::SEQUENTIAL => 'Sequential by FO (MZS014-0001)',
+            self::PROVIDED => 'PMU serial, as provided (BLK001-0001)',
         };
     }
 
@@ -61,7 +73,7 @@ enum VoucherCodeFormat: string
      */
     public function isGuessable(): bool
     {
-        return $this === self::SEQUENTIAL;
+        return $this !== self::RANDOM;
     }
 
     /**
@@ -72,7 +84,17 @@ enum VoucherCodeFormat: string
      */
     public function canPreGenerate(): bool
     {
-        return $this === self::SEQUENTIAL;
+        return $this !== self::RANDOM;
+    }
+
+    /**
+     * The printed number a code belongs to: the code itself, or for a
+     * PROVIDED code the serial before the member's place (`/1`). RANDOM and
+     * SEQUENTIAL codes never contain a slash.
+     */
+    public static function numberFor(?string $code): ?string
+    {
+        return $code === null ? null : explode('/', $code, 2)[0];
     }
 
     /**
@@ -83,6 +105,7 @@ enum VoucherCodeFormat: string
         return match ($this) {
             self::RANDOM => 'V-7K2M9QX4',
             self::SEQUENTIAL => 'MZS014-0001',
+            self::PROVIDED => 'BLK001-0001',
         };
     }
 

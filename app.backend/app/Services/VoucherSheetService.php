@@ -145,8 +145,8 @@ class VoucherSheetService
                 // somebody they have already met.
                 'lines_enrolled' => $numbered->filter(fn (RosterEntry $l): bool => $l->farmer_id !== null)->count(),
             ],
-            'first_code' => $numbered->first()?->voucher_code,
-            'last_code' => $numbered->last()?->voucher_code,
+            'first_code' => $numbered->first()?->voucher_number ?? $numbered->first()?->voucher_code,
+            'last_code' => $numbered->last()?->voucher_number ?? $numbered->last()?->voucher_code,
             'rows' => $this->present($numbered),
             'unnumbered_rows' => $this->present($unnumbered),
         ];
@@ -310,6 +310,9 @@ class VoucherSheetService
             'national_id' => $line->source_national_id,
             'section' => $line->source_section,
             'voucher_code' => $line->voucher_code,
+            // What the member is told: the shared PMU number, not their
+            // internal code. Both members of a pair print the same one.
+            'voucher_number' => $line->voucher_number ?? $line->voucher_code,
             // Whether this line has met its person yet. Shown as a tick on the
             // sheet so an officer can see at a glance who still needs
             // enrolling, and deliberately NOT shown as "entitled" — a bound

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'voucher_code',
+    'voucher_number',
     'qr_payload',
     'season_id',
     'package_id',

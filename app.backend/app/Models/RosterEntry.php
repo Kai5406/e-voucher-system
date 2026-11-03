@@ -32,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'district_id', 'epa_id', 'section_id',
     // Pre-generated so a sheet can be printed before anybody is enrolled. A
     // number on a roster line grants nothing; see the migration.
-    'voucher_code', 'voucher_code_format', 'voucher_code_sequence',
+    'voucher_code', 'voucher_number', 'voucher_code_format', 'voucher_code_sequence',
     'voucher_code_generated_at', 'voucher_code_run_id',
 ])]
 class RosterEntry extends Model

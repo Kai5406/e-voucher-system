@@ -186,6 +186,25 @@ class VoucherController extends Controller
             'redemptions.collector',
         ]);
 
+        if ($voucher === null) {
+            // A number two members share: the counter has to say who is here
+            // before anything else, because each has their own package.
+            $members = $this->lookup->members($code);
+
+            if ($members->count() > 1) {
+                return response()->json([
+                    'message' => 'This voucher number is shared. Choose the member who is collecting.',
+                    'voucher_number' => $code,
+                    'members' => $members->map(fn ($v) => [
+                        'voucher_code' => $v->voucher_code,
+                        'full_name' => $v->farmer?->full_name,
+                        'farmer_code' => $v->farmer?->farmer_code,
+                        'status' => $v->status,
+                    ])->values()->all(),
+                ], 300);
+            }
+        }
+
         abort_if($voucher === null, 404, 'Voucher not found.');
 
         // Whether the dealer is holding an old number. Told rather than

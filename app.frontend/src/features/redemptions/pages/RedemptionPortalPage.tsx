@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Box, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import axios from "axios";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
@@ -28,6 +28,13 @@ import UnlinkedDealerScreen from "../portal/screens/UnlinkedDealerScreen";
  *
  * Errors are surfaced inline on the screen they belong to; no orphan alerts.
  */
+interface SharedMember {
+  voucher_code: string;
+  full_name: string | null;
+  farmer_code: string | null;
+  status: string;
+}
+
 export default function RedemptionPortalPage() {
   const toast = useToast();
   const { user } = useAuth();
@@ -36,6 +43,8 @@ export default function RedemptionPortalPage() {
   const [code, setCode] = useState("");
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  // A voucher number two members share: the counter picks who is here.
+  const [members, setMembers] = useState<SharedMember[] | null>(null);
   const [result, setResult] = useState<LookupResult | null>(null);
   const [redeemBusy, setRedeemBusy] = useState(false);
   const [redeemError, setRedeemError] = useState<string | null>(null);
@@ -62,26 +71,30 @@ export default function RedemptionPortalPage() {
     setCode("");
     setResult(null);
     setLookupError(null);
+    setMembers(null);
     setRedeemError(null);
     setRedeemedAt(null);
     setConfirmedBy(null);
     setHandOver(null);
   };
 
-  const onLookup = async () => {
-    const trimmed = code.trim().toUpperCase();
+  const onLookup = async (override?: string) => {
+    const trimmed = (override ?? code).trim().toUpperCase();
     if (!trimmed) {
       setLookupError("Enter a voucher code.");
       return;
     }
     setLookupBusy(true);
     setLookupError(null);
+    setMembers(null);
     try {
       const res = await lookupVoucherRich(trimmed);
       setResult(res);
       setStep("review");
     } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.status === 404) {
+      if (axios.isAxiosError(err) && err.response?.status === 300) {
+        setMembers((err.response.data as { members?: SharedMember[] }).members ?? []);
+      } else if (axios.isAxiosError(err) && err.response?.status === 404) {
         setLookupError(`No voucher matches "${trimmed}". Check the code and try again.`);
       } else {
         const data = axios.isAxiosError(err)
@@ -193,6 +206,29 @@ export default function RedemptionPortalPage() {
           error={lookupError}
           dashboard={dashboard}
         />
+      )}
+
+      {!isUnlinked && step === "scan" && members && (
+        <Alert severity="info" sx={{ mt: 2 }}>
+          <Typography sx={{ fontWeight: 700, mb: 1 }}>
+            Two members share this voucher number. Who is collecting?
+          </Typography>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            {members.map((m) => (
+              <Button
+                key={m.voucher_code}
+                variant="outlined"
+                disabled={lookupBusy}
+                onClick={() => {
+                  setCode(m.voucher_code);
+                  void onLookup(m.voucher_code);
+                }}
+              >
+                {m.full_name ?? m.voucher_code}
+              </Button>
+            ))}
+          </Stack>
+        </Alert>
       )}
 
       {!isUnlinked && step === "review" && result && (

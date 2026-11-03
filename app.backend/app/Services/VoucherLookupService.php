@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Voucher;
 use App\Models\VoucherCodeHistory;
+use Illuminate\Support\Collection;
 
 /**
  * Find a voucher by any code it has ever had.
@@ -55,7 +56,15 @@ class VoucherLookupService
             ->value('voucher_id');
 
         if ($voucherId === null) {
-            return null;
+            // A printed number held by exactly one voucher is that voucher.
+            // One shared by two members is not an answer: see [members].
+            $byNumber = Voucher::query()
+                ->when($with !== [], fn ($q) => $q->with($with))
+                ->where('voucher_number', $normalised)
+                ->limit(2)
+                ->get();
+
+            return $byNumber->count() === 1 ? $byNumber->first() : null;
         }
 
         return Voucher::query()
@@ -115,6 +124,19 @@ class VoucherLookupService
      * Upper case and trimmed, because codes are read aloud, typed by hand and
      * scanned, and `mzs014-0001 ` must be the same code as `MZS014-0001`.
      */
+    public function members(string $number): Collection
+    {
+        $normalised = self::normalise($number);
+
+        return $normalised === ''
+            ? collect()
+            : Voucher::query()
+                ->with('farmer:id,full_name,farmer_code')
+                ->where('voucher_number', $normalised)
+                ->orderBy('voucher_code')
+                ->get();
+    }
+
     public static function normalise(?string $code): string
     {
         return strtoupper(trim((string) $code));

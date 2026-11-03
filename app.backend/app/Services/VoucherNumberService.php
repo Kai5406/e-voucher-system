@@ -97,13 +97,15 @@ class VoucherNumberService
     {
         $format = $this->settings->voucherCodeFormat();
 
-        if ($format === VoucherCodeFormat::SEQUENTIAL) {
+        if ($format->canPreGenerate()) {
             $reserved = $this->reservedCodeFor($farmer);
 
             if ($reserved !== null) {
                 return [
                     'code' => $reserved,
-                    'format' => VoucherCodeFormat::SEQUENTIAL,
+                    // What the line was numbered as, not the setting today:
+                    // a PMU serial stays a PMU serial if the toggle moves.
+                    'format' => $this->formatOf($reserved),
                     'from_roster' => true,
                 ];
             }
@@ -140,6 +142,12 @@ class VoucherNumberService
         return $this->isCodeFree($code) ? $code : null;
     }
 
+    private function formatOf(string $code): VoucherCodeFormat
+    {
+        return RosterEntry::query()->where('voucher_code', $code)->value('voucher_code_format')
+            ?? VoucherCodeFormat::SEQUENTIAL;
+    }
+
     /* ─────────────────────────── generation ───────────────────────────── */
 
     /**
@@ -162,6 +170,11 @@ class VoucherNumberService
         ?User $actor = null,
     ): array {
         $runId ??= (string) Str::uuid7();
+
+        if ($this->settings->voucherCodeFormat() === VoucherCodeFormat::PROVIDED) {
+            return $this->takeProvidedForFo($foCode, $dryRun, $runId, $actor);
+        }
+
         $problems = [];
 
         $lines = RosterEntry::query()
@@ -223,6 +236,7 @@ class VoucherNumberService
             if (! $dryRun) {
                 $line->update([
                     'voucher_code' => $code,
+                    'voucher_number' => $code,
                     'voucher_code_format' => VoucherCodeFormat::SEQUENTIAL,
                     'voucher_code_sequence' => $next,
                     'voucher_code_generated_at' => now(),
@@ -242,6 +256,103 @@ class VoucherNumberService
             // thousand codes would make the audit table the sheet.
             Auditor::log(
                 'roster.numbers_generated',
+                null,
+                [
+                    'fo_code' => $foCode,
+                    'numbered' => $numbered,
+                    'skipped' => $skipped,
+                    'first' => $first,
+                    'last' => $last,
+                    'run_id' => $runId,
+                ],
+                $actor,
+                module: 'vouchers',
+            );
+        }
+
+        return [
+            'fo_code' => $foCode,
+            'numbered' => $numbered,
+            'skipped' => $skipped,
+            'first' => $first,
+            'last' => $last,
+            'problems' => $problems,
+        ];
+    }
+
+    /**
+     * The lever that stops generation: use the serial PMU's list already
+     * carries.
+     *
+     * Each line's number is its `source_serial`, copied as it is; the two
+     * members who share it get codes `serial/1` and `serial/2`, in the order
+     * of the file. A line with no serial is reported and left unnumbered;
+     * nothing is invented for it.
+     *
+     * @return array{fo_code: string, numbered: int, skipped: int, first: string|null, last: string|null, problems: list<string>}
+     */
+    private function takeProvidedForFo(string $foCode, bool $dryRun, string $runId, ?User $actor): array
+    {
+        $problems = [];
+        $numbered = 0;
+        $skipped = 0;
+        $first = null;
+        $last = null;
+
+        $lines = RosterEntry::query()
+            ->forFo($foCode)
+            ->unnumbered()
+            ->orderByRaw('source_serial is null, source_serial')
+            ->orderBy('source_row')
+            ->get();
+
+        foreach ($lines as $line) {
+            $serial = strtoupper(trim((string) $line->source_serial));
+
+            if ($serial === '') {
+                $problems[] = "Row {$line->source_row} has no serial on PMU's list, so it has no number.";
+                $skipped++;
+
+                continue;
+            }
+
+            // Its place in the pair: after every line of the same serial that
+            // is already numbered, or numbered earlier in this run.
+            $place = RosterEntry::query()->where('voucher_number', $serial)->count() + 1;
+            if ($dryRun) {
+                $place += $lines->takeUntil(fn (RosterEntry $l) => $l->is($line))
+                    ->filter(fn (RosterEntry $l) => strtoupper(trim((string) $l->source_serial)) === $serial)
+                    ->count();
+            }
+
+            $code = $serial.'/'.$place;
+
+            if (! $this->isCodeFree($code)) {
+                $problems[] = "Skipped $code: that code is already in use.";
+                $skipped++;
+
+                continue;
+            }
+
+            if (! $dryRun) {
+                $line->update([
+                    'voucher_code' => $code,
+                    'voucher_number' => $serial,
+                    'voucher_code_format' => VoucherCodeFormat::PROVIDED,
+                    'voucher_code_sequence' => null,
+                    'voucher_code_generated_at' => now(),
+                    'voucher_code_run_id' => $runId,
+                ]);
+            }
+
+            $first ??= $serial;
+            $last = $serial;
+            $numbered++;
+        }
+
+        if (! $dryRun && $numbered > 0) {
+            Auditor::log(
+                'roster.numbers_taken_from_serial',
                 null,
                 [
                     'fo_code' => $foCode,
@@ -326,7 +437,11 @@ class VoucherNumberService
      */
     public function isCodeFree(string $code): bool
     {
+        // A shared PMU number (BLK001-0001) is held by its members' codes
+        // (BLK001-0001/1, /2); handing the bare number to somebody else as a
+        // code would make one printed number mean three people.
         return ! Voucher::query()->where('voucher_code', $code)->exists()
+            && ! Voucher::query()->where('voucher_number', $code)->exists()
             && ! VoucherCodeHistory::query()->where('code', $code)->exists();
     }
 

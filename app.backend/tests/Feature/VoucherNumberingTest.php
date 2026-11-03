@@ -627,7 +627,7 @@ it('reports where numbering stands', function () {
 
     expect($response->json('data.format'))->toBe('RANDOM')
         ->and($response->json('data.roster_unnumbered'))->toBe(1)
-        ->and($response->json('meta.formats'))->toHaveCount(2);
+        ->and($response->json('meta.formats'))->toHaveCount(3); // RANDOM, SEQUENTIAL, PROVIDED
 });
 
 it('lets an admin change the format but says nothing else changed', function () {

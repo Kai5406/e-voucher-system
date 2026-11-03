@@ -198,7 +198,7 @@
         </td>
         <td class="c-sex">{{ $row['gender'] ? substr($row['gender'], 0, 1) : '—' }}</td>
         <td class="c-nid">{{ $row['national_id'] ?? '—' }}</td>
-        <td class="c-code">{{ $row['voucher_code'] }}</td>
+        <td class="c-code">{{ $row['voucher_number'] }}</td>
         <td class="c-sign"></td>
       </tr>
     @endforeach

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\VoucherCodeFormat;
 use App\Models\Farmer;
 use App\Models\Group;
 use App\Models\Package;
@@ -58,6 +59,7 @@ class VoucherService
             // printed sheet and the number in the database the same number.
             $number = $this->numbers->forAllocation($farmer);
             $voucher->voucher_code = $number['code'];
+            $voucher->voucher_number = VoucherCodeFormat::numberFor($number['code']);
             $voucher->voucher_code_format = $number['format'];
             $voucher->code_from_roster = $number['from_roster'];
             $voucher->season_id = $package->season_id;
