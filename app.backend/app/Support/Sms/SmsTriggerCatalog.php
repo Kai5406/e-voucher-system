@@ -146,8 +146,10 @@ class SmsTriggerCatalog
                 'stale_after_hours' => 168,
                 'description' => 'Sends a member their own secret PIN for their voucher. Two members can share '
                     .'one voucher number; the PIN is theirs alone. Keep the line telling them not to share it.',
-                'default_body' => 'Dear {farmer_name}, your PIN for voucher {voucher_code} is {pin}. '
-                    .'Keep it secret. Type it yourself at the shop and never tell it to anyone, not even the dealer.',
+                // One segment: 141-150 characters with a real first name, so
+                // under 160 for any first name up to 23 letters.
+                'default_body' => 'SAPP II: Dear {farmer_name}, your voucher number is {voucher_code} and your PIN is {pin}. '
+                    .'Keep the PIN secret. Never share it, not even with the dealer.',
                 'variables' => [
                     'farmer_name' => $farmerName,
                     'voucher_code' => $voucherCode,

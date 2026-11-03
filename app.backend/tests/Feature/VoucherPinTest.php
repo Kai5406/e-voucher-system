@@ -239,3 +239,19 @@ it('sends PINs in bulk only when told to commit', function () {
     $this->artisan('vouchers:issue-pins --commit')->assertSuccessful();
     expect(VoucherPin::query()->where('voucher_id', $voucher->id)->exists())->toBeTrue();
 });
+
+it('sends the name, the shared number and the PIN, under SAPP II, in one SMS', function () {
+    ['voucher' => $voucher] = pinCtx();
+    $pin = pinFromOutbox($voucher);
+    $message = OutboxMessage::query()->where('template_code', 'VOUCHER_PIN')->sole();
+
+    app(OutboxService::class)->deliver($message, 5);
+
+    // The log keeps it masked; the length is what the phone receives.
+    $logged = SmsLog::query()->where('template_code', 'VOUCHER_PIN')->sole()->message;
+
+    expect($logged)->toStartWith('SAPP II: Dear Jane,')
+        ->and($logged)->toContain($voucher->voucher_number ?? $voucher->voucher_code)
+        ->and(mb_strlen($logged))->toBeLessThanOrEqual(160)
+        ->and(strlen($pin))->toBe(6);
+});
