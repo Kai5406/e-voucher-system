@@ -20,7 +20,8 @@ import EmptyState from "../../../components/resource/EmptyState";
 import FilterChips, {
   type FilterDef,
 } from "../../../components/resource/FilterChips";
-import { getRosterProgress, pageRoster } from "../api";
+import { useSearchParams } from "react-router-dom";
+import { getRosterEntry, getRosterProgress, pageRoster } from "../api";
 import {
   MATCH_STATE_COLOURS,
   type RosterEntry,
@@ -78,6 +79,20 @@ export default function RosterListPage() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [openRow, setOpenRow] = useState<RosterEntry | null>(null);
+
+  // `?entry=<id>` opens one line straight away: the farmers list links here.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedEntry = searchParams.get("entry");
+  useEffect(() => {
+    if (!linkedEntry) return;
+    getRosterEntry(linkedEntry)
+      .then(setOpenRow)
+      .catch(() => undefined);
+  }, [linkedEntry]);
+  const closeRow = () => {
+    setOpenRow(null);
+    if (linkedEntry) setSearchParams({}, { replace: true });
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -326,7 +341,7 @@ export default function RosterListPage() {
 
       <RosterRowDialog
         entry={openRow}
-        onClose={() => setOpenRow(null)}
+        onClose={closeRow}
         onChanged={refresh}
       />
     </Box>

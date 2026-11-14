@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\BiometricService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -91,6 +92,8 @@ class FarmerResource extends JsonResource
             // templates themselves are served by one dedicated endpoint and
             // are never part of a farmer payload; see FarmerFingerprint.
             'fingerprint_count' => $this->whenCounted('fingerprints'),
+            // How many the programme asks for, so a list can say "2 of 3".
+            'fingerprints_required' => app(BiometricService::class)->requiredFingers(),
             'thumb_ref' => $this->thumb_ref,
             'biometric_ref' => $this->biometric_ref,
             'office_role' => $this->office_role,
@@ -103,6 +106,18 @@ class FarmerResource extends JsonResource
             // its own permission.
             'has_photo' => filled($this->photo_path),
             'photo_captured_at' => $this->photo_captured_at,
+            // Against PMU's list. The farmer record exists to validate that
+            // list, so the line it was matched to travels with it.
+            // `when`, not `whenLoaded`: the latter returns null without asking
+            // whenever the person has no line, which is the case that matters.
+            'roster_status' => $this->when($this->relationLoaded('rosterEntry'), fn () => $this->rosterStatus()),
+            'roster_entry' => $this->whenLoaded('rosterEntry', fn () => $this->rosterEntry === null ? null : [
+                'id' => $this->rosterEntry->id,
+                'serial' => $this->rosterEntry->source_serial,
+                'name' => $this->rosterEntry->source_name,
+            ]),
+            'roster_checked_at' => $this->roster_checked_at,
+            'roster_check_note' => $this->roster_check_note,
             'validation_status' => $this->validation_status,
             'allocation_status' => $this->allocation_status,
             'validation_note' => $this->validation_note,

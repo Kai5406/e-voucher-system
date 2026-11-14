@@ -441,6 +441,7 @@ Route::prefix('v1')->group(function () {
             Route::get('roster/progress', [RosterController::class, 'progress']);
             // The matching queue. Before roster/{rosterEntry} so it is not taken for an id.
             Route::get('roster/reconcile', [RosterReconcileController::class, 'index']);
+            Route::get('roster/reconcile/{farmer}', [RosterReconcileController::class, 'show']);
             Route::post('roster/suggest', [RosterController::class, 'suggest']);
             Route::get('roster/{rosterEntry}', [RosterController::class, 'show']);
 

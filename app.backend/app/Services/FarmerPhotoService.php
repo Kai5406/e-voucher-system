@@ -50,6 +50,11 @@ class FarmerPhotoService
      */
     public const PREFIX = 'farmer-photos';
 
+    /** The list thumbnail, the portrait's 3:4 shape at a fifth of its size. */
+    public const THUMB_WIDTH = 48;
+
+    public const THUMB_HEIGHT = 64;
+
     /**
      * Store a photograph, replacing any already on file.
      *
@@ -75,7 +80,11 @@ class FarmerPhotoService
         $disk = Storage::disk(self::DISK);
 
         $farmer->photo_path = $path;
-        $farmer->photo_captured_at = $meta['captured_at'] ?? now();
+        // A handset whose clock runs fast reports a shutter in the future.
+        // The server's clock is the one that is right, so it caps the time.
+        $farmer->photo_captured_at = isset($meta['captured_at'])
+            ? min($meta['captured_at'], now())
+            : now();
         $farmer->photo_bytes = $disk->size($path);
         // Of the stored file, not of the upload. If the two differ, the stored
         // one is what anybody will later open, so it is the one worth hashing.
@@ -143,6 +152,35 @@ class FarmerPhotoService
         return $disk->exists($farmer->photo_path)
             ? $disk->get($farmer->photo_path)
             : null;
+    }
+
+    /**
+     * A thumbnail for a list row, or null when there is no photograph.
+     *
+     * 48x64 at modest quality is about 2 KB, against 45 KB for the portrait,
+     * so a page of 100 beneficiaries costs what two portraits cost. Made on
+     * request and never stored: one more copy of a face on disk is one more
+     * file that has to be found when the original is forgotten.
+     */
+    public function thumbnail(Farmer $farmer): ?string
+    {
+        $bytes = $this->read($farmer);
+        $image = $bytes === null ? false : @imagecreatefromstring($bytes);
+
+        if ($image === false) {
+            return null;
+        }
+
+        $small = imagescale($image, self::THUMB_WIDTH, self::THUMB_HEIGHT, IMG_BICUBIC);
+
+        if ($small === false) {
+            return null;
+        }
+
+        ob_start();
+        imagejpeg($small, null, 70);
+
+        return (string) ob_get_clean();
     }
 
     /**

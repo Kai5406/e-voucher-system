@@ -39,6 +39,20 @@ export async function matchingQueue(params: { page?: number; search?: string; di
   return data;
 }
 
+/** One farmer's case: where they stand, and the lines that might be theirs. */
+export interface FarmerCase {
+  farmer: QueueFarmer;
+  status: "ON_LIST" | "TO_CHECK" | "NOT_ON_LIST";
+  entry: RosterEntry | null;
+  checked: { at: string; by: string | null; note: string | null } | null;
+  candidates: QueueCandidate[];
+}
+
+export async function farmerCase(farmerId: string): Promise<FarmerCase> {
+  const { data } = await api.get<{ data: FarmerCase }>(`/v1/roster/reconcile/${farmerId}`);
+  return data.data;
+}
+
 export async function confirmMatch(farmerId: string, rosterEntryId: string, note: string): Promise<void> {
   await api.post(`/v1/roster/reconcile/${farmerId}/confirm`, { roster_entry_id: rosterEntryId, note });
 }

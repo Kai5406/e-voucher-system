@@ -8,6 +8,7 @@ import IdentityCheckPage from "../features/identity-check/pages/IdentityCheckPag
 import FingerprintDeskPage from "../features/fingerprint-desk/pages/FingerprintDeskPage";
 import RemoteScannerPage from "../features/remote-scanner/pages/RemoteScannerPage";
 import RosterMatchingPage from "../features/roster-matching/pages/RosterMatchingPage";
+import FarmerMatchPage from "../features/roster-matching/pages/FarmerMatchPage";
 import ProfilePage from "../features/profile/pages/ProfilePage";
 import AuditLogPage from "../features/audit/pages/AuditLogPage";
 import ReportsIndexPage from "../features/reports/pages/ReportsIndexPage";
@@ -90,6 +91,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={["roster.view"]}>
               <RosterMatchingPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="matching/:farmerId"
+          element={
+            <ProtectedRoute permissions={["roster.view"]}>
+              <FarmerMatchPage />
             </ProtectedRoute>
           }
         />

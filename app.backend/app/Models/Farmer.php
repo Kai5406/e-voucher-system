@@ -99,6 +99,34 @@ class Farmer extends Model
         return $this->hasOne(RosterEntry::class);
     }
 
+    /** Who marked this person as not on PMU's list. */
+    public function rosterCheckedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'roster_checked_by_id');
+    }
+
+    /** Matched to a line of PMU's list. */
+    public const ROSTER_ON_LIST = 'ON_LIST';
+
+    /** Not matched yet; the matching queue still holds them. */
+    public const ROSTER_TO_CHECK = 'TO_CHECK';
+
+    /** Somebody checked, with a note, and found no line for them. */
+    public const ROSTER_NOT_ON_LIST = 'NOT_ON_LIST';
+
+    /**
+     * Where this person stands against PMU's list. Load `rosterEntry` first
+     * when doing this for many rows.
+     */
+    public function rosterStatus(): string
+    {
+        return match (true) {
+            $this->rosterEntry !== null => self::ROSTER_ON_LIST,
+            $this->roster_checked_at !== null => self::ROSTER_NOT_ON_LIST,
+            default => self::ROSTER_TO_CHECK,
+        };
+    }
+
     /**
      * The language this farmer is texted in: their own if one was set, else
      * the group's, else English. A farmer with no group and no preference is

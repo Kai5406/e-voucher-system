@@ -25,6 +25,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FarmerController extends Controller
 {
+    /**
+     * What every farmer payload carries. `rosterEntry` is the line of PMU's
+     * list the person was matched to: the farmer record exists to validate
+     * that list, so the two are shown together.
+     */
+    private const RELATIONS = ['group.district', 'group.epa', 'traditionalAuthority', 'groupVillageHead', 'village', 'section.extensionPlanningArea', 'rosterEntry'];
+
     public function __construct(
         private readonly FarmerService $farmers,
         private readonly AllocationStatusService $allocationStatus,
@@ -37,7 +44,7 @@ class FarmerController extends Controller
      */
     private function filteredQuery(Request $request): Builder
     {
-        $query = Farmer::query()->with(['group.district', 'group.epa', 'traditionalAuthority', 'groupVillageHead', 'village', 'section.extensionPlanningArea']);
+        $query = Farmer::query()->with(self::RELATIONS);
 
         if ($search = $request->query('search')) {
             $like = '%'.$search.'%';
@@ -68,14 +75,21 @@ class FarmerController extends Controller
         if ($request->query('fingers') === 'pending') {
             $query->has('fingerprints', '<', app(BiometricService::class)->requiredFingers());
         }
+        if ($request->query('fingers') === 'none') {
+            $query->doesntHave('fingerprints');
+        }
 
         // SAPP's decision list. A person verified in the field who is not on
         // PMU's list is still captured; this is where somebody decides.
-        if ($onList = $request->query('on_list')) {
-            $onList === 'no'
-                ? $query->whereDoesntHave('rosterEntry')
-                : $query->whereHas('rosterEntry');
-        }
+        // `no` is both of the next two together: still to check, and checked
+        // and found not on the list.
+        match ($request->query('on_list')) {
+            'yes' => $query->whereHas('rosterEntry'),
+            'no' => $query->whereDoesntHave('rosterEntry'),
+            'to_check' => $query->whereDoesntHave('rosterEntry')->whereNull('roster_checked_at'),
+            'not_on' => $query->whereDoesntHave('rosterEntry')->whereNotNull('roster_checked_at'),
+            default => null,
+        };
 
         if ($since = $request->query('since')) {
             $query->where('created_at', '>=', Carbon::parse($since)->startOfDay());
@@ -86,7 +100,7 @@ class FarmerController extends Controller
         $sort = $request->query('sort', '-created_at');
         $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
         $column = ltrim($sort, '-');
-        $allowedSorts = ['created_at', 'full_name', 'farmer_code', 'validation_status', 'age'];
+        $allowedSorts = ['created_at', 'updated_at', 'full_name', 'farmer_code', 'validation_status', 'age', 'phone'];
         if (in_array($column, $allowedSorts, true)) {
             $query->orderBy($column, $direction);
         } else {
@@ -138,7 +152,7 @@ class FarmerController extends Controller
         $replay = $request->replay();
         $farmer = $replay ?? $this->farmers->create($request->validated(), $request->user());
 
-        return FarmerResource::make($farmer->load(['group.district', 'group.epa', 'traditionalAuthority', 'groupVillageHead', 'village', 'section.extensionPlanningArea']))
+        return FarmerResource::make($farmer->load(self::RELATIONS))
             ->response()
             ->setStatusCode($replay === null ? 201 : 200);
     }
@@ -148,13 +162,13 @@ class FarmerController extends Controller
         $statuses = $this->allocationStatus->statusesFor(collect([$farmer]));
         $farmer->setAttribute('allocation_status', $statuses[$farmer->id] ?? AllocationStatusService::NONE);
 
-        return FarmerResource::make($farmer->load(['group.district', 'group.epa', 'traditionalAuthority', 'groupVillageHead', 'village', 'section.extensionPlanningArea']));
+        return FarmerResource::make($farmer->load(self::RELATIONS));
     }
 
     public function update(UpdateFarmerRequest $request, Farmer $farmer): FarmerResource
     {
         return FarmerResource::make(
-            $this->farmers->update($farmer, $request->validated())->load(['group.district', 'group.epa', 'traditionalAuthority', 'groupVillageHead', 'village', 'section.extensionPlanningArea'])
+            $this->farmers->update($farmer, $request->validated())->load(self::RELATIONS)
         );
     }
 
@@ -177,7 +191,7 @@ class FarmerController extends Controller
             $request->user(),
         );
 
-        return FarmerResource::make($updated->load(['group.district', 'group.epa', 'traditionalAuthority', 'groupVillageHead', 'village', 'section.extensionPlanningArea']));
+        return FarmerResource::make($updated->load(self::RELATIONS));
     }
 
     /**
@@ -241,7 +255,12 @@ class FarmerController extends Controller
             'Validation' => fn (Farmer $f) => $f->validation_status,
             'Validation note' => fn (Farmer $f) => $f->validation_note,
             'Office role' => fn (Farmer $f) => $f->office_role,
+            'PMU list' => fn (Farmer $f) => $f->rosterStatus(),
+            'PMU serial' => fn (Farmer $f) => $f->rosterEntry?->source_serial,
+            'Fingerprints' => fn (Farmer $f) => $f->fingerprints_count,
+            'Photo' => fn (Farmer $f) => filled($f->photo_path) ? 'Yes' : 'No',
             'Registered at' => fn (Farmer $f) => $f->created_at,
+            'Updated at' => fn (Farmer $f) => $f->updated_at,
         ], 'farmers-'.now()->format('Y-m-d'));
     }
 }

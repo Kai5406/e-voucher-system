@@ -57,7 +57,11 @@ class FarmerPhotoController extends Controller
      */
     public function show(Farmer $farmer): Response
     {
-        $bytes = $this->photos->read($farmer);
+        // `?size=thumb` is the list's avatar: the same grant, a fraction of
+        // the bytes.
+        $bytes = request()->query('size') === 'thumb'
+            ? $this->photos->thumbnail($farmer)
+            : $this->photos->read($farmer);
 
         if ($bytes === null) {
             // 404 covers both "never captured" and "the row points at a file

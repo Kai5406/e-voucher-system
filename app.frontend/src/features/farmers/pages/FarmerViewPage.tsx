@@ -293,6 +293,41 @@ export default function FarmerViewPage() {
             </Box>
             <Divider />
             <Box>
+              {/* The farmer record exists to validate PMU's list, so the
+                  line it was matched to is shown here, one click away. */}
+              <SectionTitle>PMU beneficiary list</SectionTitle>
+              {farmer.roster_status === "ON_LIST" && farmer.roster_entry ? (
+                <Stack direction="row" spacing={1.5} alignItems="center">
+                  <Chip size="small" color="success" label="On the list" sx={{ fontSize: 11, height: 22 }} />
+                  <Typography sx={{ fontFamily: "monospace" }}>{farmer.roster_entry.serial ?? "—"}</Typography>
+                  <Button size="small" onClick={() => navigate(`/roster?entry=${farmer.roster_entry!.id}`)}>
+                    Open the line
+                  </Button>
+                </Stack>
+              ) : (
+                <Stack spacing={1}>
+                  <Stack direction="row" spacing={1.5} alignItems="center">
+                    <Chip
+                      size="small"
+                      color={farmer.roster_status === "TO_CHECK" ? "warning" : "default"}
+                      variant="outlined"
+                      label={farmer.roster_status === "TO_CHECK" ? "To check" : "Not on the list"}
+                      sx={{ fontSize: 11, height: 22 }}
+                    />
+                    {can("roster.view") && (
+                      <Button size="small" onClick={() => navigate(`/matching/${farmer.id}`)}>
+                        Resolve
+                      </Button>
+                    )}
+                  </Stack>
+                  {farmer.roster_check_note && (
+                    <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{farmer.roster_check_note}</Typography>
+                  )}
+                </Stack>
+              )}
+            </Box>
+            <Divider />
+            <Box>
               <SectionTitle>Group</SectionTitle>
               <Stack spacing={2}>
                 <Field label="Group">

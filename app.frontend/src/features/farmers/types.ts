@@ -2,6 +2,7 @@ export type Gender = "M" | "F";
 export type DisabilityStatus = "NONE" | "PHYSICAL" | "VISUAL" | "HEARING";
 export type ValidationStatus = "PENDING" | "VALIDATED" | "REJECTED" | "DEREGISTERED";
 export type AllocationStatus = "FULL" | "PARTIAL" | "NONE";
+export type RosterStatus = "ON_LIST" | "TO_CHECK" | "NOT_ON_LIST";
 import type { SmsLanguage } from "../notifications/types";
 
 /** Optional group-level office tagged on a farmer. Only one farmer per group per role. */
@@ -67,7 +68,18 @@ export interface FarmerRecord {
   has_photo: boolean;
   /** Fingers on file, counted by the server on every list row. */
   fingerprint_count?: number;
+  /** How many fingers the programme asks for, so a row can say "2 of 3". */
+  fingerprints_required?: number;
   photo_captured_at: string | null;
+  /**
+   * Against PMU's beneficiary list. The farmer record exists to validate that
+   * list: ON_LIST links to the line, TO_CHECK and NOT_ON_LIST to the page
+   * that resolves this one person.
+   */
+  roster_status?: RosterStatus;
+  roster_entry?: { id: string; serial: string | null; name: string | null } | null;
+  roster_checked_at?: string | null;
+  roster_check_note?: string | null;
   validation_status: ValidationStatus;
   allocation_status?: AllocationStatus | null;
   validation_note: string | null;

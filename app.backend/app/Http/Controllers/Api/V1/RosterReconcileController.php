@@ -30,26 +30,8 @@ class RosterReconcileController extends Controller
 
         return response()->json([
             'data' => collect($page->items())->map(fn (Farmer $farmer) => [
-                'farmer' => [
-                    'id' => $farmer->id,
-                    'farmer_code' => $farmer->farmer_code,
-                    'full_name' => $farmer->full_name,
-                    'national_id' => $farmer->national_id,
-                    'gender' => $farmer->gender,
-                    'age' => $farmer->age,
-                    'has_photo' => $farmer->photo_path !== null,
-                    'created_at' => $farmer->created_at?->toIso8601String(),
-                    'group' => $farmer->group === null ? null : [
-                        'id' => $farmer->group->id,
-                        'name' => $farmer->group->name,
-                        'group_code' => $farmer->group->group_code,
-                    ],
-                ],
-                'candidates' => array_map(fn (array $c) => [
-                    'score' => $c['score'],
-                    'reasons' => $c['reasons'],
-                    'entry' => new RosterEntryResource($c['entry']),
-                ], $result['candidates'][$farmer->getKey()] ?? []),
+                'farmer' => $this->farmerRow($farmer),
+                'candidates' => $this->candidateRows($result['candidates'][$farmer->getKey()] ?? []),
             ])->all(),
             'meta' => [
                 'current_page' => $page->currentPage(),
@@ -58,6 +40,69 @@ class RosterReconcileController extends Controller
                 'checked' => Farmer::query()->whereNotNull('roster_checked_at')->count(),
             ],
         ]);
+    }
+
+    /**
+     * One farmer's case, for the page the farmers list links to: where they
+     * stand against the list and, unless they are already matched, the lines
+     * that might be theirs. A person marked not on the list still gets their
+     * candidates, so the decision can be looked at again.
+     */
+    public function show(Farmer $farmer): JsonResponse
+    {
+        $farmer->load(['group', 'rosterEntry.farmer', 'rosterEntry.matchedBy', 'rosterCheckedBy']);
+        $status = $farmer->rosterStatus();
+
+        return response()->json([
+            'data' => [
+                'farmer' => $this->farmerRow($farmer),
+                'status' => $status,
+                'entry' => $farmer->rosterEntry === null ? null : new RosterEntryResource($farmer->rosterEntry),
+                'checked' => $farmer->roster_checked_at === null ? null : [
+                    'at' => $farmer->roster_checked_at->toIso8601String(),
+                    'by' => $farmer->rosterCheckedBy?->name,
+                    'note' => $farmer->roster_check_note,
+                ],
+                'candidates' => $status === Farmer::ROSTER_ON_LIST
+                    ? []
+                    : $this->candidateRows($this->reconcile->candidates($farmer)),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function farmerRow(Farmer $farmer): array
+    {
+        return [
+            'id' => $farmer->id,
+            'farmer_code' => $farmer->farmer_code,
+            'full_name' => $farmer->full_name,
+            'national_id' => $farmer->national_id,
+            'gender' => $farmer->gender,
+            'age' => $farmer->age,
+            'has_photo' => $farmer->photo_path !== null,
+            'created_at' => $farmer->created_at?->toIso8601String(),
+            'group' => $farmer->group === null ? null : [
+                'id' => $farmer->group->id,
+                'name' => $farmer->group->name,
+                'group_code' => $farmer->group->group_code,
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<array{entry: RosterEntry, score: int, reasons: list<string>}>  $candidates
+     * @return list<array{score: int, reasons: list<string>, entry: RosterEntryResource}>
+     */
+    private function candidateRows(array $candidates): array
+    {
+        return array_map(fn (array $c) => [
+            'score' => $c['score'],
+            'reasons' => $c['reasons'],
+            'entry' => new RosterEntryResource($c['entry']),
+        ], $candidates);
     }
 
     public function confirm(Request $request, Farmer $farmer): RosterEntryResource

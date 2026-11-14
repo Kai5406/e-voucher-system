@@ -40,6 +40,11 @@ export async function pageRoster(params: RosterPageParams): Promise<RosterPage> 
   return data;
 }
 
+export async function getRosterEntry(id: string): Promise<RosterEntry> {
+  const { data } = await api.get<{ data: RosterEntry }>(`/v1/roster/${id}`);
+  return data.data;
+}
+
 export async function getRosterProgress(
   foCode?: string,
 ): Promise<RosterProgress> {

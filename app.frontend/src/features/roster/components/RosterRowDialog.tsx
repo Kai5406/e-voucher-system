@@ -13,6 +13,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { useNavigate } from "react-router-dom";
 import { discardRosterEntry, unbindRosterEntry } from "../api";
 import { MATCH_STATE_COLOURS, type RosterEntry } from "../types";
 
@@ -45,6 +46,7 @@ export default function RosterRowDialog({
   onClose: () => void;
   onChanged: () => void | Promise<void>;
 }) {
+  const navigate = useNavigate();
   const [reason, setReason] = useState("");
   const [mode, setMode] = useState<"view" | "discard" | "release">("view");
   const [busy, setBusy] = useState(false);
@@ -148,6 +150,9 @@ export default function RosterRowDialog({
               {entry.matched_by && (
                 <Row label="Verified by" value={entry.matched_by.name} mono={false} />
               )}
+              <Button size="small" sx={{ mt: 1 }} onClick={() => navigate(`/farmers/${entry.farmer!.id}`)}>
+                Open the farmer record
+              </Button>
             </Section>
           )}
 

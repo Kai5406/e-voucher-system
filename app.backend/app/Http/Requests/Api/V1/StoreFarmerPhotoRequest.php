@@ -46,7 +46,12 @@ class StoreFarmerPhotoRequest extends FormRequest
             ],
             // When the shutter fired on the handset, which on an offline phone
             // is days before the server hears about it.
-            'captured_at' => ['nullable', 'date', 'before_or_equal:now'],
+            //
+            // A time in the future is NOT refused. It means the phone's clock
+            // runs fast, and refusing made the handset drop the portrait for
+            // good — two beneficiaries lost theirs that way on 2026-11-14.
+            // FarmerPhotoService clamps it to the server's clock instead.
+            'captured_at' => ['nullable', 'date'],
         ];
     }
 

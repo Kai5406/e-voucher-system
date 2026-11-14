@@ -13,7 +13,7 @@ import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
 import EmptyState from "../../../components/resource/EmptyState";
 import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
-import IdentityCell from "../../../components/resource/IdentityCell";
+import FarmerAvatar from "../components/FarmerAvatar";
 import ExportButton from "../../../components/resource/ExportButton";
 import PersonIcon from "@mui/icons-material/esm/Person";
 import { useAuth } from "../../../context/AuthContext";
@@ -89,15 +89,88 @@ const FILTERS: FilterDef[] = [
     label: "PMU list",
     options: [
       { value: "yes", label: "On the list" },
-      { value: "no", label: "Not on the list" },
+      { value: "to_check", label: "To check" },
+      { value: "not_on", label: "Not on the list" },
     ],
   },
   {
     key: "fingers",
     label: "Fingerprints",
-    options: [{ value: "pending", label: "Still needed" }],
+    options: [
+      { value: "pending", label: "Still needed" },
+      { value: "none", label: "None taken" },
+    ],
   },
 ];
+
+function WhenCell({ at }: { at: string | null }) {
+  if (!at) return <Typography sx={{ fontSize: 12, color: "text.disabled" }}>—</Typography>;
+  const d = new Date(at);
+  return (
+    <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+      <Typography sx={{ fontSize: 13, lineHeight: 1.3 }}>
+        {d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+      </Typography>
+      <Typography sx={{ fontSize: 11.5, color: "text.secondary", lineHeight: 1.3 }}>
+        {d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+      </Typography>
+    </Box>
+  );
+}
+
+/** "3 of 3" in green, a shortfall in amber, none at all in red. */
+function FingersCell({ have, need }: { have: number; need: number }) {
+  const color = have === 0 ? "error" : have < need ? "warning" : "success";
+  return (
+    <Chip
+      size="small"
+      color={color}
+      variant={have >= need ? "filled" : "outlined"}
+      label={have === 0 ? "None" : `${have} of ${need}`}
+      sx={{ fontSize: 11, height: 22 }}
+    />
+  );
+}
+
+/**
+ * Where the person stands against PMU's list. On the list links to the line;
+ * the other two link to the page that resolves this one person.
+ */
+function RosterCell({ farmer }: { farmer: FarmerRecord }) {
+  const navigate = useNavigate();
+  const status = farmer.roster_status;
+  if (!status) return null;
+
+  if (status === "ON_LIST") {
+    return (
+      <Box sx={{ lineHeight: 1.3, py: 0.25 }}>
+        <Chip
+          size="small"
+          color="success"
+          label="On the list"
+          onClick={() => navigate(`/roster?entry=${farmer.roster_entry?.id}`)}
+          sx={{ fontSize: 11, height: 22 }}
+        />
+        {farmer.roster_entry?.serial && (
+          <Typography sx={{ fontSize: 11, color: "text.secondary", fontFamily: "monospace", mt: 0.25 }}>
+            {farmer.roster_entry.serial}
+          </Typography>
+        )}
+      </Box>
+    );
+  }
+
+  return (
+    <Chip
+      size="small"
+      color={status === "TO_CHECK" ? "warning" : "default"}
+      variant="outlined"
+      label={status === "TO_CHECK" ? "To check · resolve" : "Not on the list"}
+      onClick={() => navigate(`/matching/${farmer.id}`)}
+      sx={{ fontSize: 11, height: 22 }}
+    />
+  );
+}
 
 export default function FarmersListPage() {
   const navigate = useNavigate();
@@ -105,6 +178,8 @@ export default function FarmersListPage() {
   const toast = useToast();
   const canWrite = can("farmers.update");
   const canValidate = can("farmers.validate");
+  const canSeePhoto = can("farmers.view_photo");
+  const canSeeList = can("roster.view");
 
   const [rows, setRows] = useState<FarmerRecord[]>([]);
   const [rowCount, setRowCount] = useState(0);
@@ -203,11 +278,47 @@ export default function FarmersListPage() {
       flex: 1.4,
       minWidth: 240,
       renderCell: (params) => (
-        <IdentityCell
-          initials={initials(params.row.full_name)}
-          primary={params.row.full_name}
-          secondary={params.row.farmer_code}
-        />
+        <Stack direction="row" spacing={1.25} alignItems="flex-start" sx={{ minWidth: 0, width: "100%", py: 0.25 }}>
+          <FarmerAvatar
+            farmerId={params.row.id}
+            initials={initials(params.row.full_name)}
+            hasPhoto={params.row.has_photo}
+            canSeePhoto={canSeePhoto}
+          />
+          <Box sx={{ minWidth: 0, lineHeight: 1.3 }}>
+            <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3 }}>
+              {params.row.full_name}
+            </Typography>
+            <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary", fontFamily: "monospace", lineHeight: 1.3 }}>
+              {params.row.farmer_code}
+              {params.row.has_photo ? "" : " · no photo"}
+            </Typography>
+          </Box>
+        </Stack>
+      ),
+    },
+    {
+      field: "phone",
+      headerName: "Phone",
+      width: 125,
+      renderCell: (params) => (
+        <Typography sx={{ fontSize: 13, fontFamily: "monospace" }}>{params.row.phone || "—"}</Typography>
+      ),
+    },
+    {
+      field: "roster_status",
+      headerName: "PMU list",
+      width: 175,
+      sortable: false,
+      renderCell: (params) => <RosterCell farmer={params.row} />,
+    },
+    {
+      field: "fingerprint_count",
+      headerName: "Fingerprints",
+      width: 115,
+      sortable: false,
+      renderCell: (params) => (
+        <FingersCell have={params.row.fingerprint_count ?? 0} need={params.row.fingerprints_required ?? 3} />
       ),
     },
     {
@@ -271,6 +382,18 @@ export default function FarmersListPage() {
     },
     { field: "age", headerName: "Age", width: 70, align: "right", headerAlign: "right" },
     {
+      field: "created_at",
+      headerName: "Created",
+      width: 140,
+      renderCell: (params) => <WhenCell at={params.row.created_at} />,
+    },
+    {
+      field: "updated_at",
+      headerName: "Updated",
+      width: 140,
+      renderCell: (params) => <WhenCell at={params.row.updated_at} />,
+    },
+    {
       field: "actions",
       headerName: "",
       width: 180,
@@ -282,6 +405,12 @@ export default function FarmersListPage() {
         <RowActions
           actions={[
             { key: "view", label: "View", onClick: () => navigate(`/farmers/${params.row.id}`) },
+            {
+              key: "resolve",
+              label: "Resolve PMU list",
+              onClick: () => navigate(`/matching/${params.row.id}`),
+              hidden: !canSeeList || params.row.roster_status === "ON_LIST",
+            },
             {
               key: "edit",
               label: "Edit",

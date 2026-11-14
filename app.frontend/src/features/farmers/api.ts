@@ -69,9 +69,11 @@ export async function getFarmer(id: string): Promise<FarmerRecord> {
  * It also means there is no URL to paste into a chat and open without the
  * grant.
  */
-export async function getFarmerPhoto(id: string): Promise<Blob> {
+/** `thumb` is a 48x64 list avatar, about 2 KB against 45 KB for the portrait. */
+export async function getFarmerPhoto(id: string, size?: "thumb"): Promise<Blob> {
   const { data } = await api.get<Blob>(`/v1/farmers/${id}/photo`, {
     responseType: "blob",
+    params: size ? { size } : undefined,
   });
   return data;
 }
