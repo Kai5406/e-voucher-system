@@ -298,6 +298,14 @@ export default function FarmersListPage() {
       ),
     },
     {
+      field: "national_id",
+      headerName: "National ID",
+      width: 120,
+      renderCell: (params) => (
+        <Typography sx={{ fontSize: 13, fontFamily: "monospace" }}>{params.row.national_id || "—"}</Typography>
+      ),
+    },
+    {
       field: "phone",
       headerName: "Phone",
       width: 125,
@@ -396,7 +404,8 @@ export default function FarmersListPage() {
     {
       field: "actions",
       headerName: "",
-      width: 180,
+      // Room for four links: View · Resolve · Edit · Delete.
+      width: 250,
       sortable: false,
       filterable: false,
       align: "right",
@@ -407,7 +416,7 @@ export default function FarmersListPage() {
             { key: "view", label: "View", onClick: () => navigate(`/farmers/${params.row.id}`) },
             {
               key: "resolve",
-              label: "Resolve PMU list",
+              label: "Resolve",
               onClick: () => navigate(`/matching/${params.row.id}`),
               hidden: !canSeeList || params.row.roster_status === "ON_LIST",
             },
