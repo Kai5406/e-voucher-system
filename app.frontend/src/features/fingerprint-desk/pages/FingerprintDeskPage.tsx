@@ -26,6 +26,7 @@ import { FINGER_CODE } from "../../identity-check/types";
 import AnotherFinger, { FINGER_NAMES } from "../../identity-check/AnotherFinger";
 import { BridgeError, captureFinger, scannerStatus, type BridgeStatus } from "../../../lib/scannerBridge";
 import { deskQueue, fingersOnFile, saveDeskFinger, type FingersOnFile, type IdentityCheck } from "../api";
+import { LAYOUT_GAP, TOPBAR_HEIGHT } from "../../../layouts/constants";
 
 /**
  * The fingerprint desk.
@@ -183,6 +184,16 @@ export default function FingerprintDeskPage() {
         </Grid>
 
         <Grid item xs={12} md={8}>
+          {/* Sticky beside a long queue, so the person picked lower down is
+              still on screen. Scrolls on its own if taller than the window. */}
+          <Box
+            sx={{
+              position: { md: "sticky" },
+              top: { md: TOPBAR_HEIGHT + LAYOUT_GAP },
+              maxHeight: { md: `calc(100vh - ${TOPBAR_HEIGHT + LAYOUT_GAP * 2}px)` },
+              overflowY: { md: "auto" },
+            }}
+          >
           {selected ? (
             <DeskPerson
               key={selected.id}
@@ -200,6 +211,7 @@ export default function FingerprintDeskPage() {
               </CardContent>
             </Card>
           )}
+          </Box>
         </Grid>
       </Grid>
     </Box>

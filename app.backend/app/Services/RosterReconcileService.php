@@ -79,6 +79,16 @@ class RosterReconcileService
     private array $pools = [];
 
     /**
+     * The farmer side of the score, worked out once per request.
+     *
+     * @var array<string, string>
+     */
+    private array $cardLookalike = [];
+
+    /** @var array<string, list<string>> */
+    private array $nameWords = [];
+
+    /**
      * Farmers still to look at: no list line, and not yet checked.
      */
     public function waiting(?string $districtId = null, ?string $search = null): Builder
@@ -214,11 +224,25 @@ class RosterReconcileService
      */
     private function pool(?string $districtId): Collection
     {
+        // Each row is split into words and given its look-alike ID here, once,
+        // rather than again for every farmer on the page it is scored against.
         return $this->pools[$districtId ?? ''] ??= RosterEntry::query()
             ->unmatched()
             ->when($districtId, fn (Builder $q) => $q->where('district_id', $districtId))
             ->toBase()
-            ->get(['id', 'search_name', 'search_national_id', 'gender', 'source_fo_code']);
+            ->get(['id', 'search_name', 'search_national_id', 'gender', 'source_fo_code'])
+            ->each(function (object $row) {
+                $row->words = $row->search_name === null ? [] : self::words($row->search_name);
+                $row->id_lookalike = $row->search_national_id === null ? null : strtr($row->search_national_id, self::LOOKALIKE);
+            });
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function words(string $name): array
+    {
+        return array_values(array_filter(explode(' ', $name)));
     }
 
     /**
@@ -230,11 +254,11 @@ class RosterReconcileService
         $reasons = [];
 
         if ($nationalId !== null && $row->search_national_id !== null) {
-            $score += $this->scoreId($nationalId, $row->search_national_id, $reasons);
+            $score += $this->scoreId($nationalId, $row->search_national_id, $reasons, $row->id_lookalike ?? null);
         }
 
         if ($name !== null && $row->search_name !== null) {
-            $score += $this->scoreName($name, $row->search_name, $reasons);
+            $score += $this->scoreName($name, $row->search_name, $reasons, $row->words ?? null);
         }
 
         // Nothing but the FO and the gender in common is not a lead.
@@ -262,7 +286,7 @@ class RosterReconcileService
     /**
      * @param  list<string>  $reasons
      */
-    private function scoreId(string $card, string $list, array &$reasons): int
+    private function scoreId(string $card, string $list, array &$reasons, ?string $listLookalike = null): int
     {
         if ($card === $list) {
             $reasons[] = 'National ID matches exactly';
@@ -270,7 +294,8 @@ class RosterReconcileService
             return self::ID_EXACT;
         }
 
-        if (strtr($card, self::LOOKALIKE) === strtr($list, self::LOOKALIKE)) {
+        $this->cardLookalike[$card] ??= strtr($card, self::LOOKALIKE);
+        if ($this->cardLookalike[$card] === ($listLookalike ?? strtr($list, self::LOOKALIKE))) {
             $reasons[] = 'National ID matches apart from look-alike characters (0/O, 1/I, 5/S, 8/B)';
 
             return self::ID_LOOKALIKE;
@@ -278,6 +303,13 @@ class RosterReconcileService
 
         // Short IDs are too easy to land near by chance.
         if (min(strlen($card), strlen($list)) < 6) {
+            return 0;
+        }
+
+        // PHP's own levenshtein() is C and fast. Two edits here, a swap
+        // counted as one, can never be more than four of its edits, so
+        // anything further off is skipped before the slow check runs.
+        if (levenshtein($card, $list) > 4) {
             return 0;
         }
 
@@ -304,7 +336,7 @@ class RosterReconcileService
      *
      * @param  list<string>  $reasons
      */
-    private function scoreName(string $name, string $candidate, array &$reasons): int
+    private function scoreName(string $name, string $candidate, array &$reasons, ?array $theirs = null): int
     {
         if ($name === $candidate) {
             $reasons[] = 'Name matches exactly';
@@ -312,8 +344,8 @@ class RosterReconcileService
             return self::NAME_EXACT;
         }
 
-        $words = array_values(array_filter(explode(' ', $name)));
-        $theirs = array_values(array_filter(explode(' ', $candidate)));
+        $words = $this->nameWords[$name] ??= self::words($name);
+        $theirs ??= self::words($candidate);
         if ($words === [] || $theirs === []) {
             return 0;
         }
@@ -322,7 +354,9 @@ class RosterReconcileService
         $close = 0;
         foreach ($words as $word) {
             foreach ($theirs as $their) {
-                if ($word === $their || (strlen($word) >= 4 && abs(strlen($word) - strlen($their)) <= 1 && self::distance($word, $their) <= 1)) {
+                // levenshtein() first, for speed: one edit, a swap counted
+                // as one, is at most two of its edits.
+                if ($word === $their || (strlen($word) >= 4 && abs(strlen($word) - strlen($their)) <= 1 && levenshtein($word, $their) <= 2 && self::distance($word, $their) <= 1)) {
                     $close++;
                     break;
                 }
