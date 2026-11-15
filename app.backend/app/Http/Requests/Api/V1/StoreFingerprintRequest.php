@@ -75,10 +75,14 @@ class StoreFingerprintRequest extends FormRequest
             'device_serial' => ['nullable', 'string', 'max:64'],
 
             // When the finger was actually read, which on an offline handset
-            // is days before the server hears about it. `before_or_equal:now`
-            // because a capture from the future is a wrong device clock, and
-            // that matters: it is what the audit trail will be read against.
-            'captured_at' => ['nullable', 'date', 'before_or_equal:now'],
+            // is days before the server hears about it.
+            //
+            // A time in the future is NOT refused. It means the device's
+            // clock runs fast, and refusing it stopped a desk PC from saving
+            // any finger at all on 2026-11-15, in front of the beneficiary.
+            // BiometricService caps it at the server's clock instead, so the
+            // audit trail never carries a future time either.
+            'captured_at' => ['nullable', 'date'],
 
             // Offline replay key, as everywhere else in the capture path.
             'client_reference' => ['nullable', 'string', 'max:64'],
@@ -150,7 +154,6 @@ class StoreFingerprintRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'captured_at.before_or_equal' => 'That capture is dated in the future. Check the clock on the scanning device.',
             'identity_check.required_if' => 'Identity confirmation is required: compare the face with the photograph, or enter the National ID from the card.',
             'confirm_national_id.required_if' => 'Enter the National ID from the card.',
         ];

@@ -251,17 +251,19 @@ it('rejects a finger it does not know', function () {
         ->assertJsonValidationErrors(['finger']);
 });
 
-it('rejects a capture dated in the future', function () {
-    // A wrong clock on a scanning device, and the audit trail is read against
-    // these timestamps.
+it('keeps a capture dated in the future, stamped at the server\'s time', function () {
+    // A fast clock on a scanning device. Refusing it blocked a desk PC from
+    // saving any finger on 2026-11-15; the audit trail still never carries a
+    // future time, because the server caps it.
     $farmer = bioFarmer();
 
     actingAs(bioUser('officer'), 'sanctum')
         ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", bioPayload([
             'captured_at' => now()->addDays(3)->toIso8601String(),
         ]))
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['captured_at']);
+        ->assertCreated();
+
+    expect($farmer->fingerprints()->first()->captured_at->lessThanOrEqualTo(now()))->toBeTrue();
 });
 
 /*

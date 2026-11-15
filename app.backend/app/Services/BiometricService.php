@@ -8,6 +8,7 @@ use App\Models\Farmer;
 use App\Models\FarmerFingerprint;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -67,7 +68,11 @@ class BiometricService
                 $print->quality = isset($data['quality']) ? (int) $data['quality'] : null;
                 $print->device_model = $data['device_model'] ?? config('biometrics.device_model');
                 $print->device_serial = $data['device_serial'] ?? null;
-                $print->captured_at = $data['captured_at'] ?? now();
+                // A device whose clock runs fast reports a read in the future;
+                // the server's clock is the right one, so it caps the time.
+                $print->captured_at = isset($data['captured_at'])
+                    ? min(Carbon::parse($data['captured_at']), now())
+                    : now();
                 $print->captured_by_id = $capturedBy?->getKey();
                 $print->client_reference = $data['client_reference'] ?? null;
                 $print->captured_via = $data['captured_via'] ?? 'HANDSET';
