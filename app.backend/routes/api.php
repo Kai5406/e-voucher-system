@@ -559,6 +559,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:dashboards.view')->group(function () {
             Route::get('stats', [StatsController::class, 'index']);
             Route::get('stats/breakdowns', [StatsController::class, 'breakdowns']);
+            Route::get('stats/verification', [StatsController::class, 'verification']);
         });
 
         // ── Reports ────────────────────────────────────────────────────

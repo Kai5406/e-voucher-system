@@ -7,6 +7,7 @@ use App\Models\Farmer;
 use App\Models\Group;
 use App\Models\Voucher;
 use App\Services\AllocationStatusService;
+use App\Services\VerificationProgressService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +34,14 @@ class StatsController extends Controller
                 'redemption_rate' => $issued === 0 ? 0 : (int) round(($redeemed / $issued) * 100),
             ],
         ]);
+    }
+
+    /**
+     * The verification exercise, district by district.
+     */
+    public function verification(VerificationProgressService $progress): JsonResponse
+    {
+        return response()->json(['data' => $progress->summary()]);
     }
 
     /**
