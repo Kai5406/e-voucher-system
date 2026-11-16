@@ -18,6 +18,7 @@ import { useToast } from "../../../lib/toast";
 import { cancelVoucher, deleteVoucher, exportVouchersCsv, pageVouchers } from "../api";
 import type { VoucherPackageType, VoucherRecord, VoucherStatus } from "../types";
 import { PACKAGE_TYPE_LABELS, PACKAGE_TYPE_TONES, type PackageTypeTone } from "../../packages/types";
+import { useListUrlState } from "../../../lib/useListUrlState";
 
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   ISSUED: "Issued",
@@ -75,9 +76,9 @@ export default function VouchersListPage() {
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+  // Search, filters and page live in the address bar, so a record opened
+  // and closed, a reload, or a shared link lands on the same rows.
+  const { search, setSearch, filters, setFilters, paginationModel, setPaginationModel } = useListUrlState(25);
 
   const [toDelete, setToDelete] = useState<VoucherRecord | null>(null);
   const [toCancel, setToCancel] = useState<VoucherRecord | null>(null);
@@ -100,10 +101,6 @@ export default function VouchersListPage() {
   }, [paginationModel.page, paginationModel.pageSize, search, filters]);
 
   useEffect(() => { void load(); }, [load]);
-
-  useEffect(() => {
-    setPaginationModel((p) => ({ ...p, page: 0 }));
-  }, [search, filters]);
 
   const confirmCancel = async () => {
     if (!toCancel) return;
@@ -217,7 +214,7 @@ export default function VouchersListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "view", label: "View", onClick: () => navigate(`/vouchers/${params.row.id}`) },
+            { key: "view", label: "View", to: `/vouchers/${params.row.id}` },
             {
               key: "cancel",
               label: "Cancel",

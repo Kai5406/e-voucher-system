@@ -206,3 +206,34 @@ it('keeps a photograph from a phone whose clock runs fast, stamped at the server
 
     expect($farmer->fresh()->photo_captured_at->lessThanOrEqualTo(now()))->toBeTrue();
 });
+
+it('names who registered a farmer on their own page, and counts their fingers', function () {
+    $farmer = fcolFarmer('Grace Phiri', 'AB12CD34');
+    $officer = fcolUser();
+    $farmer->forceFill(['registered_by_id' => $officer->id])->save();
+
+    $shown = actingAs(fcolUser())->getJson("/api/v1/farmers/{$farmer->id}")->assertOk()->json('data');
+
+    expect($shown['registered_by']['name'])->toBe($officer->name)
+        ->and($shown['fingerprint_count'])->toBe(0);
+});
+
+it('shows the verified farmer on the PMU line\'s own page', function () {
+    $people = fcolThreeStates();
+
+    $line = actingAs(fcolUser())->getJson("/api/v1/roster/{$people['line']->id}")->assertOk()->json('data');
+
+    expect($line['farmer']['id'])->toBe($people['on']->id)
+        ->and($line['farmer']['phone'])->toBe('0888123456')
+        ->and($line['farmer']['has_photo'])->toBeFalse()
+        ->and($line['farmer']['fingerprint_count'])->toBe(0)
+        ->and($line['farmer']['group_name'])->not->toBeNull();
+});
+
+it('lists one farmer\'s vouchers only', function () {
+    $farmer = fcolFarmer('Grace Phiri', 'AB12CD34');
+
+    actingAs(fcolUser())->getJson("/api/v1/vouchers?farmer_id={$farmer->id}")
+        ->assertOk()
+        ->assertJsonPath('meta.total', 0);
+});

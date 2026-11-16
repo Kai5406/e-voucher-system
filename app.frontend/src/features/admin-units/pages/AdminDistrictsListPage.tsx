@@ -131,7 +131,7 @@ export default function AdminDistrictsListPage() {
             {
               key: "edit",
               label: "Edit",
-              onClick: () => navigate(`/admin-units/districts/${params.row.id}/edit`),
+              to: `/admin-units/districts/${params.row.id}/edit`,
               hidden: !canWrite,
             },
             {

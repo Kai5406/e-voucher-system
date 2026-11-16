@@ -4,10 +4,16 @@ import { ThemeProvider } from "@mui/material";
 import { MemoryRouter } from "react-router-dom";
 import { theme } from "../../theme";
 import FingerprintDeskPage from "../fingerprint-desk/pages/FingerprintDeskPage";
+import FingerCapture from "../fingerprint-desk/components/FingerCapture";
 import * as deskApi from "../fingerprint-desk/api";
 import * as farmersApi from "../farmers/api";
 import * as bridge from "../../lib/scannerBridge";
 import type { FarmerRecord } from "../farmers/types";
+
+// A desk officer: may capture, may not recapture a finger on file.
+vi.mock("../../context/AuthContext", () => ({
+  useAuth: () => ({ can: (p: string) => p !== "farmers.recapture_biometrics" }),
+}));
 
 function wrap(node: React.ReactNode) {
   return (
@@ -144,5 +150,38 @@ describe("Fingerprint desk", () => {
     queueOf();
     render(wrap(<FingerprintDeskPage />));
     expect(await screen.findByText(/no beneficiaries are waiting/i)).toBeInTheDocument();
+  });
+});
+
+describe("Recapturing a finger on file", () => {
+  const onFile = () =>
+    vi.spyOn(deskApi, "fingersOnFile").mockResolvedValue({
+      onFile: ["RIGHT_THUMB"],
+      missing: ["LEFT_THUMB", "RIGHT_INDEX", "LEFT_INDEX"],
+      required: 3,
+    });
+
+  it("lets an administrator take a finger on file again, after saying so", async () => {
+    onFile();
+    vi.spyOn(bridge, "captureFinger").mockResolvedValue(reading(80));
+    const save = vi.spyOn(deskApi, "saveDeskFinger").mockResolvedValue({ fingersOnFile: 1, required: 3 });
+    render(wrap(<FingerCapture farmer={person()} scannerReady canRecapture onDone={() => undefined} />));
+
+    fireEvent.click(await screen.findByLabelText(/person in this photo/i));
+    fireEvent.click(await screen.findByText("Right thumb"));
+    expect(await screen.findByText(/the finger on file will be replaced/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Recapture" }));
+
+    await screen.findByText(/right thumb recaptured/i);
+    expect(save).toHaveBeenCalledWith("farmer-1", expect.objectContaining({ finger: "RIGHT_THUMB" }), { kind: "PHOTO" });
+  });
+
+  it("offers no recapture to somebody without the grant", async () => {
+    onFile();
+    render(wrap(<FingerCapture farmer={person()} scannerReady canRecapture={false} onDone={() => undefined} />));
+
+    fireEvent.click(await screen.findByLabelText(/person in this photo/i));
+    fireEvent.click(await screen.findByText("Right thumb"));
+    expect(screen.queryByText(/the finger on file will be replaced/i)).toBeNull();
   });
 });

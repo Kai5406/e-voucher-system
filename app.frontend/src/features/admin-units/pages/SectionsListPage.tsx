@@ -121,7 +121,7 @@ export default function SectionsListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "edit", label: "Edit", onClick: () => navigate(`/admin-units/sections/${params.row.id}/edit`), hidden: !canWrite },
+            { key: "edit", label: "Edit", to: `/admin-units/sections/${params.row.id}/edit`, hidden: !canWrite },
             { key: "delete", label: "Delete", tone: "danger", onClick: () => { setDeleteError(null); setToDelete(params.row); }, hidden: !canWrite },
           ]}
         />

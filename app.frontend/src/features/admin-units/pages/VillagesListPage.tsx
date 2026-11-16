@@ -126,7 +126,7 @@ export default function VillagesListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "edit", label: "Edit", onClick: () => navigate(`/admin-units/villages/${params.row.id}/edit`), hidden: !canWrite },
+            { key: "edit", label: "Edit", to: `/admin-units/villages/${params.row.id}/edit`, hidden: !canWrite },
             { key: "delete", label: "Delete", tone: "danger", onClick: () => { setDeleteError(null); setToDelete(params.row); }, hidden: !canWrite },
           ]}
         />

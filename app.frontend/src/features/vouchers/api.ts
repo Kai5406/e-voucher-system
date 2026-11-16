@@ -26,6 +26,8 @@ export interface VoucherPageParams {
   status?: string;
   package_type?: string;
   season_id?: string;
+  /** One beneficiary's vouchers. */
+  farmer_id?: string;
   sort?: string;
 }
 

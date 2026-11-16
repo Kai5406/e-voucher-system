@@ -69,6 +69,33 @@ export async function getFarmer(id: string): Promise<FarmerRecord> {
  * It also means there is no URL to paste into a chat and open without the
  * grant.
  */
+/** One finger on file, as the console sees it. Never the template. */
+export interface FingerprintOnFile {
+  finger: string;
+  finger_label: string;
+  quality: number | null;
+  strong: boolean;
+  captured_at: string | null;
+  captured_via: string | null;
+  identity_check: string | null;
+  device_model: string | null;
+  captured_by?: { id: string; name: string } | null;
+}
+
+export interface FingerprintsOnFile {
+  prints: FingerprintOnFile[];
+  required: number;
+  missing: string[];
+}
+
+export async function listFingerprints(farmerId: string): Promise<FingerprintsOnFile> {
+  const { data } = await api.get<{
+    data: FingerprintOnFile[];
+    meta: { fingers_required: number; missing: string[] };
+  }>(`/v1/farmers/${farmerId}/fingerprints`);
+  return { prints: data.data, required: data.meta.fingers_required, missing: data.meta.missing };
+}
+
 /** `thumb` is a 48x64 list avatar, about 2 KB against 45 KB for the portrait. */
 export async function getFarmerPhoto(id: string, size?: "thumb"): Promise<Blob> {
   const { data } = await api.get<Blob>(`/v1/farmers/${id}/photo`, {

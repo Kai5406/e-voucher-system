@@ -158,7 +158,7 @@ class BiometricService
      */
     public function onFile(Farmer $farmer): Collection
     {
-        return $farmer->fingerprints()->orderBy('finger')->get();
+        return $farmer->fingerprints()->with('capturedBy:id,name')->orderBy('finger')->get();
     }
 
     /**

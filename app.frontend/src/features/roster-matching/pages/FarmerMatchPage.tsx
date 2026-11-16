@@ -100,7 +100,7 @@ export default function FarmerMatchPage() {
             <Alert
               severity="success"
               action={
-                <Button color="inherit" size="small" endIcon={<OpenInNewIcon />} onClick={() => navigate(`/roster?entry=${data.entry!.id}`)}>
+                <Button color="inherit" size="small" endIcon={<OpenInNewIcon />} onClick={() => navigate(`/roster/${data.entry!.id}`)}>
                   Open the line
                 </Button>
               }

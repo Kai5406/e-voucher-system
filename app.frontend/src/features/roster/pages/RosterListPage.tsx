@@ -20,7 +20,7 @@ import EmptyState from "../../../components/resource/EmptyState";
 import FilterChips, {
   type FilterDef,
 } from "../../../components/resource/FilterChips";
-import { useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { getRosterEntry, getRosterProgress, pageRoster } from "../api";
 import {
@@ -30,6 +30,7 @@ import {
 } from "../types";
 import ImportRosterDialog from "../components/ImportRosterDialog";
 import RosterRowDialog from "../components/RosterRowDialog";
+import { useListUrlState } from "../../../lib/useListUrlState";
 
 const FILTERS: FilterDef[] = [
   {
@@ -72,12 +73,9 @@ export default function RosterListPage() {
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState<RosterProgress | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [paginationModel, setPaginationModel] = useState({
-    page: 0,
-    pageSize: 25,
-  });
+  // Search, filters and page live in the address bar, so a record opened
+  // and closed, a reload, or a shared link lands on the same rows.
+  const { search, setSearch, filters, setFilters, paginationModel, setPaginationModel } = useListUrlState(25);
 
   const [importOpen, setImportOpen] = useState(false);
   const [openRow, setOpenRow] = useState<RosterEntry | null>(null);
@@ -93,7 +91,17 @@ export default function RosterListPage() {
   }, [linkedEntry]);
   const closeRow = () => {
     setOpenRow(null);
-    if (linkedEntry) setSearchParams({}, { replace: true });
+    if (linkedEntry) {
+      // Only the link's own key: the filters and page stay in the address.
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete("entry");
+          return next;
+        },
+        { replace: true },
+      );
+    }
   };
 
   const load = useCallback(async () => {
@@ -125,10 +133,6 @@ export default function RosterListPage() {
   useEffect(() => {
     void loadProgress();
   }, [loadProgress]);
-
-  useEffect(() => {
-    setPaginationModel((p) => ({ ...p, page: 0 }));
-  }, [search, filters]);
 
   const refresh = useCallback(async () => {
     await Promise.all([load(), loadProgress()]);
@@ -266,7 +270,8 @@ export default function RosterListPage() {
       width: 90,
       sortable: false,
       renderCell: (params) => (
-        <Button size="small" onClick={() => setOpenRow(params.row)}>
+        // A real link: ctrl-click opens the line in a new tab.
+        <Button size="small" component={RouterLink} to={`/roster/${params.row.id}`}>
           Open
         </Button>
       ),

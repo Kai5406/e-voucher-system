@@ -13,6 +13,7 @@ import VerificationPolicyCard from "../components/VerificationPolicyCard";
 import type { RedemptionRecord } from "../types";
 import { useAuth } from "../../../context/AuthContext";
 import { PACKAGE_TYPE_LABELS } from "../../packages/types";
+import { useListUrlState } from "../../../lib/useListUrlState";
 
 const CHANNEL_LABEL: Record<string, string> = { WEB: "Web", USSD: "USSD", APP: "App" };
 const TYPE_LABEL: Record<string, string> = PACKAGE_TYPE_LABELS;
@@ -35,9 +36,9 @@ export default function RedemptionsListPage() {
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+  // Search, filters and page live in the address bar, so a record opened
+  // and closed, a reload, or a shared link lands on the same rows.
+  const { search, setSearch, filters, setFilters, paginationModel, setPaginationModel } = useListUrlState(25);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,10 +57,6 @@ export default function RedemptionsListPage() {
   }, [paginationModel.page, paginationModel.pageSize, search, filters]);
 
   useEffect(() => { void load(); }, [load]);
-
-  useEffect(() => {
-    setPaginationModel((p) => ({ ...p, page: 0 }));
-  }, [search, filters]);
 
   const columns: GridColDef<RedemptionRecord>[] = [
     {

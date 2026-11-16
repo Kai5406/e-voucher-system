@@ -9,6 +9,7 @@ import FingerprintDeskPage from "../features/fingerprint-desk/pages/FingerprintD
 import RemoteScannerPage from "../features/remote-scanner/pages/RemoteScannerPage";
 import RosterMatchingPage from "../features/roster-matching/pages/RosterMatchingPage";
 import FarmerMatchPage from "../features/roster-matching/pages/FarmerMatchPage";
+import FarmerFingerprintsPage from "../features/farmers/pages/FarmerFingerprintsPage";
 import ProfilePage from "../features/profile/pages/ProfilePage";
 import AuditLogPage from "../features/audit/pages/AuditLogPage";
 import ReportsIndexPage from "../features/reports/pages/ReportsIndexPage";
@@ -91,6 +92,15 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={["roster.view"]}>
               <RosterMatchingPage />
+            </ProtectedRoute>
+          }
+        />
+        {/* One farmer's fingerprints on this PC: the desk's grant. */}
+        <Route
+          path="farmers/:id/fingerprints"
+          element={
+            <ProtectedRoute permissions={["farmers.enrol_biometrics"]}>
+              <FarmerFingerprintsPage />
             </ProtectedRoute>
           }
         />

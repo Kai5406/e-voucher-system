@@ -121,11 +121,11 @@ export default function PackagesListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "view", label: "View", onClick: () => navigate(`/packages/${params.row.id}`) },
+            { key: "view", label: "View", to: `/packages/${params.row.id}` },
             {
               key: "edit",
               label: "Edit",
-              onClick: () => navigate(`/packages/${params.row.id}/edit`),
+              to: `/packages/${params.row.id}/edit`,
               hidden: !canWrite,
             },
             {

@@ -209,7 +209,7 @@ export default function SmsLogListPage() {
             {
               key: "view",
               label: "View",
-              onClick: () => navigate(`/notifications/sms-log/${params.row.id}`),
+              to: `/notifications/sms-log/${params.row.id}`,
             },
             {
               // Only failures. Re-sending a DELIVERED redemption alert would

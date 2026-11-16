@@ -18,6 +18,7 @@ import { useToast } from "../../../lib/toast";
 import { deleteGroup, exportGroupsCsv, pageGroups } from "../api";
 import { GROUP_TYPE_LABELS, OFFICE_ROLE_LABEL, OFFICE_ROLE_ORDER } from "../types";
 import type { GroupRecord, GroupType } from "../types";
+import { useListUrlState } from "../../../lib/useListUrlState";
 
 const FILTERS: FilterDef[] = [
   {
@@ -51,9 +52,9 @@ export default function GroupsListPage() {
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+  // Search, filters and page live in the address bar, so a record opened
+  // and closed, a reload, or a shared link lands on the same rows.
+  const { search, setSearch, filters, setFilters, paginationModel, setPaginationModel } = useListUrlState(25);
 
   const [toDelete, setToDelete] = useState<GroupRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -75,10 +76,6 @@ export default function GroupsListPage() {
   }, [paginationModel.page, paginationModel.pageSize, search, filters]);
 
   useEffect(() => { void load(); }, [load]);
-
-  useEffect(() => {
-    setPaginationModel((p) => ({ ...p, page: 0 }));
-  }, [search, filters]);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -231,11 +228,11 @@ export default function GroupsListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "view", label: "View", onClick: () => navigate(`/groups/${params.row.id}`) },
+            { key: "view", label: "View", to: `/groups/${params.row.id}` },
             {
               key: "edit",
               label: "Edit",
-              onClick: () => navigate(`/groups/${params.row.id}/edit`),
+              to: `/groups/${params.row.id}/edit`,
               hidden: !canWrite,
             },
             {

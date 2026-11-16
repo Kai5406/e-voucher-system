@@ -58,6 +58,16 @@ class RosterEntryResource extends JsonResource
                 'farmer_code' => $this->farmer->farmer_code,
                 'full_name' => $this->farmer->full_name,
                 'national_id' => $this->farmer->national_id,
+                // Enough of the verified person to show the line and the
+                // person side by side on the line's own page.
+                'gender' => $this->farmer->gender,
+                'age' => $this->farmer->age,
+                'phone' => $this->farmer->phone,
+                'has_photo' => filled($this->farmer->photo_path),
+                'validation_status' => $this->farmer->validation_status,
+                'created_at' => $this->farmer->created_at?->toIso8601String(),
+                'fingerprint_count' => $this->farmer->fingerprints_count,
+                'group_name' => $this->farmer->relationLoaded('group') ? $this->farmer->group?->name : null,
             ]),
             'matched_by' => $this->whenLoaded('matchedBy', fn () => $this->matchedBy === null ? null : [
                 'id' => $this->matchedBy->id,

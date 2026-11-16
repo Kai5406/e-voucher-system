@@ -237,7 +237,7 @@ export default function OutboxListPage() {
         return (
           <RowActions
             actions={[
-              { key: "view", label: "View", onClick: () => navigate(`/notifications/outbox/${row.id}`) },
+              { key: "view", label: "View", to: `/notifications/outbox/${row.id}` },
               {
                 key: "retry",
                 label: "Retry",

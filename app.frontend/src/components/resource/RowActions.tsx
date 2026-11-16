@@ -1,4 +1,5 @@
 import { Fragment, type MouseEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { Box, Link, Stack } from "@mui/material";
 
 export interface RowAction {
@@ -6,8 +7,13 @@ export interface RowAction {
   key: string;
   /** Visible label, e.g. "View", "Edit", "Delete". */
   label: string;
-  /** Click handler. Stops propagation so the row isn't selected. */
-  onClick: () => void;
+  /**
+   * Where the action goes. A real link: ctrl-click, middle-click or "open in
+   * new tab" opens it beside the list, and the list keeps its filters.
+   */
+  to?: string;
+  /** Click handler, for actions that are not a page (delete, a dialog). */
+  onClick?: () => void;
   /** Visual tone. `default` = primary tinted, `danger` = error tinted. */
   tone?: "default" | "danger";
   /** Hide this action entirely (e.g. when the user lacks the permission). */
@@ -28,13 +34,20 @@ interface RowActionsProps {
  * fire when an action is tapped.
  */
 export default function RowActions({ actions }: RowActionsProps) {
+  const navigate = useNavigate();
   const visible = actions.filter((action) => !action.hidden);
   if (visible.length === 0) return null;
 
   const handle = (event: MouseEvent<HTMLAnchorElement>, action: RowAction) => {
     event.stopPropagation();
+    // A modified click on a link is the browser's: a new tab or window.
+    if (action.to && !action.disabled && (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0)) {
+      return;
+    }
     event.preventDefault();
-    if (!action.disabled) action.onClick();
+    if (action.disabled) return;
+    if (action.to) navigate(action.to);
+    else action.onClick?.();
   };
 
   return (
@@ -62,9 +75,10 @@ export default function RowActions({ actions }: RowActionsProps) {
           )}
           <Link
             component="a"
-            href="#"
+            href={action.to && !action.disabled ? action.to : "#"}
             underline="none"
             onClick={(event) => handle(event, action)}
+            onAuxClick={(event) => event.stopPropagation()}
             sx={{
               fontFamily: '"Manrope", sans-serif',
               fontSize: 12,

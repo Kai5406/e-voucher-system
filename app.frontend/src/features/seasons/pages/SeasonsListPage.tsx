@@ -113,11 +113,11 @@ export default function SeasonsListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "view", label: "View", onClick: () => navigate(`/seasons/${params.row.id}`) },
+            { key: "view", label: "View", to: `/seasons/${params.row.id}` },
             {
               key: "edit",
               label: "Edit",
-              onClick: () => navigate(`/seasons/${params.row.id}/edit`),
+              to: `/seasons/${params.row.id}/edit`,
               hidden: !canWrite,
             },
             {

@@ -162,7 +162,9 @@ class FarmerController extends Controller
         $statuses = $this->allocationStatus->statusesFor(collect([$farmer]));
         $farmer->setAttribute('allocation_status', $statuses[$farmer->id] ?? AllocationStatusService::NONE);
 
-        return FarmerResource::make($farmer->load(self::RELATIONS));
+        return FarmerResource::make($farmer
+            ->load([...self::RELATIONS, 'registeredBy:id,name', 'validatedBy:id,name', 'rosterCheckedBy:id,name'])
+            ->loadCount('fingerprints'));
     }
 
     public function update(UpdateFarmerRequest $request, Farmer $farmer): FarmerResource

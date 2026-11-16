@@ -47,6 +47,10 @@ class FarmerFingerprintResource extends JsonResource
             'device_model' => $this->device_model,
             'device_serial' => $this->device_serial,
             'captured_at' => $this->captured_at?->toIso8601String(),
+            // Where it was taken (handset, desk, remote PC) and how the desk
+            // knew it was the right person: what a reviewer asks first.
+            'captured_via' => $this->captured_via,
+            'identity_check' => $this->identity_check,
             'captured_by' => $this->whenLoaded('capturedBy', fn () => [
                 'id' => $this->capturedBy?->id,
                 'name' => $this->capturedBy?->name,

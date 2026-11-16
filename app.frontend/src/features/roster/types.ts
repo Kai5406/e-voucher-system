@@ -51,6 +51,15 @@ export interface RosterEntry {
     farmer_code: string | null;
     full_name: string;
     national_id: string | null;
+    // On the line's own page only.
+    gender?: string | null;
+    age?: number | null;
+    phone?: string | null;
+    has_photo?: boolean;
+    validation_status?: string | null;
+    created_at?: string | null;
+    fingerprint_count?: number | null;
+    group_name?: string | null;
   } | null;
   matched_by?: { id: string; name: string } | null;
 

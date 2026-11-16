@@ -26,6 +26,9 @@ import CancelIcon from "@mui/icons-material/esm/Cancel";
 import BlockIcon from "@mui/icons-material/esm/Block";
 import { changeFarmerValidation, getFarmer } from "../api";
 import FarmerPhoto from "../components/FarmerPhoto";
+import PmuMatchCard from "../components/PmuMatchCard";
+import FingerprintsCard from "../components/FingerprintsCard";
+import FarmerVouchersCard from "../components/FarmerVouchersCard";
 import PageHeader from "../../../components/resource/PageHeader";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
@@ -235,176 +238,209 @@ export default function FarmerViewPage() {
           </Stack>
         }
       />
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "640px 1fr" }, gap: 2.5, alignItems: "start" }}>
-      <Card>
+      {/* The summary first: who this is and where they stand, at a glance. */}
+      <Card sx={{ mb: 2.5 }}>
         <CardContent sx={{ p: 3 }}>
-          <Stack spacing={3}>
-            <Box>
-              <SectionTitle>Identity</SectionTitle>
-              <Stack direction="row" spacing={3} sx={{ mb: 2 }}>
-                {/*
-                  The photograph first, and beside the name rather than
-                  below it. It is there to be compared against a person or a
-                  record, and a picture somebody has to scroll to find is a
-                  picture nobody checks.
-                */}
-                <FarmerPhoto
-                  farmerId={farmer.id}
-                  hasPhoto={farmer.has_photo}
-                  capturedAt={farmer.photo_captured_at}
-                  width={132}
+          <Stack direction={{ xs: "column", md: "row" }} spacing={3} alignItems={{ md: "flex-start" }}>
+            {/*
+              The photograph first, and beside the name rather than below it.
+              It is there to be compared against a person or a record, and a
+              picture somebody has to scroll to find is a picture nobody checks.
+            */}
+            <FarmerPhoto farmerId={farmer.id} hasPhoto={farmer.has_photo} capturedAt={farmer.photo_captured_at} width={150} />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontFamily: "'Albert Sans', sans-serif", fontSize: 26, fontWeight: 800, lineHeight: 1.2 }}>
+                {farmer.full_name}
+              </Typography>
+              <Typography sx={{ fontFamily: "monospace", fontSize: 14, color: "text.secondary", mt: 0.5 }}>
+                {farmer.farmer_code} · ID {farmer.national_id}
+              </Typography>
+              <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
+                <Chip
+                  size="small"
+                  color={VALIDATION_COLOR[farmer.validation_status]}
+                  label={VALIDATION_LABEL[farmer.validation_status]}
                 />
+                <Chip
+                  size="small"
+                  color={farmer.roster_status === "ON_LIST" ? "success" : farmer.roster_status === "TO_CHECK" ? "warning" : "default"}
+                  variant={farmer.roster_status === "ON_LIST" ? "filled" : "outlined"}
+                  label={
+                    farmer.roster_status === "ON_LIST"
+                      ? `On the PMU list${farmer.roster_entry?.serial ? ` · ${farmer.roster_entry.serial}` : ""}`
+                      : farmer.roster_status === "TO_CHECK"
+                        ? "PMU list: to check"
+                        : "Not on the PMU list"
+                  }
+                />
+                <Chip
+                  size="small"
+                  color={
+                    (farmer.fingerprint_count ?? 0) === 0
+                      ? "error"
+                      : (farmer.fingerprint_count ?? 0) >= (farmer.fingerprints_required ?? 3)
+                        ? "success"
+                        : "warning"
+                  }
+                  variant="outlined"
+                  label={`Fingers ${farmer.fingerprint_count ?? 0} of ${farmer.fingerprints_required ?? 3}`}
+                />
+                <Chip size="small" variant="outlined" color={farmer.has_photo ? "default" : "error"} label={farmer.has_photo ? "Photo on file" : "No photo"} />
               </Stack>
-              <Stack spacing={2}>
-                <Field label="Name">
-                  <Typography>{farmer.full_name}</Typography>
-                </Field>
-                <Field label="Farmer code">
-                  <Typography sx={{ fontFamily: "monospace" }}>{farmer.farmer_code}</Typography>
-                </Field>
-                <Field label="National ID">
-                  <Typography sx={{ fontFamily: "monospace" }}>{farmer.national_id}</Typography>
-                </Field>
+
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(4, 1fr)" },
+                  gap: 2,
+                  mt: 2.5,
+                }}
+              >
                 <Field label="Phone">
-                  <Typography>{farmer.phone}</Typography>
+                  <Typography sx={{ fontFamily: "monospace" }}>{farmer.phone || "—"}</Typography>
                 </Field>
-                <Field label="SMS language">
-                  <Typography>
-                    {farmer.sms_language_label}
-                    <Box component="span" sx={{ color: "text.secondary", fontSize: 12 }}>
-                      {farmer.language ? " · selected by the farmer" : " · inherited from the group"}
-                    </Box>
-                  </Typography>
-                </Field>
-                <Field label="Validation">
-                  <Chip
-                    size="small"
-                    color={VALIDATION_COLOR[farmer.validation_status]}
-                    label={VALIDATION_LABEL[farmer.validation_status]}
-                    sx={{ fontSize: 11, height: 22 }}
-                  />
-                </Field>
-                {farmer.validation_note && (
-                  <Field label="Validation note">
-                    <Typography sx={{ color: "text.secondary" }}>{farmer.validation_note}</Typography>
-                  </Field>
-                )}
-              </Stack>
-            </Box>
-            <Divider />
-            <Box>
-              {/* The farmer record exists to validate PMU's list, so the
-                  line it was matched to is shown here, one click away. */}
-              <SectionTitle>PMU beneficiary list</SectionTitle>
-              {farmer.roster_status === "ON_LIST" && farmer.roster_entry ? (
-                <Stack direction="row" spacing={1.5} alignItems="center">
-                  <Chip size="small" color="success" label="On the list" sx={{ fontSize: 11, height: 22 }} />
-                  <Typography sx={{ fontFamily: "monospace" }}>{farmer.roster_entry.serial ?? "—"}</Typography>
-                  <Button size="small" onClick={() => navigate(`/roster?entry=${farmer.roster_entry!.id}`)}>
-                    Open the line
-                  </Button>
-                </Stack>
-              ) : (
-                <Stack spacing={1}>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
-                    <Chip
-                      size="small"
-                      color={farmer.roster_status === "TO_CHECK" ? "warning" : "default"}
-                      variant="outlined"
-                      label={farmer.roster_status === "TO_CHECK" ? "To check" : "Not on the list"}
-                      sx={{ fontSize: 11, height: 22 }}
-                    />
-                    {can("roster.view") && (
-                      <Button size="small" onClick={() => navigate(`/matching/${farmer.id}`)}>
-                        Resolve
-                      </Button>
-                    )}
-                  </Stack>
-                  {farmer.roster_check_note && (
-                    <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{farmer.roster_check_note}</Typography>
-                  )}
-                </Stack>
-              )}
-            </Box>
-            <Divider />
-            <Box>
-              <SectionTitle>Group</SectionTitle>
-              <Stack spacing={2}>
                 <Field label="Group">
                   <Typography>{farmer.group?.name ?? "—"}</Typography>
                 </Field>
-                <Field label="Group code">
-                  <Typography sx={{ fontFamily: "monospace" }}>{farmer.group?.group_code ?? "—"}</Typography>
-                </Field>
-              </Stack>
-            </Box>
-            <Divider />
-            <Box>
-              <SectionTitle>Location</SectionTitle>
-              <Stack spacing={2}>
                 <Field label="District">
                   <Typography>{farmer.group?.district?.name ?? "—"}</Typography>
                 </Field>
-                <Field label="EPA">
-                  <Typography>{farmer.group?.epa?.name ?? "—"}</Typography>
-                </Field>
-                <Field label="TA">
-                  <Typography>{farmer.traditional_authority?.name ?? "—"}</Typography>
-                </Field>
-                <Field label="GVH">
-                  <Typography>{farmer.group_village_head?.name ?? "—"}</Typography>
-                </Field>
-                <Field label="Village">
-                  <Typography>{farmer.village?.name ?? "—"}</Typography>
-                </Field>
-                <Field label="Section">
-                  <Typography>{farmer.section?.name ?? "—"}</Typography>
-                </Field>
-              </Stack>
-            </Box>
-            <Divider />
-            <Box>
-              <SectionTitle>Demographics</SectionTitle>
-              <Stack spacing={2}>
-                <Field label="Gender">
-                  <Typography>{farmer.gender === "M" ? "Male" : "Female"}</Typography>
-                </Field>
-                <Field label="Age">
-                  <Typography>{farmer.age}</Typography>
-                </Field>
-                <Field label="Household size">
-                  <Typography>{farmer.household_size}</Typography>
-                </Field>
-                <Field label="Disability">
-                  <Typography sx={{ textTransform: "capitalize" }}>
-                    {farmer.disability_status.toLowerCase()}
+                <Field label="Gender · age">
+                  <Typography>
+                    {farmer.gender === "M" ? "Male" : "Female"} · {farmer.age}
                   </Typography>
                 </Field>
-              </Stack>
+                <Field label="Registered">
+                  <Typography sx={{ fontSize: 13.5 }}>{new Date(farmer.created_at).toLocaleString()}</Typography>
+                  {farmer.registered_by && (
+                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>by {farmer.registered_by.name}</Typography>
+                  )}
+                </Field>
+                <Field label="Last updated">
+                  <Typography sx={{ fontSize: 13.5 }}>{new Date(farmer.updated_at).toLocaleString()}</Typography>
+                </Field>
+                <Field label="GPS">
+                  {farmer.gps_lat !== null && farmer.gps_lng !== null ? (
+                    <Typography
+                      component="a"
+                      href={`https://www.openstreetmap.org/?mlat=${farmer.gps_lat}&mlon=${farmer.gps_lng}#map=16/${farmer.gps_lat}/${farmer.gps_lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      sx={{ fontFamily: "monospace", fontSize: 13, color: "primary.main" }}
+                    >
+                      {farmer.gps_lat.toFixed(5)}, {farmer.gps_lng.toFixed(5)}
+                    </Typography>
+                  ) : (
+                    <Typography sx={{ color: "text.disabled" }}>—</Typography>
+                  )}
+                </Field>
+                <Field label="Allocation">
+                  <Typography sx={{ textTransform: "capitalize" }}>{(farmer.allocation_status ?? "NONE").toLowerCase()}</Typography>
+                </Field>
+              </Box>
             </Box>
           </Stack>
         </CardContent>
       </Card>
 
-      {canAudit && (
-        <Card>
-          <CardContent sx={{ p: 3 }}>
-            <Typography
-              sx={{
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: 0.6,
-                textTransform: "uppercase",
-                color: "text.secondary",
-                mb: 2,
-              }}
-            >
-              Activity
-            </Typography>
-            <ActivityFeed events={activity} loading={activityLoading} emptyMessage="No activity for this farmer yet." />
-          </CardContent>
-        </Card>
-      )}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1.2fr) minmax(0, 1fr)" }, gap: 2.5, alignItems: "start" }}>
+        <Stack spacing={2.5}>
+          <PmuMatchCard farmer={farmer} canSeeList={can("roster.view")} />
+          <FingerprintsCard
+            farmerId={farmer.id}
+            canCapture={can("farmers.enrol_biometrics")}
+            canRecapture={can("farmers.recapture_biometrics")}
+          />
+          {can("vouchers.view") && <FarmerVouchersCard farmerId={farmer.id} />}
+        </Stack>
+
+        <Stack spacing={2.5}>
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <Stack spacing={3}>
+                <Box>
+                  <SectionTitle>Contact and validation</SectionTitle>
+                  <Stack spacing={2}>
+                    <Field label="SMS language">
+                      <Typography>
+                        {farmer.sms_language_label}
+                        <Box component="span" sx={{ color: "text.secondary", fontSize: 12 }}>
+                          {farmer.language ? " · selected by the farmer" : " · inherited from the group"}
+                        </Box>
+                      </Typography>
+                    </Field>
+                    <Field label="Validation">
+                      <Typography>
+                        {VALIDATION_LABEL[farmer.validation_status]}
+                        {farmer.validated_by ? (
+                          <Box component="span" sx={{ color: "text.secondary", fontSize: 12 }}>
+                            {` · by ${farmer.validated_by.name}`}
+                          </Box>
+                        ) : null}
+                      </Typography>
+                    </Field>
+                    {farmer.validation_note && (
+                      <Field label="Validation note">
+                        <Typography sx={{ color: "text.secondary" }}>{farmer.validation_note}</Typography>
+                      </Field>
+                    )}
+                  </Stack>
+                </Box>
+                <Divider />
+                <Box>
+                  <SectionTitle>Location</SectionTitle>
+                  <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+                    <Field label="Group code">
+                      <Typography sx={{ fontFamily: "monospace" }}>{farmer.group?.group_code ?? "—"}</Typography>
+                    </Field>
+                    <Field label="EPA">
+                      <Typography>{farmer.group?.epa?.name ?? "—"}</Typography>
+                    </Field>
+                    <Field label="TA">
+                      <Typography>{farmer.traditional_authority?.name ?? "—"}</Typography>
+                    </Field>
+                    <Field label="GVH">
+                      <Typography>{farmer.group_village_head?.name ?? "—"}</Typography>
+                    </Field>
+                    <Field label="Village">
+                      <Typography>{farmer.village?.name ?? "—"}</Typography>
+                    </Field>
+                    <Field label="Section">
+                      <Typography>{farmer.section?.name ?? "—"}</Typography>
+                    </Field>
+                  </Box>
+                </Box>
+                <Divider />
+                <Box>
+                  <SectionTitle>Household</SectionTitle>
+                  <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+                    <Field label="Household size">
+                      <Typography>{farmer.household_size}</Typography>
+                    </Field>
+                    <Field label="Farm size">
+                      <Typography>{farmer.farm_size_ha !== null ? `${farmer.farm_size_ha} ha` : "—"}</Typography>
+                    </Field>
+                    <Field label="Disability">
+                      <Typography sx={{ textTransform: "capitalize" }}>{farmer.disability_status.toLowerCase()}</Typography>
+                    </Field>
+                    <Field label="Office role">
+                      <Typography sx={{ textTransform: "capitalize" }}>{farmer.office_role?.toLowerCase() ?? "Member"}</Typography>
+                    </Field>
+                  </Box>
+                </Box>
+              </Stack>
+            </CardContent>
+          </Card>
+
+          {canAudit && (
+            <Card>
+              <CardContent sx={{ p: 3 }}>
+                <SectionTitle>Activity</SectionTitle>
+                <ActivityFeed events={activity} loading={activityLoading} emptyMessage="No activity for this farmer yet." />
+              </CardContent>
+            </Card>
+          )}
+        </Stack>
       </Box>
 
       <Dialog open={Boolean(pending)} onClose={busy ? undefined : cancelAction} maxWidth="xs" fullWidth>

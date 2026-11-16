@@ -19,6 +19,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { deleteDealer, exportDealersCsv, pageDealers } from "../api";
 import type { AccreditationStatus, AgroDealerRecord } from "../types";
+import { useListUrlState } from "../../../lib/useListUrlState";
 
 const ACC_LABEL: Record<AccreditationStatus, string> = {
   PENDING: "Pending",
@@ -62,9 +63,9 @@ export default function DealersListPage() {
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+  // Search, filters and page live in the address bar, so a record opened
+  // and closed, a reload, or a shared link lands on the same rows.
+  const { search, setSearch, filters, setFilters, paginationModel, setPaginationModel } = useListUrlState(25);
 
   const [toDelete, setToDelete] = useState<AgroDealerRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -86,10 +87,6 @@ export default function DealersListPage() {
   }, [paginationModel.page, paginationModel.pageSize, search, filters]);
 
   useEffect(() => { void load(); }, [load]);
-
-  useEffect(() => {
-    setPaginationModel((p) => ({ ...p, page: 0 }));
-  }, [search, filters]);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -203,11 +200,11 @@ export default function DealersListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "view", label: "View", onClick: () => navigate(`/agro-dealers/${params.row.id}`) },
+            { key: "view", label: "View", to: `/agro-dealers/${params.row.id}` },
             {
               key: "edit",
               label: "Edit",
-              onClick: () => navigate(`/agro-dealers/${params.row.id}/edit`),
+              to: `/agro-dealers/${params.row.id}/edit`,
               hidden: !canWrite,
             },
             {

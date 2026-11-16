@@ -123,6 +123,10 @@ class FarmerResource extends JsonResource
             'validation_note' => $this->validation_note,
             'validated_by_id' => $this->validated_by_id,
             'registered_by_id' => $this->registered_by_id,
+            // Names for the farmer's own page; a list does not load them.
+            'registered_by' => $this->whenLoaded('registeredBy', fn () => $this->registeredBy?->only(['id', 'name'])),
+            'validated_by' => $this->whenLoaded('validatedBy', fn () => $this->validatedBy?->only(['id', 'name'])),
+            'roster_checked_by' => $this->whenLoaded('rosterCheckedBy', fn () => $this->rosterCheckedBy?->only(['id', 'name'])),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

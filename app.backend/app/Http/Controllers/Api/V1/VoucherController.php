@@ -65,6 +65,10 @@ class VoucherController extends Controller
         if ($seasonId = $request->query('season_id')) {
             $query->where('season_id', $seasonId);
         }
+        // One beneficiary's vouchers, for their own page.
+        if ($farmerId = $request->query('farmer_id')) {
+            $query->where('farmer_id', $farmerId);
+        }
 
         $sort = $request->query('sort', '-created_at');
         $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';

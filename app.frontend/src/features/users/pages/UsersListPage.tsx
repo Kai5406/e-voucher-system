@@ -16,6 +16,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { deleteUser, listRoles, pageUsers } from "../api";
 import { USER_TYPES, type UserRecord, type UserType } from "../types";
+import { useListUrlState } from "../../../lib/useListUrlState";
 
 const USER_TYPE_LABEL: Record<UserType, string> = {
   INTERNAL: "Internal",
@@ -51,9 +52,9 @@ export default function UsersListPage() {
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+  // Search, filters and page live in the address bar, so a record opened
+  // and closed, a reload, or a shared link lands on the same rows.
+  const { search, setSearch, filters, setFilters, paginationModel, setPaginationModel } = useListUrlState(25);
 
   const [availableRoles, setAvailableRoles] = useState<string[]>([]);
 
@@ -101,10 +102,6 @@ export default function UsersListPage() {
   }, [paginationModel.page, paginationModel.pageSize, search, filters]);
 
   useEffect(() => { void load(); }, [load]);
-
-  useEffect(() => {
-    setPaginationModel((p) => ({ ...p, page: 0 }));
-  }, [search, filters]);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -198,11 +195,11 @@ export default function UsersListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "view", label: "View", onClick: () => navigate(`/users/${params.row.id}`) },
+            { key: "view", label: "View", to: `/users/${params.row.id}` },
             {
               key: "edit",
               label: "Edit",
-              onClick: () => navigate(`/users/${params.row.id}/edit`),
+              to: `/users/${params.row.id}/edit`,
               hidden: !canWrite,
             },
             {

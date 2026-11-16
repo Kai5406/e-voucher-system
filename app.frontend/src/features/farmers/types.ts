@@ -85,6 +85,10 @@ export interface FarmerRecord {
   validation_note: string | null;
   validated_by_id: string | null;
   registered_by_id: string | null;
+  /** Names, on the farmer's own page only. */
+  registered_by?: { id: string; name: string } | null;
+  validated_by?: { id: string; name: string } | null;
+  roster_checked_by?: { id: string; name: string } | null;
   created_at: string;
   updated_at: string;
 }

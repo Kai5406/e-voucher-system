@@ -5,7 +5,7 @@ import AddIcon from "@mui/icons-material/esm/Add";
 import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
 import DeleteIcon from "@mui/icons-material/esm/Delete";
 import CloseIcon from "@mui/icons-material/esm/Close";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import PageHeader from "../../../components/resource/PageHeader";
 import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
@@ -26,6 +26,7 @@ import {
   pageFarmers,
 } from "../api";
 import type { AllocationStatus, FarmerRecord, ValidationStatus } from "../types";
+import { useListUrlState } from "../../../lib/useListUrlState";
 
 function initials(name: string): string {
   return name
@@ -137,7 +138,6 @@ function FingersCell({ have, need }: { have: number; need: number }) {
  * the other two link to the page that resolves this one person.
  */
 function RosterCell({ farmer }: { farmer: FarmerRecord }) {
-  const navigate = useNavigate();
   const status = farmer.roster_status;
   if (!status) return null;
 
@@ -148,7 +148,9 @@ function RosterCell({ farmer }: { farmer: FarmerRecord }) {
           size="small"
           color="success"
           label="On the list"
-          onClick={() => navigate(`/roster?entry=${farmer.roster_entry?.id}`)}
+          clickable
+          component={RouterLink}
+          to={`/roster/${farmer.roster_entry?.id}`}
           sx={{ fontSize: 11, height: 22 }}
         />
         {farmer.roster_entry?.serial && (
@@ -166,7 +168,9 @@ function RosterCell({ farmer }: { farmer: FarmerRecord }) {
       color={status === "TO_CHECK" ? "warning" : "default"}
       variant="outlined"
       label={status === "TO_CHECK" ? "To check · resolve" : "Not on the list"}
-      onClick={() => navigate(`/matching/${farmer.id}`)}
+      clickable
+      component={RouterLink}
+      to={`/matching/${farmer.id}`}
       sx={{ fontSize: 11, height: 22 }}
     />
   );
@@ -182,14 +186,16 @@ export default function FarmersListPage() {
   const canValidate = can("farmers.validate");
   const canSeePhoto = can("farmers.view_photo");
   const canSeeList = can("roster.view");
+  const canEnrol = can("farmers.enrol_biometrics");
+  const canRecapture = can("farmers.recapture_biometrics");
 
   const [rows, setRows] = useState<FarmerRecord[]>([]);
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
+  // Search, filters and page live in the address bar, so a record opened
+  // and closed, a reload, or a shared link lands on the same rows.
+  const { search, setSearch, filters, setFilters, paginationModel, setPaginationModel } = useListUrlState(25);
 
   const [toDelete, setToDelete] = useState<FarmerRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -218,11 +224,6 @@ export default function FarmersListPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  // Reset to page 1 whenever search or filters change.
-  useEffect(() => {
-    setPaginationModel((p) => ({ ...p, page: 0 }));
-  }, [search, filters]);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -406,8 +407,8 @@ export default function FarmersListPage() {
     {
       field: "actions",
       headerName: "",
-      // Room for four links: View · Resolve · Edit · Delete.
-      width: 250,
+      // Room for five links: View · Fingers · Resolve · Edit · Delete.
+      width: 310,
       sortable: false,
       filterable: false,
       align: "right",
@@ -415,17 +416,26 @@ export default function FarmersListPage() {
       renderCell: (params) => (
         <RowActions
           actions={[
-            { key: "view", label: "View", onClick: () => navigate(`/farmers/${params.row.id}`) },
+            { key: "view", label: "View", to: `/farmers/${params.row.id}` },
+            {
+              key: "fingers",
+              label: "Fingers",
+              to: `/farmers/${params.row.id}/fingerprints`,
+              // Shown where fingers are missing; a recapture is the admin's.
+              hidden:
+                !canEnrol ||
+                ((params.row.fingerprint_count ?? 0) >= (params.row.fingerprints_required ?? 3) && !canRecapture),
+            },
             {
               key: "resolve",
               label: "Resolve",
-              onClick: () => navigate(`/matching/${params.row.id}`),
+              to: `/matching/${params.row.id}`,
               hidden: !canSeeList || params.row.roster_status === "ON_LIST",
             },
             {
               key: "edit",
               label: "Edit",
-              onClick: () => navigate(`/farmers/${params.row.id}/edit`),
+              to: `/farmers/${params.row.id}/edit`,
               hidden: !canWrite,
             },
             {

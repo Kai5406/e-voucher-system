@@ -110,7 +110,7 @@ export default function RegionsListPage() {
             {
               key: "edit",
               label: "Edit",
-              onClick: () => navigate(`/admin-units/regions/${params.row.id}/edit`),
+              to: `/admin-units/regions/${params.row.id}/edit`,
               hidden: !canWrite,
             },
             {

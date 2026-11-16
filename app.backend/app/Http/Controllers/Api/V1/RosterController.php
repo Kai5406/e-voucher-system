@@ -153,7 +153,11 @@ class RosterController extends Controller
 
     public function show(RosterEntry $rosterEntry): RosterEntryResource
     {
-        return new RosterEntryResource($rosterEntry->load(['farmer', 'matchedBy', 'section']));
+        return new RosterEntryResource($rosterEntry->load([
+            'farmer' => fn ($q) => $q->with('group')->withCount('fingerprints'),
+            'matchedBy',
+            'section',
+        ]));
     }
 
     /**

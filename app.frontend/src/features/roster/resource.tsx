@@ -1,6 +1,7 @@
 import FactCheckIcon from "@mui/icons-material/esm/FactCheck";
 import type { ResourceConfig } from "../../resources/types";
 import RosterListPage from "./pages/RosterListPage";
+import RosterViewPage from "./pages/RosterViewPage";
 
 /**
  * PMU's official beneficiary list.
@@ -20,5 +21,6 @@ export const rosterResource: ResourceConfig = {
   permissions: ["roster.view"],
   pages: {
     list: RosterListPage,
+    view: RosterViewPage,
   },
 };
