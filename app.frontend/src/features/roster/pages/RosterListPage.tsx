@@ -21,6 +21,7 @@ import FilterChips, {
   type FilterDef,
 } from "../../../components/resource/FilterChips";
 import { useSearchParams } from "react-router-dom";
+import { useAuth } from "../../../context/AuthContext";
 import { getRosterEntry, getRosterProgress, pageRoster } from "../api";
 import {
   MATCH_STATE_COLOURS,
@@ -65,6 +66,7 @@ const FILTERS: FilterDef[] = [
  * settles a doubtful row.
  */
 export default function RosterListPage() {
+  const { can } = useAuth();
   const [rows, setRows] = useState<RosterEntry[]>([]);
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -277,13 +279,16 @@ export default function RosterListPage() {
         title="Beneficiary list"
         subtitle="The official PMU beneficiary list and verification progress."
         actions={
-          <Button
-            variant="contained"
-            startIcon={<UploadFileIcon />}
-            onClick={() => setImportOpen(true)}
-          >
-            Import beneficiary list
-          </Button>
+          // Loading PMU's list is an HQ job; the server refuses anybody else.
+          can("roster.import") ? (
+            <Button
+              variant="contained"
+              startIcon={<UploadFileIcon />}
+              onClick={() => setImportOpen(true)}
+            >
+              Import beneficiary list
+            </Button>
+          ) : undefined
         }
       />
 

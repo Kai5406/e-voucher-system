@@ -11,6 +11,7 @@ import ReceiptLongIcon from "@mui/icons-material/esm/ReceiptLong";
 import { exportRedemptionsCsv, pageRedemptions } from "../api";
 import VerificationPolicyCard from "../components/VerificationPolicyCard";
 import type { RedemptionRecord } from "../types";
+import { useAuth } from "../../../context/AuthContext";
 import { PACKAGE_TYPE_LABELS } from "../../packages/types";
 
 const CHANNEL_LABEL: Record<string, string> = { WEB: "Web", USSD: "USSD", APP: "App" };
@@ -29,6 +30,7 @@ const FILTERS: FilterDef[] = [
 ];
 
 export default function RedemptionsListPage() {
+  const { can } = useAuth();
   const [rows, setRows] = useState<RedemptionRecord[]>([]);
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -289,10 +291,12 @@ export default function RedemptionsListPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Search voucher code or dealer…"
             actions={
-              <ExportButton
-                onExport={() => exportRedemptionsCsv({ search: search.trim() || undefined, ...filters })}
-                successMessage="Redemptions exported. Check your downloads."
-              />
+              can("redemptions.export") ? (
+                <ExportButton
+                  onExport={() => exportRedemptionsCsv({ search: search.trim() || undefined, ...filters })}
+                  successMessage="Redemptions exported. Check your downloads."
+                />
+              ) : null
             }
           />
         }

@@ -44,6 +44,8 @@ export default function GroupsListPage() {
   const { can } = useAuth();
   const toast = useToast();
   const canWrite = can("groups.update");
+  const canCreate = can("groups.create");
+  const canDelete = can("groups.delete");
 
   const [rows, setRows] = useState<GroupRecord[]>([]);
   const [rowCount, setRowCount] = useState(0);
@@ -241,7 +243,7 @@ export default function GroupsListPage() {
               label: "Delete",
               tone: "danger",
               onClick: () => setToDelete(params.row),
-              hidden: !canWrite,
+              hidden: !canDelete,
             },
           ]}
         />
@@ -300,7 +302,7 @@ export default function GroupsListPage() {
                 title="No farmer groups yet"
                 description="Farmers are registered through their groups. Register clubs and cooperatives before adding their members."
                 primary={
-                  canWrite
+                  canCreate
                     ? { label: "Register first group", onClick: () => navigate("/groups/create") }
                     : undefined
                 }
@@ -315,11 +317,13 @@ export default function GroupsListPage() {
             searchPlaceholder="Search by name, code, district, leader…"
             actions={
               <>
-                <ExportButton
-                  onExport={() => exportGroupsCsv({ search: search.trim() || undefined, ...filters })}
-                  successMessage="Groups exported. Check your downloads."
-                />
-                {canWrite && (
+                {can("groups.export") && (
+                  <ExportButton
+                    onExport={() => exportGroupsCsv({ search: search.trim() || undefined, ...filters })}
+                    successMessage="Groups exported. Check your downloads."
+                  />
+                )}
+                {canCreate && (
                   <Button
                     variant="contained"
                     size="small"

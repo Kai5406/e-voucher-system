@@ -312,10 +312,12 @@ export default function VouchersListPage() {
             searchPlaceholder="Search by code, farmer, package, group…"
             actions={
               <>
-                <ExportButton
-                  onExport={() => exportVouchersCsv({ search: search.trim() || undefined, ...filters })}
-                  successMessage="Vouchers exported. Check your downloads."
-                />
+                {can("vouchers.export") && (
+                  <ExportButton
+                    onExport={() => exportVouchersCsv({ search: search.trim() || undefined, ...filters })}
+                    successMessage="Vouchers exported. Check your downloads."
+                  />
+                )}
                 {canAllocate && (
                   <Button
                     variant="contained"

@@ -122,14 +122,14 @@ it('never puts the template in a response', function () {
 it('replaces the same finger instead of stacking up copies', function () {
     // "What is this person's right thumb" must have exactly one answer, or a
     // matcher at a counter is choosing between versions.
+    // Replacing is a recapture, which a system administrator allows.
     $farmer = bioFarmer();
-    $officer = bioUser('officer');
 
-    actingAs($officer, 'sanctum')
+    actingAs(bioUser('officer'), 'sanctum')
         ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", bioPayload())
         ->assertCreated();
 
-    actingAs($officer, 'sanctum')
+    actingAs(bioUser('admin'), 'sanctum')
         ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", bioPayload([
             'template' => bioTemplate('b'),
             'quality' => 91,
@@ -138,6 +138,34 @@ it('replaces the same finger instead of stacking up copies', function () {
 
     expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->count())->toBe(1);
     expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->first()->quality)->toBe(91);
+});
+
+it('refuses to replace a finger on file for somebody who may not recapture', function () {
+    // A recapture silently changes whose finger a voucher answers to.
+    $farmer = bioFarmer();
+    $officer = bioUser('officer');
+
+    actingAs($officer, 'sanctum')
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", bioPayload())
+        ->assertCreated();
+
+    actingAs($officer, 'sanctum')
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", bioPayload(['template' => bioTemplate('b')]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['finger']);
+
+    expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->first()->template)->toBe(bioTemplate());
+});
+
+it('treats a retry of the same capture as a retry, not a recapture', function () {
+    $farmer = bioFarmer();
+    $officer = bioUser('officer');
+    $payload = bioPayload(['client_reference' => 'retry-same-capture-1']);
+
+    actingAs($officer, 'sanctum')->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", $payload)->assertCreated();
+    $again = actingAs($officer, 'sanctum')->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", $payload);
+
+    expect($again->status())->toBeIn([200, 201]);
 });
 
 it('keeps different fingers side by side', function () {
@@ -299,13 +327,12 @@ it('forgets a finger captured from the wrong person', function () {
     // A wrong template is worse than none: it refuses the real beneficiary at
     // the counter and tells nobody why.
     $farmer = bioFarmer();
-    $officer = bioUser('officer');
 
-    actingAs($officer, 'sanctum')
+    actingAs(bioUser('officer'), 'sanctum')
         ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", bioPayload())
         ->assertCreated();
 
-    actingAs($officer, 'sanctum')
+    actingAs(bioUser('admin'), 'sanctum')
         ->deleteJson("/api/v1/farmers/{$farmer->id}/fingerprints/RIGHT_THUMB")
         ->assertOk()
         ->assertJsonPath('data.removed', true)
@@ -317,9 +344,22 @@ it('forgets a finger captured from the wrong person', function () {
 it('says so plainly when there is nothing to forget', function () {
     $farmer = bioFarmer();
 
-    actingAs(bioUser('officer'), 'sanctum')
+    actingAs(bioUser('admin'), 'sanctum')
         ->deleteJson("/api/v1/farmers/{$farmer->id}/fingerprints/LEFT_LITTLE")
         ->assertNotFound();
+});
+
+it('lets only somebody who may recapture remove a finger', function () {
+    $farmer = bioFarmer();
+    $officer = bioUser('officer');
+
+    actingAs($officer, 'sanctum')->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", bioPayload())->assertCreated();
+
+    actingAs($officer, 'sanctum')
+        ->deleteJson("/api/v1/farmers/{$farmer->id}/fingerprints/RIGHT_THUMB")
+        ->assertForbidden();
+
+    expect(FarmerFingerprint::query()->count())->toBe(1);
 });
 
 /*

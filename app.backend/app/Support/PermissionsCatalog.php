@@ -40,6 +40,7 @@ class PermissionsCatalog
                     ['key' => 'groups.create', 'label' => 'Create groups'],
                     ['key' => 'groups.delete', 'label' => 'Delete groups'],
                     ['key' => 'groups.validate', 'label' => 'Validate groups'],
+                    ['key' => 'groups.export', 'label' => 'Export groups to a file'],
                 ],
             ],
             [
@@ -51,7 +52,13 @@ class PermissionsCatalog
                     ['key' => 'farmers.create', 'label' => 'Create farmers'],
                     ['key' => 'farmers.delete', 'label' => 'Delete farmers'],
                     ['key' => 'farmers.validate', 'label' => 'Validate / reject farmers'],
+                    ['key' => 'farmers.export', 'label' => 'Export farmers to a file (names, IDs, phones)'],
                     ['key' => 'farmers.enrol_biometrics', 'label' => 'Capture fingerprints and the photograph'],
+                    // Replacing or removing a finger already on file. A wrong
+                    // recapture silently swaps whose fingerprint a voucher
+                    // answers to, so no core role holds it: a system
+                    // administrator does, and grants it on purpose.
+                    ['key' => 'farmers.recapture_biometrics', 'label' => 'Recapture or remove a fingerprint already on file'],
 
                     // Seeing a beneficiary's face is its own grant, separate
                     // from seeing their record. farmers.view covers a name, a
@@ -134,6 +141,7 @@ class PermissionsCatalog
                     ['key' => 'vouchers.cancel', 'label' => 'Cancel vouchers'],
                     ['key' => 'vouchers.reset_pin', 'label' => 'Send a member a new PIN'],
                     ['key' => 'vouchers.delete', 'label' => 'Delete vouchers'],
+                    ['key' => 'vouchers.export', 'label' => 'Export vouchers to a file'],
                 ],
             ],
             [
@@ -141,7 +149,9 @@ class PermissionsCatalog
                 'label' => 'Agro-dealers',
                 'view' => 'dealers.view',
                 'update' => 'dealers.update',
-                'actions' => [],
+                'actions' => [
+                    ['key' => 'dealers.export', 'label' => 'Export agro-dealers to a file'],
+                ],
             ],
             [
                 'key' => 'redemptions',
@@ -166,6 +176,7 @@ class PermissionsCatalog
                     // audited - because a pile of overrides from one shop is
                     // exactly the pattern this is built to make visible.
                     ['key' => 'redemptions.override_verification', 'label' => 'Hand over without a second factor'],
+                    ['key' => 'redemptions.export', 'label' => 'Export redemptions to a file'],
                 ],
             ],
             [

@@ -177,6 +177,8 @@ export default function FarmersListPage() {
   const { can } = useAuth();
   const toast = useToast();
   const canWrite = can("farmers.update");
+  const canCreate = can("farmers.create");
+  const canDelete = can("farmers.delete");
   const canValidate = can("farmers.validate");
   const canSeePhoto = can("farmers.view_photo");
   const canSeeList = can("roster.view");
@@ -431,7 +433,7 @@ export default function FarmersListPage() {
               label: "Delete",
               tone: "danger",
               onClick: () => setToDelete(params.row),
-              hidden: !canWrite,
+              hidden: !canDelete,
             },
           ]}
         />
@@ -440,7 +442,7 @@ export default function FarmersListPage() {
   ];
 
   const hasSelection = selectionIds.length > 0;
-  const allowBulk = canWrite || canValidate;
+  const allowBulk = canDelete || canValidate;
   const filteredCaption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "farmer" : "farmers"}`;
 
   return (
@@ -519,7 +521,7 @@ export default function FarmersListPage() {
             </Stack>
           )}
 
-          {canWrite && (
+          {canDelete && (
             <Button
               size="small"
               variant="outlined"
@@ -585,7 +587,7 @@ export default function FarmersListPage() {
                 title="No beneficiaries verified yet"
                 description="Beneficiaries belong to farmer groups. Add the first beneficiary to begin building the register."
                 primary={
-                  canWrite
+                  canCreate
                     ? { label: "Add first beneficiary", onClick: () => navigate("/farmers/create") }
                     : undefined
                 }
@@ -603,11 +605,13 @@ export default function FarmersListPage() {
             searchPlaceholder="Search by name, national ID, code, phone, group…"
             actions={
               <>
-                <ExportButton
-                  onExport={() => exportFarmersCsv({ search: search.trim() || undefined, ...filters })}
-                  successMessage="Farmers exported. The file is in your downloads folder."
-                />
-                {canWrite && (
+                {can("farmers.export") && (
+                  <ExportButton
+                    onExport={() => exportFarmersCsv({ search: search.trim() || undefined, ...filters })}
+                    successMessage="Farmers exported. The file is in your downloads folder."
+                  />
+                )}
+                {canCreate && (
                   <Button
                     variant="contained"
                     size="small"

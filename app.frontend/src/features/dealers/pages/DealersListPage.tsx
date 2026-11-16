@@ -289,10 +289,12 @@ export default function DealersListPage() {
             searchPlaceholder="Search by name, code, owner, district…"
             actions={
               <>
-                <ExportButton
-                  onExport={() => exportDealersCsv({ search: search.trim() || undefined, ...filters })}
-                  successMessage="Dealers exported. Check your downloads."
-                />
+                {can("dealers.export") && (
+                  <ExportButton
+                    onExport={() => exportDealersCsv({ search: search.trim() || undefined, ...filters })}
+                    successMessage="Dealers exported. Check your downloads."
+                  />
+                )}
                 {canWrite && (
                   <Button
                     variant="contained"

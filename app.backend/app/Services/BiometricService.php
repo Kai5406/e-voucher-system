@@ -60,6 +60,20 @@ class BiometricService
             ): FarmerFingerprint {
                 $existing = $farmer->fingerprints()->where('finger', $finger->value)->first();
 
+                // A finger already on file is replaced only by somebody
+                // allowed to recapture. A retry of the very capture that wrote
+                // it (same client_reference) is not a recapture.
+                $isRetry = $existing !== null
+                    && ($data['client_reference'] ?? null) !== null
+                    && $existing->client_reference === $data['client_reference'];
+
+                if ($existing !== null && ! $isRetry && $capturedBy !== null
+                    && ! $capturedBy->can('farmers.recapture_biometrics')) {
+                    throw ValidationException::withMessages([
+                        'finger' => 'This finger is already on file. Only a system administrator can recapture it.',
+                    ]);
+                }
+
                 $print = $existing ?? new FarmerFingerprint;
                 $print->farmer_id = $farmer->getKey();
                 $print->finger = $finger;

@@ -23,6 +23,9 @@ class PermissionsService
         'officer' => [
             'groups.view', 'groups.update', 'groups.create', 'groups.validate',
             'farmers.view', 'farmers.update', 'farmers.create', 'farmers.delete', 'farmers.validate',
+            // Exports carry every beneficiary's name, ID and phone, so they
+            // are their own grants now and are not part of reading a list.
+            'farmers.export', 'groups.export', 'vouchers.export', 'redemptions.export', 'dealers.export',
             // Capturing a fingerprint is the enumerator's job, and so is
             // checking that an enrolment actually works - an officer who
             // cannot verify what they just captured finds out at the counter,
@@ -92,6 +95,8 @@ class PermissionsService
             'audit.view', 'audit.export',
             'locations.view',
             'roster.view', 'roster.export',
+            // An observer's work is reading the data outside the console.
+            'farmers.export', 'groups.export', 'vouchers.export', 'redemptions.export', 'dealers.export',
         ],
     ];
 

@@ -192,40 +192,50 @@ Route::prefix('v1')->group(function () {
         // ── Groups ──────────────────────────────────────────────────────
         // Export route MUST be registered before `groups/{group}` so the
         // literal `export` segment isn't swallowed as a model-binding.
+        //
+        // Create, delete and export each have their own grant (2026-11-16).
+        // Until then all three rode on view/update, so the "Create groups"
+        // and "Delete groups" boxes in the role matrix did nothing, and
+        // anybody who could read the list could download it.
         Route::get('groups/export', [GroupController::class, 'export'])
-            ->middleware('permission:groups.view');
+            ->middleware('permission:groups.export');
         Route::middleware('permission:groups.view')->group(function () {
             Route::get('groups', [GroupController::class, 'index']);
             Route::get('groups/{group}', [GroupController::class, 'show']);
         });
+        Route::post('groups', [GroupController::class, 'store'])
+            ->middleware('permission:groups.create');
         Route::middleware('permission:groups.update')->group(function () {
-            Route::post('groups', [GroupController::class, 'store']);
             Route::put('groups/{group}', [GroupController::class, 'update']);
             Route::patch('groups/{group}', [GroupController::class, 'update']);
-            Route::delete('groups/{group}', [GroupController::class, 'destroy']);
         });
+        Route::delete('groups/{group}', [GroupController::class, 'destroy'])
+            ->middleware('permission:groups.delete');
         Route::post('groups/{group}/validate', [GroupController::class, 'validateGroup'])
             ->middleware('permission:groups.validate');
 
         // ── Farmers ─────────────────────────────────────────────────────
+        // Create, delete and export have their own grants, as for groups.
         Route::get('farmers/export', [FarmerController::class, 'export'])
-            ->middleware('permission:farmers.view');
+            ->middleware('permission:farmers.export');
         Route::middleware('permission:farmers.view')->group(function () {
             Route::get('farmers', [FarmerController::class, 'index']);
             Route::get('farmers/{farmer}', [FarmerController::class, 'show']);
         });
+        Route::post('farmers', [FarmerController::class, 'store'])
+            ->middleware('permission:farmers.create');
         Route::middleware('permission:farmers.update')->group(function () {
-            Route::post('farmers', [FarmerController::class, 'store']);
             Route::put('farmers/{farmer}', [FarmerController::class, 'update']);
             Route::patch('farmers/{farmer}', [FarmerController::class, 'update']);
-            Route::delete('farmers/{farmer}', [FarmerController::class, 'destroy']);
         });
+        Route::delete('farmers/{farmer}', [FarmerController::class, 'destroy'])
+            ->middleware('permission:farmers.delete');
         // Bulk routes MUST come before the parameterised single-farmer route
         // — otherwise `bulk` is resolved as a {farmer} model binding and 404s.
         Route::post('farmers/bulk/validation', [FarmerController::class, 'bulkValidate'])
             ->middleware('permission:farmers.validate');
         Route::post('farmers/bulk/delete', [FarmerController::class, 'bulkDelete'])
-            ->middleware('permission:farmers.update');
+            ->middleware('permission:farmers.delete');
         Route::post('farmers/{farmer}/validation', [FarmerController::class, 'changeValidation'])
             ->middleware('permission:farmers.validate');
 
@@ -236,9 +246,13 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:farmers.view');
         Route::get('farmers/{farmer}/fingerprints', [FarmerFingerprintController::class, 'index'])
             ->middleware('permission:farmers.view');
+        // Removing a finger already on file is a recapture, and only a system
+        // administrator may allow one. Replacing a finger through `store` is
+        // held to the same grant in BiometricService.
+        Route::delete('farmers/{farmer}/fingerprints/{finger}', [FarmerFingerprintController::class, 'destroy'])
+            ->middleware('permission:farmers.recapture_biometrics');
         Route::middleware('permission:farmers.enrol_biometrics')->group(function () {
             Route::post('farmers/{farmer}/fingerprints', [FarmerFingerprintController::class, 'store']);
-            Route::delete('farmers/{farmer}/fingerprints/{finger}', [FarmerFingerprintController::class, 'destroy']);
 
             // The photograph that backs up the fingerprint. Taking it is part
             // of the same act of enrolment, so it is the same grant.
@@ -361,7 +375,7 @@ Route::prefix('v1')->group(function () {
         Route::get('vouchers/lookup', [VoucherController::class, 'lookup'])
             ->middleware(['permission:vouchers.view', 'throttle:30,1']);
         Route::get('vouchers/export', [VoucherController::class, 'export'])
-            ->middleware('permission:vouchers.view');
+            ->middleware('permission:vouchers.export');
         Route::get('dealer/dashboard', [VoucherController::class, 'dealerDashboard'])
             ->middleware('permission:redemptions.create');
         Route::middleware('permission:vouchers.view')->group(function () {
@@ -385,7 +399,7 @@ Route::prefix('v1')->group(function () {
 
         // ── Agro-dealers ────────────────────────────────────────────────
         Route::get('agro-dealers/export', [AgroDealerController::class, 'export'])
-            ->middleware('permission:dealers.view');
+            ->middleware('permission:dealers.export');
         Route::middleware('permission:dealers.view')->group(function () {
             Route::get('agro-dealers', [AgroDealerController::class, 'index']);
             Route::get('agro-dealers/{agroDealer}', [AgroDealerController::class, 'show']);
@@ -411,7 +425,7 @@ Route::prefix('v1')->group(function () {
         Route::post('redemptions', [RedemptionController::class, 'store'])
             ->middleware('permission:redemptions.create');
         Route::get('redemptions/export', [RedemptionController::class, 'export'])
-            ->middleware('permission:redemptions.view');
+            ->middleware('permission:redemptions.export');
         Route::middleware('permission:redemptions.view')->group(function () {
             Route::get('redemptions', [RedemptionController::class, 'index']);
             Route::get('redemptions/{redemption}', [RedemptionController::class, 'show']);
