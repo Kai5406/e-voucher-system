@@ -135,7 +135,8 @@ export default function RecaptureCard({ farmerId, canAllow }: { farmerId: string
             }
           >
             <Typography sx={{ fontWeight: 700, fontSize: 14 }}>
-              Recapture allowed: {active.scope.map((p) => PART_LABEL[p]).join(", ")}
+              {active.self_granted ? "Recapture started in the field" : "Recapture allowed"}:{" "}
+              {active.scope.map((p) => PART_LABEL[p]).join(", ")}
             </Typography>
             <Typography sx={{ fontSize: 13 }}>
               {active.reason}
@@ -154,7 +155,12 @@ export default function RecaptureCard({ farmerId, canAllow }: { farmerId: string
         ) : (
           <Stack divider={<Divider flexItem />} spacing={1.5}>
             {trail.revisions.map((revision) => (
-              <RevisionRow key={revision.id} revision={revision} reason={trail.permits.find((p) => p.id === revision.permit_id)?.reason ?? null} />
+              <RevisionRow
+                key={revision.id}
+                revision={revision}
+                reason={trail.permits.find((p) => p.id === revision.permit_id)?.reason ?? null}
+                inField={trail.permits.find((p) => p.id === revision.permit_id)?.self_granted ?? false}
+              />
             ))}
           </Stack>
         )}
@@ -174,12 +180,27 @@ export default function RecaptureCard({ farmerId, canAllow }: { farmerId: string
   );
 }
 
-function RevisionRow({ revision, reason }: { revision: FarmerRevision; reason: string | null }) {
+function RevisionRow({
+  revision,
+  reason,
+  inField,
+}: {
+  revision: FarmerRevision;
+  reason: string | null;
+  inField: boolean;
+}) {
   const changes = revision.changes;
   return (
     <Box>
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
         <Chip size="small" label={PART_LABEL[revision.part]} />
+        {revision.source === "WEB" && revision.permit_id === null ? (
+          <Chip size="small" color="secondary" variant="outlined" label="Edited on the web" />
+        ) : inField ? (
+          <Chip size="small" color="warning" variant="outlined" label="Started in the field" />
+        ) : (
+          <Chip size="small" variant="outlined" label="Allowed by the office" />
+        )}
         <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
           {[revision.by, revision.source === "HANDSET" ? "phone" : revision.source.toLowerCase(), revision.device, revision.at ? new Date(revision.at).toLocaleString() : null]
             .filter(Boolean)

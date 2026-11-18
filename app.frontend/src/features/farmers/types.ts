@@ -83,6 +83,8 @@ export interface FarmerRecord {
   /** Redone after verification under a permit; see the Recapture card. */
   recaptured_at?: string | null;
   recapture_count?: number;
+  /** Changed on the console after verification; kept in the trail. */
+  edited_on_web?: boolean;
   validation_status: ValidationStatus;
   allocation_status?: AllocationStatus | null;
   validation_note: string | null;

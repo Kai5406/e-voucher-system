@@ -108,6 +108,8 @@ const FILTERS: FilterDef[] = [
     options: [
       { value: "open", label: "Allowed, not done yet" },
       { value: "done", label: "Recaptured" },
+      { value: "field", label: "Started in the field" },
+      { value: "web", label: "Edited on the web" },
     ],
   },
 ];
@@ -304,6 +306,7 @@ export default function FarmersListPage() {
               {params.row.farmer_code}
               {params.row.has_photo ? "" : " · no photo"}
               {(params.row.recapture_count ?? 0) > 0 ? " · recaptured" : ""}
+              {params.row.edited_on_web ? " · edited" : ""}
             </Typography>
           </Box>
         </Stack>

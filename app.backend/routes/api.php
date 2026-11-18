@@ -251,6 +251,9 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:farmers.allow_recapture');
         Route::post('farmers/{farmer}/recapture', [RecaptureController::class, 'details'])
             ->middleware('permission:farmers.create');
+        // Started by the officer in the field: the same grant as verifying.
+        Route::post('farmers/{farmer}/recapture-permits/field', [RecaptureController::class, 'startInField'])
+            ->middleware('permission:farmers.create');
 
         // "Restore my work": what this officer verified, back onto a phone
         // that lost its data. Only their own records.

@@ -33,6 +33,7 @@ class RecapturePermit extends Model
             'granted_at' => 'datetime',
             'expires_at' => 'datetime',
             'closed_at' => 'datetime',
+            'self_granted' => 'boolean',
         ];
     }
 

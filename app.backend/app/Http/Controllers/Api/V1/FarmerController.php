@@ -94,6 +94,8 @@ class FarmerController extends Controller
         // Redone after verification, or allowed to be and still open.
         match ($request->query('recapture')) {
             'done' => $query->where('recapture_count', '>', 0),
+            'field' => $query->whereHas('recapturePermits', fn ($p) => $p->where('self_granted', true)),
+            'web' => $query->whereHas('revisions', fn ($r) => $r->where('source', 'WEB')),
             'open' => $query->whereHas('recapturePermits', fn ($p) => $p->active()),
             default => null,
         };
@@ -103,6 +105,7 @@ class FarmerController extends Controller
         }
 
         $query->withCount('fingerprints');
+        $query->withExists(['revisions as edited_on_web' => fn ($r) => $r->where('source', 'WEB')]);
 
         $sort = $request->query('sort', '-created_at');
         $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';

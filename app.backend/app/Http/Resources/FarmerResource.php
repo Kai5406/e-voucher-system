@@ -120,6 +120,8 @@ class FarmerResource extends JsonResource
             // Redone after verification, under a permit; see RecaptureService.
             'recaptured_at' => $this->recaptured_at,
             'recapture_count' => (int) $this->recapture_count,
+            // Changed on the console after verification; kept in the trail.
+            'edited_on_web' => (bool) ($this->edited_on_web ?? false),
             'roster_check_note' => $this->roster_check_note,
             'validation_status' => $this->validation_status,
             'allocation_status' => $this->allocation_status,

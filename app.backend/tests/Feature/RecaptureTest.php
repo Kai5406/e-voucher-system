@@ -276,3 +276,56 @@ it('gives a phone back only the records its officer verified', function () {
         ->and(collect($records['data'])->pluck('national_id')->sort()->values()->all())->toBe(['MINE0001', 'MINE0002'])
         ->and($records['data'][0])->toHaveKeys(['group_id', 'roster_entry_id', 'fingerprint_count', 'has_photo', 'client_reference']);
 });
+
+it('lets the field officer start a recapture themselves, flagged as such', function () {
+    $farmer = rcpFarmer();
+    $officer = rcpUser();
+
+    $permit = actingAs($officer)
+        ->postJson("/api/v1/farmers/{$farmer->id}/recapture-permits/field", ['scope' => ['DETAILS'], 'reason' => 'Name typed wrong'])
+        ->assertCreated()
+        ->json('data');
+
+    expect($permit['granted_by'])->toBe($officer->name)
+        ->and(RecapturePermit::query()->sole()->self_granted)->toBeTrue();
+
+    actingAs($officer)
+        ->postJson("/api/v1/farmers/{$farmer->id}/recapture", ['recapture_permit_id' => $permit['permit_id'], 'full_name' => 'Lemson Banda'])
+        ->assertOk();
+
+    $ids = actingAs(rcpUser('admin'))->getJson('/api/v1/farmers?recapture=field')->json('data.*.id');
+    expect($ids)->toBe([$farmer->id]);
+});
+
+it('refuses a field recapture to somebody who may not verify farmers', function () {
+    $farmer = rcpFarmer();
+
+    actingAs(rcpUser('mne'))
+        ->postJson("/api/v1/farmers/{$farmer->id}/recapture-permits/field", ['scope' => ['DETAILS'], 'reason' => 'x'])
+        ->assertForbidden();
+});
+
+it('keeps an edit made on the console in the same history, flagged as edited on the web', function () {
+    $farmer = rcpFarmer();
+    $admin = rcpUser('admin');
+
+    // The edit form sends the whole record; only the name changed.
+    actingAs($admin)->patchJson("/api/v1/farmers/{$farmer->id}", [
+        'group_id' => $farmer->group_id,
+        'full_name' => 'Lemson Z. Banda',
+        'national_id' => $farmer->national_id,
+        'phone' => $farmer->phone,
+        'gender' => $farmer->gender,
+        'age' => $farmer->age,
+        'household_size' => $farmer->household_size,
+    ])->assertOk();
+
+    $revision = FarmerRevision::query()->sole();
+    expect($revision->source)->toBe('WEB')
+        ->and($revision->changes['full_name'])->toBe(['Lemson Ziwa', 'Lemson Z. Banda'])
+        ->and($revision->actor_id)->toBe($admin->id);
+
+    $row = actingAs($admin)->getJson('/api/v1/farmers?recapture=web')->json('data.0');
+    expect($row['id'])->toBe($farmer->id)
+        ->and($row['edited_on_web'])->toBeTrue();
+});

@@ -164,6 +164,8 @@ export interface RecapturePermit {
   scope: RecapturePart[];
   done: RecapturePart[];
   reason: string;
+  /** Started by the field officer on the phone, not allowed by the office. */
+  self_granted: boolean;
   granted_by: string | null;
   granted_at: string | null;
   expires_at: string | null;

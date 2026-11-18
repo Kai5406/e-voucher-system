@@ -61,12 +61,24 @@ class FarmerService
     {
         return DB::transaction(function () use ($farmer, $data): Farmer {
             Auditor::track($farmer);
+            $before = $farmer->only(RecaptureService::DETAIL_FIELDS);
             $farmer->fill($data);
             // Derived, never sent by a client: an edit that fixes a number has
             // to clear the flag that put it on the worklist, and an edit that
             // breaks one has to set it.
             $farmer->phone_well_formed = PhoneNumber::matches($farmer->phone);
             $farmer->save();
+
+            $changes = [];
+            foreach ($before as $field => $old) {
+                $old = $old instanceof \BackedEnum ? $old->value : $old;
+                $new = $farmer->getAttribute($field);
+                $new = $new instanceof \BackedEnum ? $new->value : $new;
+                if ($old != $new) {
+                    $changes[$field] = [$old, $new];
+                }
+            }
+            app(RecaptureService::class)->recordWebEdit($farmer, $changes, auth()->user());
 
             Auditor::logChange('farmer.updated', $farmer);
 

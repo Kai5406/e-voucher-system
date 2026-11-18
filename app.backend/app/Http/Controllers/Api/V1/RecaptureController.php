@@ -72,6 +72,32 @@ class RecaptureController extends Controller
         return response()->json(['data' => $this->permit($permit->load('grantedBy:id,name'))], 201);
     }
 
+    /**
+     * The field officer starts a recapture themselves, from the phone, for a
+     * person in front of them. Flagged as started in the field; the trail is
+     * the same as for one the office allowed.
+     */
+    public function startInField(Request $request, Farmer $farmer): JsonResponse
+    {
+        $data = $request->validate([
+            'scope' => ['required', 'array', 'min:1'],
+            'scope.*' => ['string', Rule::in(RecapturePermit::PARTS)],
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [
+            'reason.required' => 'Say what was wrong, for example "name typed wrong".',
+        ]);
+
+        $permit = $this->recapture->grant($farmer, $data['scope'], $data['reason'], $request->user(), selfGranted: true);
+
+        return response()->json(['data' => [
+            'permit_id' => $permit->id,
+            'scope' => $permit->scope,
+            'reason' => $permit->reason,
+            'granted_by' => $request->user()->name,
+            'expires_at' => $permit->expires_at?->toIso8601String(),
+        ]], 201);
+    }
+
     public function revoke(Request $request, RecapturePermit $permit): JsonResponse
     {
         return response()->json(['data' => $this->permit($this->recapture->revoke($permit, $request->user()))]);
@@ -106,6 +132,7 @@ class RecaptureController extends Controller
             'scope' => $permit->scope,
             'done' => array_values(array_intersect(RecapturePermit::PARTS, array_keys($permit->done ?? []))),
             'reason' => $permit->reason,
+            'self_granted' => (bool) $permit->self_granted,
             'granted_by' => $permit->grantedBy?->name,
             'granted_at' => $permit->granted_at?->toIso8601String(),
             'expires_at' => $permit->expires_at?->toIso8601String(),

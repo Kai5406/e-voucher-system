@@ -46,8 +46,9 @@ class RecaptureService
 
     /**
      * @param  list<string>  $scope
+     * @param  bool  $selfGranted  started by the field officer, not the office
      */
-    public function grant(Farmer $farmer, array $scope, string $reason, User $actor): RecapturePermit
+    public function grant(Farmer $farmer, array $scope, string $reason, User $actor, bool $selfGranted = false): RecapturePermit
     {
         $scope = array_values(array_intersect(RecapturePermit::PARTS, $scope));
         if ($scope === []) {
@@ -57,7 +58,7 @@ class RecaptureService
             throw ValidationException::withMessages(['reason' => 'Say what was wrong, for example "photo of the wrong person".']);
         }
 
-        return DB::transaction(function () use ($farmer, $scope, $reason, $actor): RecapturePermit {
+        return DB::transaction(function () use ($farmer, $scope, $reason, $actor, $selfGranted): RecapturePermit {
             // One open permit per farmer: a new one replaces the old.
             RecapturePermit::query()->where('farmer_id', $farmer->getKey())->active()->get()
                 ->each(fn (RecapturePermit $old) => $this->close($old, 'REPLACED', $actor));
@@ -70,9 +71,15 @@ class RecaptureService
                 'granted_by_id' => $actor->getKey(),
                 'granted_at' => now(),
                 'expires_at' => now()->addDays(self::VALID_DAYS),
+                'self_granted' => $selfGranted,
             ]);
 
-            Auditor::log('farmer.recapture.allowed', $farmer, ['scope' => $scope, 'reason' => $reason], $actor);
+            Auditor::log(
+                $selfGranted ? 'farmer.recapture.started_in_field' : 'farmer.recapture.allowed',
+                $farmer,
+                ['scope' => $scope, 'reason' => $reason],
+                $actor,
+            );
 
             return $permit;
         });
@@ -168,6 +175,29 @@ class RecaptureService
 
             return $farmer->refresh();
         });
+    }
+
+    /**
+     * Keep a change made by editing the record on the console, the same way
+     * a recapture is kept: old beside new, with who did it. No permit; it
+     * shows as "Edited on the web".
+     *
+     * @param  array<string, array{0: mixed, 1: mixed}>  $changes
+     */
+    public function recordWebEdit(Farmer $farmer, array $changes, ?User $actor): void
+    {
+        if ($changes === []) {
+            return;
+        }
+
+        FarmerRevision::create([
+            'farmer_id' => $farmer->getKey(),
+            'part' => RecapturePermit::DETAILS,
+            'source' => 'WEB',
+            'actor_id' => $actor?->getKey(),
+            'changes' => $changes,
+            'created_at' => now(),
+        ]);
     }
 
     /**
