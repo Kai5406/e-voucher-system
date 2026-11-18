@@ -5,11 +5,15 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreUserRequest;
 use App\Http\Requests\Api\V1\UpdateUserRequest;
+use App\Http\Resources\OfficeResource;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\Auditor;
 use App\Services\Auth\DeviceBindingService;
+use App\Services\TenantService;
 use App\Services\UserService;
 use App\Support\PermissionsCatalog;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -20,6 +24,7 @@ class UserController extends Controller
     public function __construct(
         private readonly UserService $users,
         private readonly DeviceBindingService $devices,
+        private readonly TenantService $offices,
     ) {}
 
     /**
@@ -50,7 +55,7 @@ class UserController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = User::query()->with('roles');
+        $query = User::query()->inCurrentOffice()->with('roles');
 
         if ($search = $request->query('search')) {
             $like = '%'.$search.'%';
@@ -105,11 +110,35 @@ class UserController extends Controller
 
     public function store(StoreUserRequest $request): JsonResponse
     {
-        $user = $this->users->create($request->validated());
+        $user = DB::transaction(function () use ($request): User {
+            $user = $this->users->create($request->validated());
+            $this->syncOffices($request, $user);
+
+            return $user;
+        });
 
         return UserResource::make($user->load('roles'))
             ->response()
             ->setStatusCode(201);
+    }
+
+    /** The offices the person editing can give access to, for the form. */
+    public function officeOptions(Request $request): AnonymousResourceCollection
+    {
+        return OfficeResource::collection($this->offices->grantableOffices($request->user()));
+    }
+
+    /** Only when the form sent the field: an older client leaves offices alone. */
+    private function syncOffices(Request $request, User $user): void
+    {
+        if ($request->has('offices')) {
+            $this->offices->syncOffices(
+                $user,
+                array_values($request->validated('offices')),
+                $request->user(),
+                array_values($request->validated('roles') ?? []),
+            );
+        }
     }
 
     public function show(User $user): UserResource
@@ -119,7 +148,12 @@ class UserController extends Controller
 
     public function update(UpdateUserRequest $request, User $user): UserResource
     {
-        $updated = $this->users->update($user, $request->validated());
+        $updated = DB::transaction(function () use ($request, $user): User {
+            $updated = $this->users->update($user, $request->validated());
+            $this->syncOffices($request, $updated);
+
+            return $updated;
+        });
 
         return UserResource::make($updated->load('roles'));
     }
@@ -147,10 +181,20 @@ class UserController extends Controller
 
         // And never the last one — there is no recovery from a system with no
         // administrator short of editing the database by hand.
-        if ($user->hasRole($super) && User::query()->role($super)->count() <= 1) {
+        if ($user->hasRole($super) && User::query()->inCurrentOffice()->role($super)->count() <= 1) {
             return response()->json([
                 'message' => 'This is the only administrator account. Promote another user first.',
             ], 422);
+        }
+
+        // Someone who also works in another office is only taken out of this
+        // one. Deleting the account would lock them out of the other office,
+        // which this office has no say over.
+        if (Tenancy::id() !== null && $user->tenants()->count() > 1) {
+            $user->tenants()->detach(Tenancy::id());
+            Auditor::log('user.removed_from_office', $user, ['email' => $user->email]);
+
+            return response()->json(null, 204);
         }
 
         $this->users->delete($user);

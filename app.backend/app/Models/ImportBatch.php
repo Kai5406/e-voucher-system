@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ImportMode;
 use App\Enums\ImportStatus;
 use App\Enums\ImportType;
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class ImportBatch extends Model
 {
-    use HasUuids;
+    use BelongsToTenant, HasUuids;
 
     /**
      * @return array<string, string>

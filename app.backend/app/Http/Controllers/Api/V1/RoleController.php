@@ -25,7 +25,7 @@ class RoleController extends Controller
     public function index(): JsonResponse
     {
         return response()->json([
-            'data' => Role::query()->orderBy('name')->pluck('name'),
+            'data' => Role::query()->inCurrentOffice()->orderBy('name')->pluck('name'),
         ]);
     }
 

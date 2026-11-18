@@ -36,6 +36,9 @@ class StoreUserRequest extends FormRequest
             'working_district_id' => ['nullable', 'uuid', Rule::exists('districts', 'id')],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', Rule::exists('roles', 'name')],
+            // Which offices they can work in. Left out = this office only.
+            'offices' => ['sometimes', 'array', 'min:1'],
+            'offices.*' => ['uuid', 'distinct', Rule::exists('tenants', 'id')],
         ];
     }
 

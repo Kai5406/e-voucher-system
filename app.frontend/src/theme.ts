@@ -1,4 +1,5 @@
 ﻿import { alpha, createTheme } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 
 /** Manrope drives the UI/body; Albert Sans gives headings their character. */
 const bodyFont = '"Manrope", "Segoe UI", Roboto, system-ui, sans-serif';
@@ -79,3 +80,22 @@ export const theme = createTheme({
     MuiChip: { styleOverrides: { root: { borderRadius: 6, fontWeight: 600 } } },
   },
 });
+
+/**
+ * The theme in an office's own colours. Donors want their programme to look
+ * like theirs, so the main and accent colours follow the office being worked
+ * in. Everything else (type, shapes, density) stays the same for every office.
+ * Today's colours return the base theme itself.
+ */
+export function brandedTheme(brand?: { primary_color: string; accent_color: string } | null): Theme {
+  if (!brand || (brand.primary_color.toLowerCase() === "#006eb6" && brand.accent_color.toLowerCase() === "#f9a825")) {
+    return theme;
+  }
+
+  return createTheme(theme, {
+    palette: {
+      primary: theme.palette.augmentColor({ color: { main: brand.primary_color, contrastText: "#ffffff" } }),
+      secondary: theme.palette.augmentColor({ color: { main: brand.accent_color } }),
+    },
+  });
+}

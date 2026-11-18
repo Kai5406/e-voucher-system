@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\RosterMatchMethod;
 use App\Enums\RosterMatchState;
 use App\Enums\VoucherCodeFormat;
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -37,7 +38,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class RosterEntry extends Model
 {
-    use HasUuids;
+    use BelongsToTenant, HasUuids;
 
     protected $table = 'beneficiary_roster';
 

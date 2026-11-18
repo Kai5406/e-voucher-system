@@ -9,11 +9,19 @@
     @yield('headline')  - editorial sentence answering the report's question
     @yield('body')      - KPI cards, summary lists, etc.
 --}}
+@php
+    // The office's brand: its colour, name line and the donor's logo inline
+    // (the PDF renderer cannot fetch a URL). SAPP II alone with no office.
+    $brandService = app(\App\Services\BrandService::class);
+    $officeBrand = $brandService->current() + [
+        'logo_data_uri' => $brandService->logoDataUri(\App\Support\Tenancy\Tenancy::tenant()),
+    ];
+@endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>@yield('title') · SAPP II e-Voucher</title>
+<title>@yield('title') · SAPP II e-Voucher · {{ $officeBrand['donor_name'] }}</title>
 <style>
   @page { margin: 28mm 18mm 22mm 18mm; }
   body {
@@ -31,8 +39,18 @@
     left: -18mm; right: -18mm;
     height: 18mm;
     padding: 6mm 18mm 0 18mm;
-    background: #006eb6;
+    background: {{ $officeBrand['primary_color'] }};
     color: #fff;
+  }
+  /* The donor's logo, on white so any logo reads on the office colour. */
+  .pdf-header .donor {
+    position: absolute;
+    top: 3.5mm;
+    right: 72mm;
+    height: 11mm;
+    padding: 0.8mm;
+    background: #fff;
+    border-radius: 2pt;
   }
   .pdf-header .brand {
     font-size: 9pt;
@@ -260,8 +278,11 @@
 <body>
 
 <div class="pdf-header">
-  <div class="brand">Ministry of Agriculture · SAPP II · IFAD</div>
-  <div class="programme">e-Voucher Programme</div>
+  <div class="brand">{{ $officeBrand['programme_line'] }}</div>
+  <div class="programme">{{ $officeBrand['donor_name'] }} e-Voucher Programme</div>
+  @if ($officeBrand['logo_data_uri'])
+    <img class="donor" src="{{ $officeBrand['logo_data_uri'] }}" alt="{{ $officeBrand['donor_name'] }}">
+  @endif
   <div class="meta">
     Generated {{ $meta['generated_at'] }}<br>
     By {{ $meta['generated_by'] }}
@@ -269,7 +290,7 @@
 </div>
 
 <div class="pdf-footer">
-  <span class="left">SAPP II e-Voucher · @yield('title') · @yield('footer_note', 'confidential')</span>
+  <span class="left">SAPP II e-Voucher · {{ $officeBrand['donor_name'] }} · @yield('title') · @yield('footer_note', 'confidential')</span>
   {{-- Page numbers come from CSS counters, which DomPDF supports. The
        <span class="pageNumber"> trick does not work here - that is
        wkhtmltopdf/Puppeteer syntax, and it silently printed "Page  of ". --}}

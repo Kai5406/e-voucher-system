@@ -20,6 +20,12 @@ export default function ProtectedRoute({ children, permissions }: ProtectedRoute
     return <Navigate to="/login" replace />;
   }
 
+  // Signed in to two or more offices and none chosen yet. Undefined (a
+  // session from before offices) is a person with one office: let it through.
+  if (user.office === null) {
+    return <Navigate to="/choose-office" replace />;
+  }
+
   if (!isVisibleToUser({ permissions }, can)) {
     return <Navigate to="/dashboard" replace />;
   }

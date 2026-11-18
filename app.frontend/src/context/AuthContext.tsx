@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from "react
 import type { ReactNode } from "react";
 import type { LoginChallenge, LoginCredentials, LoginResult, Session } from "../types/auth";
 import {
+  chooseOffice as apiChooseOffice,
   getStoredSession,
   login as apiLogin,
   logout as apiLogout,
@@ -32,6 +33,11 @@ interface AuthContextValue {
   updateSessionUser: (fields: Partial<Omit<Session, "token">>) => void;
   /** True if the current user has the named permission (Spatie). */
   can: (permission: string) => boolean;
+  /**
+   * Work in another office. The page then reloads, so nothing loaded for
+   * the office before is left on screen.
+   */
+  chooseOffice: (officeId: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -92,9 +98,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const chooseOffice = useCallback(async (officeId: string) => {
+    const fresh = await apiChooseOffice(officeId);
+    const stored = getStoredSession();
+    if (!stored) return;
+    storeSession({ ...stored, ...fresh, token: stored.token });
+    // A full reload, not a state update: every list, filter and cached row
+    // on screen belongs to the office being left.
+    window.location.assign("/");
+  }, []);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, verifyChallenge, resendChallenge, logout, updateSessionUser, can }),
-    [user, loading, updateSessionUser, can],
+    () => ({ user, loading, login, verifyChallenge, resendChallenge, logout, updateSessionUser, can, chooseOffice }),
+    [user, loading, updateSessionUser, can, chooseOffice],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

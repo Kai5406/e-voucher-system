@@ -110,7 +110,8 @@ return [
          * foreign key is other than `team_id`.
          */
 
-        'team_foreign_key' => 'team_id',
+        // The office (tenant) is the team: each office has its own roles.
+        'team_foreign_key' => 'tenant_id',
     ],
 
     /*
@@ -148,7 +149,9 @@ return [
      * (view the latest version of this package's migration file)
      */
 
-    'teams' => false,
+    // On since offices (2026-11-19): a role is given per office. See
+    // App\Support\Tenancy\Tenancy, which sets the team with the office.
+    'teams' => true,
 
     /*
      * The class to use to resolve the permissions team id

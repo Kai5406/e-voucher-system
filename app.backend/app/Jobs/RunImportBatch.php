@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ImportBatch;
 use App\Services\Imports\ImportService;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -41,6 +42,8 @@ class RunImportBatch implements ShouldQueue
         if ($batch === null) {
             return;
         }
-        $imports->run($batch);
+        // The office is in the job's payload already; the batch's own office
+        // is the one that counts if the two ever disagree.
+        Tenancy::runAs($batch->tenant_id, fn () => $imports->run($batch));
     }
 }

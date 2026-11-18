@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\AdminUnits\VillageController;
 use App\Http\Controllers\Api\V1\AgroDealerController;
 use App\Http\Controllers\Api\V1\AuditController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BrandController;
 use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\FarmerController;
 use App\Http\Controllers\Api\V1\FarmerFingerprintController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Api\V1\IdentityVerificationController;
 use App\Http\Controllers\Api\V1\ImportBatchController;
 use App\Http\Controllers\Api\V1\LocationLookupController;
 use App\Http\Controllers\Api\V1\MessageTemplateController;
+use App\Http\Controllers\Api\V1\OfficeController;
 use App\Http\Controllers\Api\V1\OutboxController;
 use App\Http\Controllers\Api\V1\PackageController;
 use App\Http\Controllers\Api\V1\PermissionMatrixController;
@@ -40,7 +42,9 @@ use App\Http\Controllers\Api\V1\VoucherSheetController;
 use App\Http\Controllers\Webhooks\SmsDeliveryWebhookController;
 use App\Models\ExtensionPlanningArea;
 use App\Models\GroupVillageHead;
+use App\Models\Role;
 use App\Models\TraditionalAuthority;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 // Route-bind the short slug names — Laravel can't infer the model from
@@ -48,6 +52,13 @@ use Illuminate\Support\Facades\Route;
 Route::bind('epa', fn (string $value): ExtensionPlanningArea => ExtensionPlanningArea::query()->findOrFail($value));
 Route::bind('ta', fn (string $value): TraditionalAuthority => TraditionalAuthority::query()->findOrFail($value));
 Route::bind('gvh', fn (string $value): GroupVillageHead => GroupVillageHead::query()->findOrFail($value));
+
+// People are shared between offices, so `{user}` has no automatic filter. An
+// office can only open, change or remove its own people.
+Route::bind('user', fn (string $value): User => User::query()->inCurrentOffice()->findOrFail($value));
+
+// Roles are per office and have no automatic filter (see App\Models\Role).
+Route::bind('role', fn (string $value): Role => Role::query()->inCurrentOffice()->findOrFail($value));
 
 /*
  * SMS delivery receipts (DLR) — one endpoint for every gateway.
@@ -72,6 +83,12 @@ Route::post('webhooks/sms/{gateway?}', [SmsDeliveryWebhookController::class, 'ha
  * over /vouchers/{voucher}.
  */
 Route::prefix('v1')->group(function () {
+    // A donor's logo, public like a letterhead: <img> tags and the office
+    // picker load it without a sign-in.
+    Route::get('brand/{office}/donor-logo', [BrandController::class, 'logo'])
+        ->name('brand.donor-logo')
+        ->middleware('throttle:120,1');
+
     // Sign-in is a two-step flow whenever the device is unrecognised:
     // `login` answers 202 with a challenge instead of a token, and the token
     // is only minted by `login/verify`. Throttled hard — these are the only
@@ -87,12 +104,28 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/login/channel', [AuthController::class, 'switchChannel']);
     });
 
+    // Signed in, office not needed: a person in two offices reaches these
+    // before choosing one, and can always sign out.
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('auth/offices', [OfficeController::class, 'index']);
+        Route::post('auth/office', [OfficeController::class, 'choose']);
+        Route::post('auth/logout', [AuthController::class, 'logout']);
+    });
+
+    Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
         Route::post('auth/me/working-district', [AuthController::class, 'claimWorkingDistrict']);
-        Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::patch('auth/profile', [AuthController::class, 'updateProfile']);
         Route::post('auth/change-password', [AuthController::class, 'changePassword']);
+
+        // The office's look. Everyone signed in reads it; changing it is its
+        // own grant, admins by default.
+        Route::get('office/brand', [BrandController::class, 'show']);
+        Route::middleware('permission:office.update')->group(function () {
+            Route::put('office/brand', [BrandController::class, 'update']);
+            Route::post('office/brand/logo', [BrandController::class, 'uploadLogo']);
+            Route::delete('office/brand/logo', [BrandController::class, 'removeLogo']);
+        });
 
         // Second-factor settings. Not permission-gated: these act on the
         // caller's own account only, and a user who could not manage their
@@ -546,6 +579,9 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:notifications.cancel');
 
         // ── Users ──────────────────────────────────────────────────────
+        // Before users/{user}, or "office-options" would be read as a user id.
+        Route::get('users/office-options', [UserController::class, 'officeOptions'])
+            ->middleware('permission:users.update');
         Route::middleware('permission:users.view')->group(function () {
             Route::get('users', [UserController::class, 'index']);
             Route::get('users/{user}', [UserController::class, 'show']);

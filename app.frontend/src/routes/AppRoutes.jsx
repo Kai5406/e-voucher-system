@@ -2,6 +2,7 @@ import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "../pages/Login";
+import ChooseOffice from "../pages/ChooseOffice";
 import Dashboard from "../pages/Dashboard";
 import RedemptionPortalPage from "../features/redemptions/pages/RedemptionPortalPage";
 import IdentityCheckPage from "../features/identity-check/pages/IdentityCheckPage";
@@ -25,6 +26,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/choose-office" element={<ChooseOffice />} />
 
       <Route
         path="/"

@@ -3,12 +3,15 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\Tenancy\Tenancy;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -26,6 +29,41 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, HasUuids, Notifiable;
+
+    /**
+     * A user made inside an office joins that office. Made with no office
+     * (a seeder, a command), they join none until someone adds them.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (User $user): void {
+            if (Tenancy::id() !== null) {
+                $user->tenants()->syncWithoutDetaching([Tenancy::id()]);
+            }
+        });
+    }
+
+    /** The offices this person can work in. */
+    public function tenants(): BelongsToMany
+    {
+        return $this->belongsToMany(Tenant::class, 'tenant_user')->withTimestamps();
+    }
+
+    /**
+     * People in the current office. Users are shared between offices, so
+     * they have no automatic filter: every list of people uses this.
+     */
+    public function scopeInCurrentOffice(Builder $query): Builder
+    {
+        return Tenancy::id() === null
+            ? $query
+            : $query->whereHas('tenants', fn (Builder $q) => $q->whereKey(Tenancy::id()));
+    }
+
+    public function worksIn(string $tenantId): bool
+    {
+        return $this->tenants()->whereKey($tenantId)->exists();
+    }
 
     /**
      * What kind of person this account is for. Independent of roles &

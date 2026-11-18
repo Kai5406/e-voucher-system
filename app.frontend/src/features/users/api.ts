@@ -1,4 +1,5 @@
 import { api } from "../../lib/api";
+import type { Office } from "../../types/auth";
 import type { UserRecord, UserType } from "./types";
 
 export interface UserPayload {
@@ -9,6 +10,17 @@ export interface UserPayload {
   password?: string;
   /** Null clears it. Omitted leaves it as it is. */
   working_district_id?: string | null;
+  /**
+   * Office ids, from the ones the editor may grant. Offices the editor does
+   * not manage are never sent and never changed. Omitted = unchanged.
+   */
+  offices?: string[];
+}
+
+/** The offices the person editing can give access to. */
+export async function listOfficeOptions(): Promise<Office[]> {
+  const { data } = await api.get<{ data: Office[] }>("/v1/users/office-options");
+  return data.data;
 }
 
 export interface ListUsersParams {

@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\Tenant;
 use App\Support\PermissionsCatalog;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -146,17 +148,41 @@ class PermissionsService
     {
         $syncResult = $this->sync();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        // The boot script runs this with no office: each office's core roles
+        // get their defaults. A role belongs to one office, so each office is
+        // granted on its own roles only.
+        $offices = Tenancy::id() !== null ? [Tenancy::id()] : Tenant::query()->pluck('id')->all();
         $grants = [];
 
-        foreach (self::DEFAULT_GRANTS as $roleName => $permissions) {
-            $role = Role::where('name', $roleName)->where('guard_name', 'web')->first();
-            if ($role === null) {
-                continue;
-            }
-            $role->syncPermissions($permissions);
-            $grants[$roleName] = count($permissions);
+        foreach ($offices as $office) {
+            Tenancy::runAs($office, function () use (&$grants): void {
+                foreach (self::DEFAULT_GRANTS as $roleName => $permissions) {
+                    $role = Role::query()->inCurrentOffice()->where('name', $roleName)->where('guard_name', 'web')->first();
+                    if ($role === null) {
+                        continue;
+                    }
+                    $role->syncPermissions($permissions);
+                    $grants[$roleName] = count($permissions);
+                }
+            });
         }
 
         return ['sync' => $syncResult, 'grants' => $grants];
+    }
+
+    /**
+     * Make the core roles in the current office, with their default grants.
+     * For a new office; an office that has them already is left as it is.
+     */
+    public function seedOfficeRoles(): void
+    {
+        Tenancy::idOrFail();
+
+        foreach ([PermissionsCatalog::SUPER_ROLE, ...array_keys(self::DEFAULT_GRANTS)] as $roleName) {
+            Role::findOrCreate($roleName, 'web');
+        }
+
+        $this->seedDefaults();
     }
 }

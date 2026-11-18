@@ -204,6 +204,16 @@ class PermissionsCatalog
                 ],
             ],
             [
+                // The office's own look: its name line, colours and the
+                // donor's logo on every page, PDF and email. Admins only by
+                // default: it is what the donor sees of the programme.
+                'key' => 'office',
+                'label' => 'Office branding',
+                'view' => 'office.view',
+                'update' => 'office.update',
+                'actions' => [],
+            ],
+            [
                 'key' => 'roles',
                 'label' => 'Roles & Permissions',
                 'view' => 'roles.view',

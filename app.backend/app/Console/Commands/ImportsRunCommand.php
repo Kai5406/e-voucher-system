@@ -6,6 +6,7 @@ use App\Enums\ImportMode;
 use App\Enums\ImportType;
 use App\Models\ImportBatch;
 use App\Services\Imports\ImportService;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Console\Command;
 
 /**
@@ -31,20 +32,36 @@ class ImportsRunCommand extends Command
         {--file= : Import a spreadsheet from disk instead of an existing batch}
         {--type=beneficiary_roster : What the file holds, with --file}
         {--commit : Write the rows. Without this the run is a dry run and rolls back}
-        {--force : Re-run even if the batch already finished}';
+        {--force : Re-run even if the batch already finished}
+        {--office= : The office (code) a --file import belongs to; needed when there are two}';
 
     protected $description = 'Run an import batch synchronously, or import a file from disk';
 
     public function handle(ImportService $imports): int
     {
-        $batch = $this->option('file') !== null
-            ? $this->registerFile($imports)
-            : $this->findBatch();
+        // A file joins the office named on the command line; a batch runs in
+        // the office that uploaded it.
+        if ($this->option('file') !== null) {
+            $office = Tenancy::resolveForConsole($this->option('office'));
+
+            return Tenancy::runAs($office, function () use ($imports): int {
+                $batch = $this->registerFile($imports);
+
+                return $batch === null ? self::FAILURE : $this->runBatch($imports, $batch);
+            });
+        }
+
+        $batch = $this->findBatch();
 
         if ($batch === null) {
             return self::FAILURE;
         }
 
+        return Tenancy::runAs($batch->tenant_id, fn (): int => $this->runBatch($imports, $batch));
+    }
+
+    private function runBatch(ImportService $imports, ImportBatch $batch): int
+    {
         if ($batch->status->isFinal() && ! $this->option('force')) {
             $this->warn("Batch is already {$batch->status->value}. Use --force to re-run.");
 

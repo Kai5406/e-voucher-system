@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Hidden(['pin_hash'])]
 class VoucherPin extends Model
 {
-    use HasUuids;
+    use BelongsToTenant, HasUuids;
 
     protected $guarded = ['id'];
 

@@ -8,8 +8,8 @@ use App\Models\Group;
 use App\Models\Voucher;
 use App\Services\AllocationStatusService;
 use App\Services\VerificationProgressService;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 
 class StatsController extends Controller
 {
@@ -67,7 +67,7 @@ class StatsController extends Controller
         // Districts moved to a reference table in Phase 2 — join through it
         // so the chart label stays the district name. Groups without a
         // resolved district (legacy NULL backfill) fall under "Unknown".
-        $groupsByDistrict = DB::table('groups')
+        $groupsByDistrict = Tenancy::table('groups')
             ->leftJoin('districts', 'districts.id', '=', 'groups.district_id')
             ->selectRaw('COALESCE(districts.name, ?) as district, COUNT(*) as count', ['Unknown'])
             ->groupBy('district')

@@ -22,7 +22,7 @@
     {{-- Footer --}}
     <x-slot:footer>
         <x-mail::footer>
-            {{ config('mail.brand.footer') }}
+            {{ app(\App\Services\BrandService::class)->current()['programme_line'] }}
             © {{ date('Y') }} {{ config('mail.brand.name') }}. @lang('All rights reserved.')
         </x-mail::footer>
     </x-slot:footer>

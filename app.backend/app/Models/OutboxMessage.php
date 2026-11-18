@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MessageChannel;
 use App\Enums\OutboxMessageStatus;
 use App\Enums\SmsLanguage;
+use App\Models\Concerns\BelongsToTenant;
 use App\Support\Sms\SmsTriggerCatalog;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,7 +29,7 @@ use Illuminate\Database\Eloquent\Model;
 ])]
 class OutboxMessage extends Model
 {
-    use HasUuids;
+    use BelongsToTenant, HasUuids;
 
     public const CORRELATION_VOUCHER = 'VOUCHER';
 

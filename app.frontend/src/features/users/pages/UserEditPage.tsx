@@ -25,7 +25,12 @@ export default function UserEditPage() {
   }
 
   const submit = async (values: UserFormValues) => {
-    await updateUser(id, { ...values, working_district_id: values.working_district_id || null });
+    await updateUser(id, {
+      ...values,
+      working_district_id: values.working_district_id || null,
+      // Empty when the editor has one office: their offices stay as they are.
+      offices: values.offices.length > 0 ? values.offices : undefined,
+    });
     navigate(`/users/${id}`);
   };
 
@@ -48,6 +53,7 @@ export default function UserEditPage() {
           roles: user.roles ?? [],
           password: "",
           working_district_id: user.working_district_id ?? "",
+          offices: (user.offices ?? []).map((office) => office.id),
         }}
         submitLabel="Save changes"
         onSubmit={submit}

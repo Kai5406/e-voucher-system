@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import App from "./App";
+import BrandThemeProvider from "./components/brand/BrandThemeProvider";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./lib/toast";
@@ -23,9 +24,11 @@ ReactDOM.createRoot(rootElement).render(
             itself lands here rather than blanking the document. */}
         <ErrorBoundary>
           <AuthProvider>
-            <ToastProvider>
-              <App />
-            </ToastProvider>
+            <BrandThemeProvider>
+              <ToastProvider>
+                <App />
+              </ToastProvider>
+            </BrandThemeProvider>
           </AuthProvider>
         </ErrorBoundary>
       </BrowserRouter>

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditEvent;
 use App\Models\User;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
@@ -39,7 +40,12 @@ class Auditor
             $actor ??= Auth::user();
             $request = app('request');
 
-            AuditEvent::create([
+            // A sign-in is audited before any office is set. A person in one
+            // office is filed there, so the office's trail shows their
+            // sign-ins; a person in two is filed as system until they choose.
+            $office = Tenancy::id() ?? self::onlyOfficeOf($actor);
+
+            Tenancy::runAs($office, fn () => AuditEvent::create([
                 'action' => $action,
                 'outcome' => $outcome,
                 'module' => $module ?? self::moduleFromAction($action),
@@ -65,7 +71,7 @@ class Auditor
                 // line is the second lock on the same door, because the one
                 // table that must never drift is this one.
                 'created_at' => now(),
-            ]);
+            ]));
         } catch (\Throwable) {
             // Swallow — never let auditing break a business operation.
         }
@@ -239,6 +245,17 @@ class Auditor
         ];
 
         return $map[$prefix] ?? $prefix;
+    }
+
+    private static function onlyOfficeOf(?User $actor): ?string
+    {
+        if ($actor === null) {
+            return null;
+        }
+
+        $offices = $actor->tenants()->pluck('tenants.id');
+
+        return $offices->count() === 1 ? $offices->first() : null;
     }
 
     /**

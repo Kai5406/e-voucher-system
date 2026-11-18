@@ -5,8 +5,8 @@ namespace App\Services;
 use App\Models\Farmer;
 use App\Models\Package;
 use App\Models\Season;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class AllocationStatusService
 {
@@ -49,7 +49,7 @@ class AllocationStatusService
         }
 
         $columns = array_map(Package::coverageColumn(...), Package::AXES);
-        $rows = DB::table('vouchers')
+        $rows = Tenancy::table('vouchers')
             ->whereIn('farmer_id', $farmerIds)
             ->where('season_id', $activeSeasonId)
             ->whereIn('status', VoucherEligibilityService::ACTIVE_STATUSES)
@@ -88,7 +88,7 @@ class AllocationStatusService
      */
     public function axesOffered(string $seasonId): array
     {
-        $packages = DB::table('packages')
+        $packages = Tenancy::table('packages')
             ->where('season_id', $seasonId)
             ->where('is_active', true)
             ->get(array_map(Package::coverageColumn(...), Package::AXES));

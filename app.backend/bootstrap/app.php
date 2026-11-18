@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
@@ -48,7 +50,14 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ]);
 
+        // The office must be set before `{farmer}` in a URL is loaded, or the
+        // lookup runs unfiltered and one office could open another's record
+        // by its id. Laravel loads route models in SubstituteBindings, which
+        // runs before plain route middleware unless told otherwise.
+        $middleware->prependToPriorityList(SubstituteBindings::class, ResolveTenant::class);
+
         $middleware->alias([
+            'tenant' => ResolveTenant::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,

@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Farmer;
 use App\Models\Package;
 use App\Models\Season;
+use App\Support\Tenancy\Tenancy;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -28,7 +28,7 @@ class ReportsController extends Controller
      */
     public function districtReach(): JsonResponse
     {
-        $rows = DB::table('groups')
+        $rows = Tenancy::table('groups')
             ->join('districts', 'districts.id', '=', 'groups.district_id')
             ->leftJoin('farmers', 'farmers.group_id', '=', 'groups.id')
             ->leftJoin('vouchers', 'vouchers.farmer_id', '=', 'farmers.id')
@@ -100,15 +100,15 @@ class ReportsController extends Controller
         $registered = (int) Farmer::query()->count();
         $validated = (int) Farmer::query()->where('validation_status', 'VALIDATED')->count();
 
-        $issuedQ = DB::table('vouchers')->whereIn('status', ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED']);
+        $issuedQ = Tenancy::table('vouchers')->whereIn('status', ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED']);
         $voucherFilter($issuedQ);
         $issued = (int) $issuedQ->count();
 
-        $redeemedQ = DB::table('vouchers')->where('status', 'REDEEMED');
+        $redeemedQ = Tenancy::table('vouchers')->where('status', 'REDEEMED');
         $voucherFilter($redeemedQ);
         $redeemed = (int) $redeemedQ->count();
 
-        $partialQ = DB::table('vouchers')->where('status', 'PARTIALLY_REDEEMED');
+        $partialQ = Tenancy::table('vouchers')->where('status', 'PARTIALLY_REDEEMED');
         $voucherFilter($partialQ);
         $partial = (int) $partialQ->count();
 
@@ -121,7 +121,7 @@ class ReportsController extends Controller
         ];
 
         // Per-package breakdown (within the season filter when given).
-        $byType = DB::table('vouchers')
+        $byType = Tenancy::table('vouchers')
             ->whereIn('status', ['ISSUED', 'PARTIALLY_REDEEMED', 'REDEEMED'])
             ->when($seasonId, fn ($q) => $q->where('season_id', $seasonId))
             ->select('package_type')
@@ -169,7 +169,7 @@ class ReportsController extends Controller
      */
     public function dealerScorecard(): JsonResponse
     {
-        $rows = DB::table('agro_dealers')
+        $rows = Tenancy::table('agro_dealers')
             ->leftJoin('districts', 'districts.id', '=', 'agro_dealers.district_id')
             ->leftJoin('redemptions', 'redemptions.agro_dealer_id', '=', 'agro_dealers.id')
             ->select(
@@ -429,7 +429,7 @@ class ReportsController extends Controller
      */
     public function validationPipeline(): JsonResponse
     {
-        $rows = DB::table('farmers')
+        $rows = Tenancy::table('farmers')
             ->join('groups', 'groups.id', '=', 'farmers.group_id')
             ->join('districts', 'districts.id', '=', 'groups.district_id')
             ->select('districts.name as district')

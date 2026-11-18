@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PhoneOwnership;
 use App\Enums\SmsLanguage;
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -50,7 +51,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Farmer extends Model
 {
-    use HasFactory, HasUuids;
+    use BelongsToTenant, HasFactory, HasUuids;
 
     /**
      * @return array<string, string>

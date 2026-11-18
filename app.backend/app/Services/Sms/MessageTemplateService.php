@@ -4,9 +4,11 @@ namespace App\Services\Sms;
 
 use App\Enums\SmsLanguage;
 use App\Models\MessageTemplate;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Auditor;
 use App\Support\Sms\SmsTriggerCatalog;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -292,6 +294,12 @@ class MessageTemplateService
      */
     public function sync(): array
     {
+        // With no office set (the boot script, a seeder) every office gets
+        // the catalog's templates. Each office edits its own wording after.
+        if (Tenancy::id() === null) {
+            return $this->syncEveryOffice();
+        }
+
         return DB::transaction(function (): array {
             $created = 0;
             $fallback = SmsLanguage::fallback()->value;
@@ -338,5 +346,22 @@ class MessageTemplateService
                 'total' => MessageTemplate::count(),
             ];
         });
+    }
+
+    /**
+     * @return array{created: int, orphaned: list<string>, total: int}
+     */
+    private function syncEveryOffice(): array
+    {
+        $sum = ['created' => 0, 'orphaned' => [], 'total' => 0];
+
+        foreach (Tenant::query()->pluck('id') as $tenantId) {
+            $one = Tenancy::runAs($tenantId, fn (): array => $this->sync());
+            $sum['created'] += $one['created'];
+            $sum['total'] += $one['total'];
+            $sum['orphaned'] = array_values(array_unique([...$sum['orphaned'], ...$one['orphaned']]));
+        }
+
+        return $sum;
     }
 }

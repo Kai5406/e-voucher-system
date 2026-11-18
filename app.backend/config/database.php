@@ -98,6 +98,11 @@ return [
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
 
+            // Web requests switch to this role so the database itself keeps
+            // offices apart (row-level security). Empty = off. See the
+            // 2026_11_19_120000 migration. Set to evoucher_app on the server.
+            'row_security_role' => env('DB_ROW_SECURITY_ROLE'),
+
             /*
              * The session timezone, and it is not cosmetic.
              *

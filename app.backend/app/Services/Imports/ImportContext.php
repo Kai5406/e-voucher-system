@@ -66,6 +66,7 @@ class ImportContext
         $this->errorBuffer[] = [
             'id' => (string) Str::orderedUuid(),
             'import_batch_id' => $this->batch->getKey(),
+            'tenant_id' => $this->batch->tenant_id,
             'sheet' => $sheet === null ? null : Str::limit($sheet, 64, ''),
             'row_number' => $row,
             'key_value' => $keyValue === null ? null : Str::limit($keyValue, 64, ''),

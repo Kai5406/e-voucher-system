@@ -1,4 +1,4 @@
-import type { Role } from "../../types/auth";
+import type { Office, Role } from "../../types/auth";
 
 /**
  * Classification axis — what kind of person the account is for.
@@ -24,4 +24,6 @@ export interface UserRecord {
   /** The district a field officer works in. The handset follows it. */
   working_district_id?: string | null;
   working_district?: { id: string; name: string | null } | null;
+  /** Every office this person can work in. */
+  offices?: Office[];
 }

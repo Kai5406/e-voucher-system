@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\FingerPosition;
 use App\Enums\TemplateFormat;
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -34,7 +35,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class FarmerFingerprint extends Model
 {
-    use HasUuids;
+    use BelongsToTenant, HasUuids;
 
     /**
      * @var list<string>

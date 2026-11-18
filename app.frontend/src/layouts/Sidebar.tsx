@@ -6,7 +6,11 @@ import NavGroup from "./NavGroup";
 import { LAYOUT_GAP, SIDEBAR_GRADIENT, SIDEBAR_WIDTH, TOPBAR_HEIGHT } from "./constants";
 
 export default function Sidebar() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const brand = user?.office?.brand;
+  // Today's gradient for today's colour; an office with its own colour gets
+  // the same gradient made from it.
+  const ownColour = brand && brand.primary_color.toLowerCase() !== "#006eb6";
 
   const groups = navGroups
     .map((group) => ({
@@ -41,7 +45,9 @@ export default function Sidebar() {
           display: "flex",
           flexDirection: "column",
           color: "#fff",
-          background: SIDEBAR_GRADIENT,
+          background: ownColour
+            ? (t) => `linear-gradient(165deg, ${t.palette.primary.dark} 0%, ${t.palette.primary.main} 70%, ${t.palette.primary.dark} 100%)`
+            : SIDEBAR_GRADIENT,
           boxShadow: "0 12px 30px rgba(27,94,32,0.25)",
         }}
       >
@@ -60,7 +66,7 @@ export default function Sidebar() {
         </Box>
         <Box sx={{ p: 2, borderTop: "1px solid rgba(255,255,255,0.12)" }}>
           <Typography sx={{ fontSize: 11, letterSpacing: 1, color: "rgba(255,255,255,0.6)" }}>
-            SAPP II · IFAD
+            {brand?.programme_line ?? "SAPP II · IFAD"}
           </Typography>
         </Box>
       </Paper>

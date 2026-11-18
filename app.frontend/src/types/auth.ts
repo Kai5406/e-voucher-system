@@ -20,7 +20,43 @@ export interface AuthUser {
    * avatar tag). NEVER gate logic on this field — use `permissions` + `can()`.
    */
   role: Role | null;
+  /** Roles and permissions are those of `office`, the office being worked in. */
   permissions: string[];
+  /**
+   * The office being worked in. Null after signing in when the person works
+   * in two or more offices and has not chosen yet. Undefined on a session
+   * saved before offices existed, which works in its only office.
+   */
+  office?: Office | null;
+  /** Every office this person can choose. Two or more shows the picker. */
+  offices?: Office[];
+}
+
+/**
+ * One office (tenant): a donor programme run through SAPP II, such as IFAD or
+ * ILSA. Each has its own data, roles and look.
+ */
+export interface Office {
+  id: string;
+  code: string;
+  name: string;
+  /** How the office looks; filled in by the branding settings. */
+  brand: OfficeBrand;
+}
+
+/** How an office looks. The server fills every gap with today's defaults. */
+export interface OfficeBrand {
+  /** e.g. "Ministry of Agriculture · SAPP II · ILSA" */
+  programme_line: string;
+  tagline: string | null;
+  /** Hex, e.g. "#003399". */
+  primary_color: string;
+  accent_color: string;
+  /** The funder named on pages and PDFs, e.g. "European Union". */
+  donor_name: string;
+  has_donor_logo: boolean;
+  /** Public; changes when the logo does. Null when none is set. */
+  donor_logo_url: string | null;
 }
 
 /** An authenticated user plus the bearer token used to call the API. */

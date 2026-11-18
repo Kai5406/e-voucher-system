@@ -3,7 +3,9 @@
 namespace Database\Seeders;
 
 use App\Models\Role;
+use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -15,7 +17,7 @@ class RoleAndAdminSeeder extends Seeder
     public function run(): void
     {
         foreach (['admin', 'officer', 'dealer', 'mne'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+            Role::findOrCreate($role, 'web');
         }
 
         $email = (string) env('SEED_ADMIN_EMAIL', 'admin@e-voucher.gov.mw');
@@ -30,6 +32,9 @@ class RoleAndAdminSeeder extends Seeder
         );
 
         $admin->syncRoles(['admin']);
+
+        // Seeders run without model events, so join the office by hand.
+        $admin->tenants()->syncWithoutDetaching([Tenancy::id() ?? Tenant::FOUNDING_ID]);
 
         if (! $existing && $this->generatedPassword !== null) {
             $this->command?->warn('Generated an administrator password for '.$email.':');

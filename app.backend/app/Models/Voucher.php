@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\VoucherCodeFormat;
+use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\CoversInputAxes;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -36,6 +37,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Voucher extends Model
 {
+    use BelongsToTenant;
+
     public const STATUS_ISSUED = 'ISSUED';
 
     /** Some inputs collected, at least one still outstanding. */

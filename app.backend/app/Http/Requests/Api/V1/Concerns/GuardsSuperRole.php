@@ -83,6 +83,6 @@ trait GuardsSuperRole
 
     protected function superRoleHolders(): int
     {
-        return User::query()->role($this->superRole())->count();
+        return User::query()->inCurrentOffice()->role($this->superRole())->count();
     }
 }

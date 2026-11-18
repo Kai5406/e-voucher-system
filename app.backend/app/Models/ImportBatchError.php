@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ImportErrorSeverity;
 use App\Enums\ImportErrorType;
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['import_batch_id', 'sheet', 'row_number', 'key_value', 'error_type', 'severity', 'message', 'row_data', 'created_at'])]
 class ImportBatchError extends Model
 {
-    use HasUuids;
+    use BelongsToTenant, HasUuids;
 
     public $timestamps = false;
 

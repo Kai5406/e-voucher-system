@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherCodeHistory;
 use App\Models\VoucherRecalibration;
+use App\Support\Tenancy\Tenancy;
 use App\Support\VoucherFingerprint;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -325,7 +326,7 @@ class VoucherRecalibrationService
         // on a allow-list of success words would quietly miss every gateway
         // that spells it differently, and missing one leaves a beneficiary
         // holding a number nobody will reissue.
-        return DB::table('sms_logs')
+        return Tenancy::table('sms_logs')
             ->where('voucher_id', $voucher->getKey())
             ->where('status', 'not like', 'ERROR:%')
             ->where('status', 'not like', 'FAILED:%')

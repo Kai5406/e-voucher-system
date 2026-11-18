@@ -276,7 +276,9 @@ export default function Login() {
         </Box>
 
         <Typography sx={{ position: "relative", opacity: 0.75, fontSize: 13 }}>
-          Ministry of Agriculture · SAPP II · IFAD
+          {/* Neutral: this page is shared by every office, before anyone
+              has chosen one. The donor's name comes after signing in. */}
+          Ministry of Agriculture · SAPP II
         </Typography>
       </Box>
 

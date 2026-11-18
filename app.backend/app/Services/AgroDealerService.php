@@ -71,7 +71,7 @@ class AgroDealerService
             return;
         }
 
-        $user = User::query()->select(['id', 'user_type'])->find($userId);
+        $user = User::query()->inCurrentOffice()->select(['id', 'user_type'])->find($userId);
 
         if ($user === null) {
             throw ValidationException::withMessages([

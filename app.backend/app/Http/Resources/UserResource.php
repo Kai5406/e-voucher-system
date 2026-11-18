@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Support\PermissionsCatalog;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -45,9 +46,14 @@ class UserResource extends JsonResource
                 'id' => $this->working_district_id,
                 'name' => $this->workingDistrict?->name,
             ],
+            // Roles and permissions are those of the office being worked in.
             'roles' => $this->getRoleNames(),
             'role' => $this->getRoleNames()->first(),
             'permissions' => $permissions,
+            // The office being worked in (null until one is chosen), and every
+            // office this person can choose. Two or more means the picker.
+            'office' => OfficeResource::make(Tenancy::tenant()),
+            'offices' => OfficeResource::collection($this->tenants()->where('is_active', true)->orderBy('name')->get()),
         ];
     }
 }

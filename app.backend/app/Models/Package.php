@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\CoversInputAxes;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -22,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Package extends Model
 {
-    use CoversInputAxes, HasFactory, HasUuids;
+    use BelongsToTenant, CoversInputAxes, HasFactory, HasUuids;
 
     /**
      * @return array<string, string>

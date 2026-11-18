@@ -38,7 +38,7 @@ class PermissionMatrixController extends Controller
             ->groupBy('role_id')
             ->pluck('c', 'role_id');
 
-        $roles = Role::query()
+        $roles = Role::query()->inCurrentOffice()
             ->with('permissions')
             ->orderBy('name')
             ->get()

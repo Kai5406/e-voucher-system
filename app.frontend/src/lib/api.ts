@@ -74,6 +74,16 @@ api.interceptors.response.use(
         window.location.assign("/login");
       }
     }
+    // The sign-in has no office (a person in two offices on an old session):
+    // send them to choose one rather than showing a broken page.
+    const code = axios.isAxiosError(error) ? (error.response?.data as { code?: string } | undefined)?.code : undefined;
+    if (axios.isAxiosError(error) && error.response?.status === 409 && code === "choose_office") {
+      const session = getStoredSession();
+      if (session) storeSession({ ...session, office: null });
+      if (!window.location.pathname.startsWith("/choose-office")) {
+        window.location.assign("/choose-office");
+      }
+    }
     return Promise.reject(error);
   },
 );
@@ -134,6 +144,15 @@ export async function resendLoginChallenge(challengeId: string): Promise<LoginCh
 
 function toSession(body: LoginResponse): Session {
   return { ...body.data, token: body.token };
+}
+
+/**
+ * Work in another office. The sign-in moves there: from the next request,
+ * every list, role and permission is that office's.
+ */
+export async function chooseOffice(officeId: string): Promise<AuthUser> {
+  const { data } = await api.post<{ data: AuthUser }>("/v1/auth/office", { office_id: officeId });
+  return data.data;
 }
 
 export async function fetchMe(): Promise<AuthUser> {

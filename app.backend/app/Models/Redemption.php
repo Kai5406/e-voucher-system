@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\VerificationMethod;
 use App\Enums\VerificationPolicy;
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -55,7 +56,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class Redemption extends Model
 {
-    use HasFactory, HasUuids;
+    use BelongsToTenant, HasFactory, HasUuids;
 
     /** The beneficiary collected in person. */
     public const COLLECTED_BY_FARMER = 'FARMER';

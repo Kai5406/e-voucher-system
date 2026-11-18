@@ -9,6 +9,8 @@ export interface UserFormValues {
   password: string;
   /** "" for none. */
   working_district_id: string;
+  /** Office ids ticked on the form. */
+  offices: string[];
 }
 
 /**
@@ -24,6 +26,7 @@ export function userSchema(mode: "create" | "edit") {
     }),
     roles: z.array(z.string()).min(1, "Select at least one role"),
     working_district_id: z.string(),
+    offices: z.array(z.string()),
     password:
       mode === "create"
         ? z.string().min(8, "At least 8 characters")

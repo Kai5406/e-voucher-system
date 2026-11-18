@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -37,7 +38,7 @@ class VerificationProgressService
         $required = $this->biometrics->requiredFingers();
         $today = Carbon::now()->startOfDay();
 
-        $list = DB::table('beneficiary_roster')
+        $list = Tenancy::table('beneficiary_roster')
             ->selectRaw('district_id')
             ->selectRaw("SUM(CASE WHEN match_state <> 'DISCARDED' THEN 1 ELSE 0 END) AS list_lines")
             ->selectRaw("SUM(CASE WHEN match_state = 'MATCHED' THEN 1 ELSE 0 END) AS list_found")
@@ -45,11 +46,11 @@ class VerificationProgressService
             ->get()
             ->keyBy('district_id');
 
-        $fingers = DB::table('farmer_fingerprints')
+        $fingers = Tenancy::table('farmer_fingerprints')
             ->selectRaw('farmer_id, COUNT(DISTINCT finger) AS n')
             ->groupBy('farmer_id');
 
-        $field = DB::table('farmers')
+        $field = Tenancy::table('farmers')
             ->join('groups', 'groups.id', '=', 'farmers.group_id')
             ->leftJoin('beneficiary_roster', 'beneficiary_roster.farmer_id', '=', 'farmers.id')
             ->leftJoinSub($fingers, 'fp', 'fp.farmer_id', '=', 'farmers.id')
@@ -118,7 +119,7 @@ class VerificationProgressService
     {
         $from = Carbon::now()->startOfDay()->subDays($days - 1);
 
-        $counts = DB::table('farmers')
+        $counts = Tenancy::table('farmers')
             ->where('created_at', '>=', $from)
             ->selectRaw('DATE(created_at) AS day, COUNT(*) AS n')
             ->groupBy('day')

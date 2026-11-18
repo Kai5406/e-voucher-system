@@ -11,6 +11,7 @@ use App\Models\OutboxMessage;
 use App\Models\User;
 use App\Services\Auditor;
 use App\Support\Sms\SmsTriggerCatalog;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -146,6 +147,13 @@ class OutboxService
      * @return bool Whether the gateway accepted it.
      */
     public function deliver(OutboxMessage $message, int $maxAttempts): bool
+    {
+        // The sweep runs for every office at once. Each message is rendered
+        // with its own office's wording and logged in its own office.
+        return Tenancy::runAs($message->tenant_id, fn (): bool => $this->deliverInOffice($message, $maxAttempts));
+    }
+
+    private function deliverInOffice(OutboxMessage $message, int $maxAttempts): bool
     {
         [$variables, $secrets] = $this->unseal($message);
 

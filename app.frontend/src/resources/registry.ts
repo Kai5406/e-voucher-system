@@ -16,6 +16,7 @@ import {
   outboxResource,
   smsLogResource,
 } from "../features/notifications/resource";
+import { officeBrandingResource } from "../features/office-branding/resource";
 import { packagesResource } from "../features/packages/resource";
 import { permissionsResource } from "../features/permissions/resource";
 import { redemptionsResource } from "../features/redemptions/resource";
@@ -48,6 +49,8 @@ export const resources: ResourceConfig[] = [
   messageTemplatesResource,
   usersResource,
   permissionsResource,
+  // The office's own look: donor name, logo and colours.
+  officeBrandingResource,
   // Admin units — Administration group, sorted after Users + Permissions
   // (navSort 20–26 keeps them at the bottom of the nav drawer).
   regionsResource,

@@ -10,6 +10,7 @@ use App\Models\Group;
 use App\Models\Role;
 use App\Models\Season;
 use App\Models\Section;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Village;
 use App\Models\Voucher;
@@ -19,6 +20,7 @@ use App\Services\PackageService;
 use App\Services\RedemptionService;
 use App\Services\SeasonService;
 use App\Services\VoucherService;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 
@@ -36,8 +38,13 @@ class DemoDataSeeder extends Seeder
 {
     public function run(): void
     {
+        // Run on its own (--class=DemoDataSeeder) there is no office yet.
+        if (Tenancy::id() === null) {
+            Tenancy::set(Tenant::FOUNDING_ID);
+        }
+
         foreach (['admin', 'officer', 'dealer', 'mne'] as $role) {
-            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+            Role::findOrCreate($role, 'web');
         }
         $this->call(PermissionsSeeder::class);
         $this->call(AdminUnitsSeeder::class);
@@ -253,6 +260,7 @@ class DemoDataSeeder extends Seeder
             $user->save();
         }
         $user->syncRoles([$role]);
+        $user->tenants()->syncWithoutDetaching([Tenancy::id() ?? Tenant::FOUNDING_ID]);
 
         return $user;
     }

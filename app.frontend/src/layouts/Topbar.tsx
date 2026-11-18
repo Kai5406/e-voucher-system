@@ -3,26 +3,23 @@ import type { MouseEvent } from "react";
 import {
   AppBar,
   Avatar,
-  Badge,
   Box,
   Chip,
   Divider,
-  IconButton,
   ListItemIcon,
   Menu,
   MenuItem,
   Stack,
   Toolbar,
-  Tooltip,
   Typography,
 } from "@mui/material";
-import NotificationsNoneIcon from "@mui/icons-material/esm/NotificationsNone";
 import LogoutIcon from "@mui/icons-material/esm/Logout";
 import PersonOutlineIcon from "@mui/icons-material/esm/PersonOutline";
 import { useNavigate } from "react-router-dom";
 import BrandLogo from "../components/brand/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { TOPBAR_HEIGHT } from "./constants";
+import OfficeSwitcher from "./OfficeSwitcher";
 
 /**
  * Two-letter avatar label. Tolerates a missing name: the topbar renders on
@@ -44,6 +41,7 @@ export default function Topbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const brand = user?.office?.brand;
 
   return (
     <AppBar
@@ -82,7 +80,7 @@ export default function Topbar() {
                 lineHeight: 1,
               }}
             >
-              SAPP II
+              {brand ? `SAPP II · ${brand.donor_name}` : "SAPP II"}
             </Typography>
             <Typography
               sx={{
@@ -97,6 +95,16 @@ export default function Topbar() {
               e-Voucher System
             </Typography>
           </Box>
+          {/* The donor's own mark, beside the programme's: it is their
+              money, and their name belongs on the page. */}
+          {brand?.donor_logo_url && (
+            <Box
+              component="img"
+              src={brand.donor_logo_url}
+              alt={brand.donor_name}
+              sx={{ height: 32, maxWidth: 72, objectFit: "contain", borderRadius: 0.5, display: "block" }}
+            />
+          )}
         </Stack>
 
         <Box sx={{ flex: 1 }} />
@@ -107,13 +115,9 @@ export default function Topbar() {
           size="small"
           sx={{ fontWeight: 700, display: { xs: "none", sm: "inline-flex" } }}
         />
-        <Tooltip title="Notifications">
-          <IconButton>
-            <Badge color="secondary" variant="dot">
-              <NotificationsNoneIcon />
-            </Badge>
-          </IconButton>
-        </Tooltip>
+        {/* Where the bell was: it did nothing. The office is the thing that
+            changes everything on screen, so it gets the spot. */}
+        <OfficeSwitcher />
 
         <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 1.5 }} />
 

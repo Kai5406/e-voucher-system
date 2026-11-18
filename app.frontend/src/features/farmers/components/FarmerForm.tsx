@@ -582,7 +582,7 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
               Purpose of this data
             </Typography>
             <Typography sx={{ fontSize: 11.5, color: "text.secondary", mt: 0.5 }}>
-              Demographic data supports outreach reporting for IFAD / SAPP II monitoring. Validation
+              Demographic data supports outreach reporting to the programme&apos;s donor and SAPP II monitoring. Validation
               status determines eligibility for voucher allocation.
             </Typography>
           </Box>

@@ -6,6 +6,7 @@ use App\Enums\VerificationPolicy;
 use App\Enums\VoucherCodeFormat;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -48,13 +49,19 @@ class SettingsService
 
     private const CACHE_SECONDS = 60;
 
+    /** Each office caches its own settings. */
+    private function cacheKey(string $key): string
+    {
+        return self::CACHE_PREFIX.(Tenancy::id() ?? 'system').':'.$key;
+    }
+
     /**
      * The raw stored value, or null when nothing is stored.
      */
     public function get(string $key): ?string
     {
         $value = Cache::remember(
-            self::CACHE_PREFIX.$key,
+            $this->cacheKey($key),
             self::CACHE_SECONDS,
             fn () => SystemSetting::query()->where('key', $key)->value('value') ?? '',
         );
@@ -81,7 +88,7 @@ class SettingsService
             ['value' => $value, 'note' => $note, 'updated_by_id' => $actor?->getKey()],
         );
 
-        Cache::forget(self::CACHE_PREFIX.$key);
+        Cache::forget($this->cacheKey($key));
 
         Auditor::log(
             'setting.changed',
@@ -179,8 +186,8 @@ class SettingsService
 
     public function flush(): void
     {
-        Cache::forget(self::CACHE_PREFIX.self::REDEMPTION_PIN_REQUIRED);
-        Cache::forget(self::CACHE_PREFIX.self::VOUCHER_CODE_FORMAT);
-        Cache::forget(self::CACHE_PREFIX.self::REDEMPTION_VERIFICATION_POLICY);
+        Cache::forget($this->cacheKey(self::REDEMPTION_PIN_REQUIRED));
+        Cache::forget($this->cacheKey(self::VOUCHER_CODE_FORMAT));
+        Cache::forget($this->cacheKey(self::REDEMPTION_VERIFICATION_POLICY));
     }
 }

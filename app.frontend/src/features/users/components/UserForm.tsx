@@ -26,7 +26,9 @@ import PlaceOutlinedIcon from "@mui/icons-material/esm/PlaceOutlined";
 import FormField from "../../../components/resource/FormField";
 import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
 import { userSchema, type UserFormValues } from "../schema";
-import { listRoles } from "../api";
+import ApartmentIcon from "@mui/icons-material/esm/Apartment";
+import { listOfficeOptions, listRoles } from "../api";
+import type { Office } from "../../../types/auth";
 import { useDistricts } from "../../districts/useDistricts";
 import type { UserType } from "../types";
 
@@ -40,6 +42,8 @@ interface UserFormProps {
 export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }: UserFormProps) {
   const navigate = useNavigate();
   const [roles, setRoles] = useState<string[]>([]);
+  /** Offices the editor can grant. Two or more shows the Offices field. */
+  const [officeOptions, setOfficeOptions] = useState<Office[]>([]);
   const { districts } = useDistricts();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -59,6 +63,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
       roles: [],
       password: "",
       working_district_id: "",
+      offices: [],
       ...defaultValues,
     },
   });
@@ -67,15 +72,33 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
     listRoles()
       .then(setRoles)
       .catch(() => setRoles([]));
+    listOfficeOptions()
+      .then(setOfficeOptions)
+      .catch(() => setOfficeOptions([]));
   }, []);
+
+  const showOffices = officeOptions.length > 1;
 
   const selectedRoles = watch("roles") ?? [];
   const selectedType = watch("user_type");
 
   const submit = async (values: UserFormValues) => {
     setFormError(null);
+
+    // Only the offices this editor manages are sent; the person's other
+    // offices are not theirs to change and stay as they are on the server.
+    // With one office there is nothing to choose, and nothing is sent.
+    const grantable = new Set(officeOptions.map((office) => office.id));
+    // To take someone out of every office you manage, Delete them: that only
+    // removes them from your office.
+    const offices = showOffices ? values.offices.filter((id) => grantable.has(id)) : [];
+    if (showOffices && offices.length === 0) {
+      setError("offices", { message: "Choose at least one office" });
+      return;
+    }
+
     try {
-      await onSubmit(values);
+      await onSubmit({ ...values, offices });
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const data = err.response?.data as
@@ -83,7 +106,7 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
           | undefined;
         if (data?.errors) {
           Object.entries(data.errors).forEach(([field, messages]) => {
-            const key = field.startsWith("roles") ? "roles" : field;
+            const key = field.startsWith("roles") ? "roles" : field.startsWith("offices") ? "offices" : field;
             setError(key as keyof UserFormValues, { message: messages[0] });
           });
         }
@@ -227,6 +250,61 @@ export default function UserForm({ mode, defaultValues, submitLabel, onSubmit }:
             )}
           />
         </FormSection>
+
+        {showOffices && (
+          <FormSection
+            icon={ApartmentIcon}
+            title="Offices"
+            description="The programmes this person can work in. With two or more, they choose one after signing in. They get the roles above in each office you add, where that office has roles of the same names."
+          >
+            <Controller
+              name="offices"
+              control={control}
+              render={({ field }) => (
+                <FormField label="Offices" hideLabel required error={errors.offices?.message}>
+                  <Autocomplete
+                    multiple
+                    options={officeOptions}
+                    getOptionLabel={(office) => office.name}
+                    isOptionEqualToValue={(a, b) => a.id === b.id}
+                    value={officeOptions.filter((office) => (field.value ?? []).includes(office.id))}
+                    onChange={(_event, value) => {
+                      // Offices this editor cannot see stay in the value, untouched.
+                      const hidden = (field.value ?? []).filter((id) => !officeOptions.some((o) => o.id === id));
+                      field.onChange([...hidden, ...value.map((office) => office.id)]);
+                    }}
+                    disableCloseOnSelect
+                    size="small"
+                    renderTags={(value, getTagProps) =>
+                      value.map((office, index) => {
+                        const { key, ...tagProps } = getTagProps({ index });
+                        return (
+                          <Chip
+                            key={key}
+                            {...tagProps}
+                            size="small"
+                            label={office.name}
+                            sx={{ fontSize: 11.5, height: 22, fontWeight: 700 }}
+                          />
+                        );
+                      })
+                    }
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        hiddenLabel
+                        placeholder={(field.value ?? []).length === 0 ? "Select one or more offices" : ""}
+                        error={Boolean(errors.offices)}
+                        inputProps={{ ...params.inputProps, "aria-label": "Offices" }}
+                      />
+                    )}
+                    sx={{ "& .MuiOutlinedInput-root": { py: 0.5 } }}
+                  />
+                </FormField>
+              )}
+            />
+          </FormSection>
+        )}
 
         <FormSection
           icon={PlaceOutlinedIcon}

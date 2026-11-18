@@ -21,6 +21,7 @@ use App\Services\Auth\DeviceBindingService;
 use App\Services\Auth\LoginChallengeService;
 use App\Services\Auth\TotpService;
 use App\Services\Auth\TwoFactorChannels;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -433,6 +434,16 @@ class AuthController extends Controller
     private function issueToken(User $user, string $email, string $via): JsonResponse
     {
         $token = $user->createToken('api');
+
+        // A person in one office works there. A person in two chooses after
+        // signing in; until then the token has no office and opens nothing.
+        $offices = $user->tenants()->pluck('tenants.id');
+        if ($offices->count() === 1) {
+            $token->accessToken->forceFill(['tenant_id' => $offices->first()])->save();
+            // So the reply carries this office's roles and permissions.
+            Tenancy::set($offices->first());
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+        }
 
         // Log AFTER the token exists so `currentAccessToken` is set on the
         // user and `session_id` lands as `tok:<id>` — investigators can then

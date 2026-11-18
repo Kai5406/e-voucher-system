@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SmsDeliveryStatus;
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -28,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class SmsLog extends Model
 {
-    use HasUuids;
+    use BelongsToTenant, HasUuids;
 
     /**
      * Append-only by design: a message either went out or it did not, and the

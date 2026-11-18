@@ -8,7 +8,7 @@ use App\Models\RosterEntry;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherCodeHistory;
-use Illuminate\Support\Facades\DB;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Support\Str;
 
 /**
@@ -497,7 +497,7 @@ class VoucherNumberService
     {
         $format = $this->settings->voucherCodeFormat();
 
-        $counts = DB::table('beneficiary_roster')
+        $counts = Tenancy::table('beneficiary_roster')
             ->selectRaw('count(*) as total')
             ->selectRaw('count(voucher_code) as numbered')
             ->first();

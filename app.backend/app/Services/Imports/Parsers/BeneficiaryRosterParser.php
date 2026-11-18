@@ -11,6 +11,7 @@ use App\Services\Imports\ImportContext;
 use App\Services\Imports\SpreadsheetReader;
 use App\Support\Roster\RosterNormaliser;
 use App\Support\Roster\RosterPlaces;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -291,9 +292,11 @@ class BeneficiaryRosterParser implements ImportParser
         }
 
         $now = now();
+        $tenantId = Tenancy::idOrFail();
 
         foreach ($batch as &$row) {
             $row['id'] = (string) Str::orderedUuid();
+            $row['tenant_id'] = $tenantId;
             $row['created_at'] = $now;
             $row['updated_at'] = $now;
         }
@@ -301,7 +304,7 @@ class BeneficiaryRosterParser implements ImportParser
 
         DB::table((new RosterEntry)->getTable())->upsert(
             $batch,
-            ['source_file', 'source_sheet', 'source_row'],
+            ['tenant_id', 'source_file', 'source_sheet', 'source_row'],
             [
                 'source_district', 'source_add', 'source_epa', 'source_section',
                 'source_fo_code', 'source_fo_name', 'source_serial',
