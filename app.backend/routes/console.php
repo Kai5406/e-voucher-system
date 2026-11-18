@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\RosterMatchState;
+use App\Models\RosterEntry;
 use App\Models\Voucher;
 use App\Services\FoGroupService;
+use App\Services\RosterMatchService;
 use App\Services\VoucherPinService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -55,3 +58,20 @@ Artisan::command('vouchers:issue-pins {--all : Replace every open voucher\'s PIN
 
     $this->info("{$sent} PINs issued and queued for SMS.");
 })->purpose('Issue member PINs in bulk (dry run unless --commit)');
+
+// PMU lines marked verified on a farmer who was deleted: before 2026-11-18
+// deleting a farmer only nulled the link, so the line stayed MATCHED on
+// nobody and no phone could verify against it again.
+Artisan::command('roster:release-orphans {--commit : Actually release}', function (RosterMatchService $matcher) {
+    $query = RosterEntry::query()->where('match_state', RosterMatchState::MATCHED)->whereNull('farmer_id');
+    $count = $query->count();
+
+    if (! $this->option('commit')) {
+        $this->info("Dry run: {$count} PMU lines are verified on a deleted farmer. Add --commit to release them.");
+
+        return;
+    }
+
+    $query->get()->each(fn (RosterEntry $line) => $matcher->unbind($line, null, 'Released: the farmer it was verified as had been deleted.'));
+    $this->info("{$count} PMU lines released.");
+})->purpose('Release PMU lines left verified on a deleted farmer (dry run unless --commit)');

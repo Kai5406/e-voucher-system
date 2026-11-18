@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\MessageTemplateController;
 use App\Http\Controllers\Api\V1\OutboxController;
 use App\Http\Controllers\Api\V1\PackageController;
 use App\Http\Controllers\Api\V1\PermissionMatrixController;
+use App\Http\Controllers\Api\V1\RecaptureController;
 use App\Http\Controllers\Api\V1\RedemptionController;
 use App\Http\Controllers\Api\V1\RemoteCaptureController;
 use App\Http\Controllers\Api\V1\ReportsController;
@@ -238,6 +239,23 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:farmers.delete');
         Route::post('farmers/{farmer}/validation', [FarmerController::class, 'changeValidation'])
             ->middleware('permission:farmers.validate');
+
+        // Controlled recapture (2026-11-18): the office allows parts of a
+        // verified record to be redone; the phone or the desk redoes them on
+        // the same farmer, and each change is kept. See RecaptureService.
+        Route::get('farmers/{farmer}/recaptures', [RecaptureController::class, 'show'])
+            ->middleware('permission:farmers.view');
+        Route::post('farmers/{farmer}/recapture-permits', [RecaptureController::class, 'grant'])
+            ->middleware('permission:farmers.allow_recapture');
+        Route::post('recapture-permits/{permit}/revoke', [RecaptureController::class, 'revoke'])
+            ->middleware('permission:farmers.allow_recapture');
+        Route::post('farmers/{farmer}/recapture', [RecaptureController::class, 'details'])
+            ->middleware('permission:farmers.create');
+
+        // "Restore my work": what this officer verified, back onto a phone
+        // that lost its data. Only their own records.
+        Route::get('verification/my-records', [VerificationController::class, 'myRecords'])
+            ->middleware('permission:farmers.create');
 
         // Fingerprints. None of these return a template; see
         // FarmerFingerprintController. The list of fingers is behind

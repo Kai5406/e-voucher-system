@@ -117,6 +117,9 @@ class FarmerResource extends JsonResource
                 'name' => $this->rosterEntry->source_name,
             ]),
             'roster_checked_at' => $this->roster_checked_at,
+            // Redone after verification, under a permit; see RecaptureService.
+            'recaptured_at' => $this->recaptured_at,
+            'recapture_count' => (int) $this->recapture_count,
             'roster_check_note' => $this->roster_check_note,
             'validation_status' => $this->validation_status,
             'allocation_status' => $this->allocation_status,

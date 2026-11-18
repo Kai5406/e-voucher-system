@@ -106,7 +106,7 @@ describe("Fingerprint desk", () => {
 
     await screen.findByText(/right thumb saved/i);
     expect(capture).toHaveBeenCalledWith(1);
-    expect(save).toHaveBeenCalledWith("farmer-1", expect.objectContaining({ finger: "RIGHT_THUMB" }), { kind: "PHOTO" });
+    expect(save).toHaveBeenCalledWith("farmer-1", expect.objectContaining({ finger: "RIGHT_THUMB" }), { kind: "PHOTO" }, undefined);
   });
 
   it("with no photo, takes a finger only after the National ID from the card matches", async () => {
@@ -128,7 +128,7 @@ describe("Fingerprint desk", () => {
     fireEvent.click(thumb);
 
     await screen.findByText(/right thumb saved/i);
-    expect(save).toHaveBeenCalledWith("farmer-1", expect.anything(), { kind: "NATIONAL_ID", nationalId: "R5R5GC4S" });
+    expect(save).toHaveBeenCalledWith("farmer-1", expect.anything(), { kind: "NATIONAL_ID", nationalId: "R5R5GC4S" }, undefined);
   });
 
   it("does not save a read too faint to ever match", async () => {
@@ -173,7 +173,7 @@ describe("Recapturing a finger on file", () => {
     fireEvent.click(screen.getByRole("button", { name: "Recapture" }));
 
     await screen.findByText(/right thumb recaptured/i);
-    expect(save).toHaveBeenCalledWith("farmer-1", expect.objectContaining({ finger: "RIGHT_THUMB" }), { kind: "PHOTO" });
+    expect(save).toHaveBeenCalledWith("farmer-1", expect.objectContaining({ finger: "RIGHT_THUMB" }), { kind: "PHOTO" }, undefined);
   });
 
   it("offers no recapture to somebody without the grant", async () => {

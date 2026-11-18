@@ -10,9 +10,11 @@ use App\Models\Group;
 use App\Models\Section;
 use App\Rules\NationalId;
 use App\Services\FoGroupService;
+use App\Services\RecaptureService;
 use App\Services\RosterMatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * The handset's half of field verification (2026-10-31).
@@ -28,6 +30,7 @@ class VerificationController extends Controller
     public function __construct(
         private readonly FoGroupService $fos,
         private readonly RosterMatchService $matcher,
+        private readonly RecaptureService $recapture,
     ) {}
 
     /**
@@ -112,6 +115,9 @@ class VerificationController extends Controller
                     'verified_at' => $already->created_at?->toIso8601String(),
                     'has_photo' => filled($already->photo_path),
                     'fingerprint_count' => $already->fingerprints_count,
+                    // Set when the office allowed this record to be redone:
+                    // the phone then recaptures instead of refusing.
+                    'recapture' => $this->recaptureOf($already),
                 ],
                 'candidates' => $candidates->map(fn (array $scored) => [
                     'score' => $scored['score'],
@@ -121,5 +127,81 @@ class VerificationController extends Controller
                 ])->values()->all(),
             ],
         ]);
+    }
+
+    /**
+     * "Restore my work": every farmer this officer verified, for a phone that
+     * lost its data. Paged, oldest first, and `since` (an updated_at) lets a
+     * phone fetch only what changed. Never a photo or a template: only that
+     * they are on file.
+     */
+    public function myRecords(Request $request): JsonResponse
+    {
+        $page = Farmer::query()
+            ->where('registered_by_id', $request->user()->getKey())
+            ->when($request->query('since'), fn ($q, $since) => $q->where('updated_at', '>', Carbon::parse((string) $since)))
+            ->with(['group:id,name,group_code', 'rosterEntry:id,farmer_id,source_serial,match_method'])
+            ->withCount('fingerprints')
+            ->orderBy('updated_at')
+            ->orderBy('id')
+            ->paginate(min(500, max(1, (int) $request->query('per_page', 200))));
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn (Farmer $f) => [
+                'id' => $f->id,
+                'farmer_code' => $f->farmer_code,
+                'client_reference' => $f->client_reference,
+                'group_id' => $f->group_id,
+                'group_name' => $f->group?->name,
+                'group_code' => $f->group?->group_code,
+                'ta_id' => $f->ta_id,
+                'gvh_id' => $f->gvh_id,
+                'village_id' => $f->village_id,
+                'section_id' => $f->section_id,
+                'full_name' => $f->full_name,
+                'national_id' => $f->national_id,
+                'phone' => $f->phone,
+                'phone_belongs_to' => $f->phone_belongs_to?->value,
+                'phone_owner_name' => $f->phone_owner_name,
+                'language' => $f->language?->value,
+                'gender' => $f->gender,
+                'age' => $f->age,
+                'household_size' => $f->household_size,
+                'farm_size_ha' => $f->farm_size_ha,
+                'disability_status' => $f->disability_status,
+                'office_role' => $f->office_role,
+                'roster_entry_id' => $f->rosterEntry?->id,
+                'roster_serial' => $f->rosterEntry?->source_serial,
+                'roster_match_method' => $f->rosterEntry?->match_method?->value,
+                'gps_lat' => $f->gps_lat,
+                'gps_lng' => $f->gps_lng,
+                'has_photo' => filled($f->photo_path),
+                'photo_captured_at' => $f->photo_captured_at?->toIso8601String(),
+                'fingerprint_count' => $f->fingerprints_count,
+                'created_at' => $f->created_at?->toIso8601String(),
+                'updated_at' => $f->updated_at?->toIso8601String(),
+            ])->all(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function recaptureOf(Farmer $farmer): ?array
+    {
+        $permit = $this->recapture->activeFor($farmer);
+
+        return $permit === null ? null : [
+            'permit_id' => $permit->id,
+            'scope' => $permit->scope,
+            'reason' => $permit->reason,
+            'granted_by' => $permit->grantedBy?->name,
+            'expires_at' => $permit->expires_at?->toIso8601String(),
+        ];
     }
 }

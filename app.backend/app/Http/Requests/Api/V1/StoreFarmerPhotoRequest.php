@@ -52,6 +52,8 @@ class StoreFarmerPhotoRequest extends FormRequest
             // good — two beneficiaries lost theirs that way on 2026-11-14.
             // FarmerPhotoService clamps it to the server's clock instead.
             'captured_at' => ['nullable', 'date'],
+            // A recapture the office allowed; recorded as a revision.
+            'recapture_permit_id' => ['nullable', 'uuid'],
         ];
     }
 

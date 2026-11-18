@@ -49,6 +49,7 @@ export default function FingerCapture({
   onDone,
   doneLabel = "Next person",
   canRecapture = false,
+  recapturePermitId,
 }: {
   farmer: FarmerRecord;
   scannerReady: boolean;
@@ -56,6 +57,11 @@ export default function FingerCapture({
   doneLabel?: string;
   /** farmers.recapture_biometrics: a finger on file may be taken again. */
   canRecapture?: boolean;
+  /**
+   * A recapture permit the office granted for this farmer's fingers. The
+   * first finger saved under it clears the whole old set on the server.
+   */
+  recapturePermitId?: string;
 }) {
   const [fingers, setFingers] = useState<FingersOnFile | null>(null);
   const [recapture, setRecapture] = useState<string | null>(null);
@@ -95,8 +101,14 @@ export default function FingerCapture({
         });
         return;
       }
-      await saveDeskFinger(farmer.id, { finger, ...reading }, check);
+      await saveDeskFinger(farmer.id, { finger, ...reading }, check, recapturePermitId);
       const replaced = fingers?.onFile.includes(finger) ?? false;
+      if (recapturePermitId) {
+        // The server cleared the old set on the first finger; read it back.
+        setFingers(await fingersOnFile(farmer.id));
+        setMessage({ tone: "success", text: `${FINGER_NAMES[finger] ?? finger} recaptured (quality ${reading.quality}).` });
+        return;
+      }
       setFingers((prev) =>
         prev
           ? {
@@ -173,7 +185,7 @@ export default function FingerCapture({
                       label={FINGER_NAMES[finger] ?? finger}
                       // Taking it again replaces it; only an administrator may.
                       onClick={
-                        canRecapture && check && scannerReady && scanning === null
+                        (canRecapture || recapturePermitId) && check && scannerReady && scanning === null
                           ? () => setRecapture(finger)
                           : undefined
                       }
@@ -199,7 +211,7 @@ export default function FingerCapture({
               </Stack>
             )}
 
-            {canRecapture && fingers !== null && fingers.onFile.length > 0 && (
+            {(canRecapture || recapturePermitId) && fingers !== null && fingers.onFile.length > 0 && (
               <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 1 }}>
                 To recapture a finger on file, click it.
               </Typography>

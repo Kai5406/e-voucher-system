@@ -72,6 +72,8 @@ export async function saveDeskFinger(
   farmerId: string,
   capture: DeskCapture,
   check: IdentityCheck,
+  /** A recapture the office allowed: the first finger clears the old set. */
+  recapturePermitId?: string,
 ): Promise<{ fingersOnFile: number; required: number }> {
   const { data } = await api.post<{ meta: { fingers_on_file: number; fingers_required: number } }>(
     `/v1/farmers/${farmerId}/fingerprints`,
@@ -86,6 +88,7 @@ export async function saveDeskFinger(
       captured_via: "DESK",
       identity_check: check.kind,
       confirm_national_id: check.kind === "NATIONAL_ID" ? check.nationalId : undefined,
+      recapture_permit_id: recapturePermitId,
     },
   );
 

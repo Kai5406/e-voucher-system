@@ -102,6 +102,14 @@ const FILTERS: FilterDef[] = [
       { value: "none", label: "None taken" },
     ],
   },
+  {
+    key: "recapture",
+    label: "Recapture",
+    options: [
+      { value: "open", label: "Allowed, not done yet" },
+      { value: "done", label: "Recaptured" },
+    ],
+  },
 ];
 
 function WhenCell({ at }: { at: string | null }) {
@@ -295,6 +303,7 @@ export default function FarmersListPage() {
             <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary", fontFamily: "monospace", lineHeight: 1.3 }}>
               {params.row.farmer_code}
               {params.row.has_photo ? "" : " · no photo"}
+              {(params.row.recapture_count ?? 0) > 0 ? " · recaptured" : ""}
             </Typography>
           </Box>
         </Stack>

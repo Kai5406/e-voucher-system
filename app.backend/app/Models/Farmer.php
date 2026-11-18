@@ -68,6 +68,8 @@ class Farmer extends Model
             'gps_lng' => 'float',
             'photo_captured_at' => 'datetime',
             'roster_checked_at' => 'datetime',
+            'recaptured_at' => 'datetime',
+            'recapture_count' => 'integer',
             'photo_bytes' => 'integer',
         ];
     }
@@ -97,6 +99,18 @@ class Farmer extends Model
     public function rosterEntry(): HasOne
     {
         return $this->hasOne(RosterEntry::class);
+    }
+
+    /** Permits to redo parts of this record. See RecaptureService. */
+    public function recapturePermits(): HasMany
+    {
+        return $this->hasMany(RecapturePermit::class);
+    }
+
+    /** Each part of this record that was redone, old beside new. */
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(FarmerRevision::class);
     }
 
     /** Who marked this person as not on PMU's list. */

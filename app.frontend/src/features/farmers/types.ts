@@ -80,6 +80,9 @@ export interface FarmerRecord {
   roster_entry?: { id: string; serial: string | null; name: string | null } | null;
   roster_checked_at?: string | null;
   roster_check_note?: string | null;
+  /** Redone after verification under a permit; see the Recapture card. */
+  recaptured_at?: string | null;
+  recapture_count?: number;
   validation_status: ValidationStatus;
   allocation_status?: AllocationStatus | null;
   validation_note: string | null;

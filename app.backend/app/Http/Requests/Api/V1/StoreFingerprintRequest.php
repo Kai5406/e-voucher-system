@@ -87,6 +87,10 @@ class StoreFingerprintRequest extends FormRequest
             // Offline replay key, as everywhere else in the capture path.
             'client_reference' => ['nullable', 'string', 'max:64'],
 
+            // A recapture the office allowed: the old set is cleared once and
+            // replaced, even for somebody who may not recapture on their own.
+            'recapture_permit_id' => ['nullable', 'uuid'],
+
             // The fingerprint desk. A finger taken at a PC, minutes after the
             // handset saw the beneficiary and by a different officer, has to
             // say how that officer knew it was the same person. Without this

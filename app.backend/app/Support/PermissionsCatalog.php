@@ -59,6 +59,9 @@ class PermissionsCatalog
                     // answers to, so no core role holds it: a system
                     // administrator does, and grants it on purpose.
                     ['key' => 'farmers.recapture_biometrics', 'label' => 'Recapture or remove a fingerprint already on file'],
+                    // Granting a one-time permit to redo parts of a verified
+                    // record from the phone or the desk. Admins by default.
+                    ['key' => 'farmers.allow_recapture', 'label' => 'Allow a verified farmer to be recaptured'],
 
                     // Seeing a beneficiary's face is its own grant, separate
                     // from seeing their record. farmers.view covers a name, a

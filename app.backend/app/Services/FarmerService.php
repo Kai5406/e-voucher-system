@@ -80,6 +80,7 @@ class FarmerService
             'farmer_code' => $farmer->farmer_code,
             'national_id' => $farmer->national_id,
         ]);
+        $this->releaseLine($farmer);
         $farmer->delete();
     }
 
@@ -156,11 +157,26 @@ class FarmerService
                     'national_id' => $farmer->national_id,
                     'bulk' => true,
                 ]);
+                $this->releaseLine($farmer);
                 $farmer->delete();
             }
 
             return $farmers->count();
         });
+    }
+
+    /**
+     * Free the PMU line a farmer is bound to before the farmer goes. The
+     * database only nulled the link, which left the line marked verified on
+     * nobody: no phone could verify against it again (5 lines on live, found
+     * 2026-11-18).
+     */
+    private function releaseLine(Farmer $farmer): void
+    {
+        $line = $farmer->rosterEntry;
+        if ($line !== null) {
+            app(RosterMatchService::class)->unbind($line, null, 'The farmer it was verified as was deleted.');
+        }
     }
 
     /**

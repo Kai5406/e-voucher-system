@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreFarmerPhotoRequest;
 use App\Models\Farmer;
+use App\Models\RecapturePermit;
 use App\Services\FarmerPhotoService;
+use App\Services\RecaptureService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
@@ -24,19 +26,35 @@ use Illuminate\Http\Response;
  */
 class FarmerPhotoController extends Controller
 {
-    public function __construct(private readonly FarmerPhotoService $photos) {}
+    public function __construct(
+        private readonly FarmerPhotoService $photos,
+        private readonly RecaptureService $recapture,
+    ) {}
 
     /**
      * Store the photograph, replacing any already on file.
      */
     public function store(StoreFarmerPhotoRequest $request, Farmer $farmer): JsonResponse
     {
+        $permit = $request->filled('recapture_permit_id')
+            ? $this->recapture->permitFor($farmer, $request->input('recapture_permit_id'), RecapturePermit::PHOTO)
+            : null;
+        $before = [
+            'bytes' => $farmer->photo_bytes,
+            'sha256' => $farmer->photo_sha256,
+            'captured_at' => $farmer->photo_captured_at?->toIso8601String(),
+        ];
+
         $saved = $this->photos->store(
             $farmer,
             $request->file('photo'),
             ['captured_at' => $request->date('captured_at')],
             $request->user(),
         );
+
+        if ($permit !== null) {
+            $this->recapture->photoReplaced($saved, $permit, $before, $request->user(), 'HANDSET', $request->userAgent());
+        }
 
         return response()->json([
             'data' => [

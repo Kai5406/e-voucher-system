@@ -5,7 +5,7 @@ import PageHeader from "../../../components/resource/PageHeader";
 import { useAuth } from "../../../context/AuthContext";
 import FingerCapture from "../../fingerprint-desk/components/FingerCapture";
 import { useScannerBridge } from "../../fingerprint-desk/useScannerBridge";
-import { getFarmer } from "../api";
+import { getFarmer, getRecaptureTrail, type RecapturePermit } from "../api";
 import type { FarmerRecord } from "../types";
 
 /**
@@ -24,11 +24,16 @@ export default function FarmerFingerprintsPage() {
   const { scannerReady } = useScannerBridge();
   const [farmer, setFarmer] = useState<FarmerRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [permit, setPermit] = useState<RecapturePermit | null>(null);
 
   useEffect(() => {
     getFarmer(id)
       .then(setFarmer)
       .catch(() => setError("Unable to load this beneficiary."));
+    // A recapture the office allowed for the fingers lets this desk redo them.
+    getRecaptureTrail(id)
+      .then((trail) => setPermit(trail.active?.scope.includes("FINGERPRINTS") ? trail.active : null))
+      .catch(() => undefined);
   }, [id]);
 
   return (
@@ -52,11 +57,19 @@ export default function FarmerFingerprintsPage() {
 
       {error && <Alert severity="error">{error}</Alert>}
 
+      {permit && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Recapture of the fingers allowed{permit.granted_by ? ` by ${permit.granted_by}` : ""}: {permit.reason}. The first
+          finger you save removes all the fingers on file, so take the full set.
+        </Alert>
+      )}
+
       {farmer ? (
         <FingerCapture
           farmer={farmer}
           scannerReady={scannerReady}
           canRecapture={can("farmers.recapture_biometrics")}
+          recapturePermitId={permit?.id}
           doneLabel="Back to the farmer"
           onDone={() => navigate(`/farmers/${farmer.id}`)}
         />

@@ -154,3 +154,52 @@ export async function bulkDeleteFarmers(farmerIds: string[]): Promise<{ deleted:
   });
   return data.data;
 }
+
+// ── Controlled recapture ────────────────────────────────────────────────────
+
+export type RecapturePart = "DETAILS" | "PHOTO" | "FINGERPRINTS";
+
+export interface RecapturePermit {
+  id: string;
+  scope: RecapturePart[];
+  done: RecapturePart[];
+  reason: string;
+  granted_by: string | null;
+  granted_at: string | null;
+  expires_at: string | null;
+  active: boolean;
+  closed_at: string | null;
+  close_reason: "COMPLETED" | "REVOKED" | "REPLACED" | null;
+  closed_by: string | null;
+}
+
+export interface FarmerRevision {
+  id: string;
+  part: RecapturePart;
+  source: string;
+  device: string | null;
+  changes: Record<string, unknown>;
+  permit_id: string | null;
+  by: string | null;
+  at: string | null;
+}
+
+export interface RecaptureTrail {
+  active: RecapturePermit | null;
+  permits: RecapturePermit[];
+  revisions: FarmerRevision[];
+}
+
+export async function getRecaptureTrail(farmerId: string): Promise<RecaptureTrail> {
+  const { data } = await api.get<{ data: RecaptureTrail }>(`/v1/farmers/${farmerId}/recaptures`);
+  return data.data;
+}
+
+export async function allowRecapture(farmerId: string, scope: RecapturePart[], reason: string): Promise<RecapturePermit> {
+  const { data } = await api.post<{ data: RecapturePermit }>(`/v1/farmers/${farmerId}/recapture-permits`, { scope, reason });
+  return data.data;
+}
+
+export async function revokeRecapture(permitId: string): Promise<void> {
+  await api.post(`/v1/recapture-permits/${permitId}/revoke`);
+}

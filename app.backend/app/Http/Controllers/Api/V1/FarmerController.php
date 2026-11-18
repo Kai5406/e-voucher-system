@@ -91,6 +91,13 @@ class FarmerController extends Controller
             default => null,
         };
 
+        // Redone after verification, or allowed to be and still open.
+        match ($request->query('recapture')) {
+            'done' => $query->where('recapture_count', '>', 0),
+            'open' => $query->whereHas('recapturePermits', fn ($p) => $p->active()),
+            default => null,
+        };
+
         if ($since = $request->query('since')) {
             $query->where('created_at', '>=', Carbon::parse($since)->startOfDay());
         }

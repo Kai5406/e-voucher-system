@@ -67,7 +67,9 @@ class BiometricService
                     && ($data['client_reference'] ?? null) !== null
                     && $existing->client_reference === $data['client_reference'];
 
-                if ($existing !== null && ! $isRetry && $capturedBy !== null
+                // `recapture_allowed` is set by the controller, never from input,
+                // when the office granted a recapture permit for this farmer.
+                if ($existing !== null && ! $isRetry && $capturedBy !== null && empty($data['recapture_allowed'])
                     && ! $capturedBy->can('farmers.recapture_biometrics')) {
                     throw ValidationException::withMessages([
                         'finger' => 'This finger is already on file. Only a system administrator can recapture it.',

@@ -7,9 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreFingerprintRequest;
 use App\Http\Resources\FarmerFingerprintResource;
 use App\Models\Farmer;
+use App\Models\RecapturePermit;
 use App\Services\BiometricService;
+use App\Services\RecaptureService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A beneficiary's fingerprints.
@@ -22,7 +25,10 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class FarmerFingerprintController extends Controller
 {
-    public function __construct(private readonly BiometricService $biometrics) {}
+    public function __construct(
+        private readonly BiometricService $biometrics,
+        private readonly RecaptureService $recapture,
+    ) {}
 
     /**
      * What is on file for this beneficiary, plus where enrolment stands.
@@ -42,11 +48,22 @@ class FarmerFingerprintController extends Controller
      */
     public function store(StoreFingerprintRequest $request, Farmer $farmer): JsonResponse
     {
-        $print = $this->biometrics->capture(
-            $farmer,
-            $request->validated(),
-            $request->user(),
-        );
+        $data = $request->validated();
+        $permitId = $data['recapture_permit_id'] ?? null;
+        unset($data['recapture_permit_id']);
+
+        $print = DB::transaction(function () use ($farmer, $data, $permitId, $request) {
+            if ($permitId === null) {
+                return $this->biometrics->capture($farmer, $data, $request->user());
+            }
+
+            $permit = $this->recapture->permitFor($farmer, $permitId, RecapturePermit::FINGERPRINTS);
+            $this->recapture->clearFingersOnce($farmer, $permit, $request->user(), $data['captured_via'] ?? 'HANDSET', $data['device_serial'] ?? null);
+            $print = $this->biometrics->capture($farmer, [...$data, 'recapture_allowed' => true], $request->user());
+            $this->recapture->fingerSaved($farmer, $permit);
+
+            return $print;
+        });
 
         return response()->json([
             'data' => new FarmerFingerprintResource($print),

@@ -29,6 +29,7 @@ import FarmerPhoto from "../components/FarmerPhoto";
 import PmuMatchCard from "../components/PmuMatchCard";
 import FingerprintsCard from "../components/FingerprintsCard";
 import FarmerVouchersCard from "../components/FarmerVouchersCard";
+import RecaptureCard from "../components/RecaptureCard";
 import PageHeader from "../../../components/resource/PageHeader";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
@@ -286,6 +287,9 @@ export default function FarmerViewPage() {
                   label={`Fingers ${farmer.fingerprint_count ?? 0} of ${farmer.fingerprints_required ?? 3}`}
                 />
                 <Chip size="small" variant="outlined" color={farmer.has_photo ? "default" : "error"} label={farmer.has_photo ? "Photo on file" : "No photo"} />
+                {(farmer.recapture_count ?? 0) > 0 && (
+                  <Chip size="small" color="info" label={`Recaptured${(farmer.recapture_count ?? 0) > 1 ? ` ×${farmer.recapture_count}` : ""}`} />
+                )}
               </Stack>
 
               <Box
@@ -351,6 +355,7 @@ export default function FarmerViewPage() {
             canCapture={can("farmers.enrol_biometrics")}
             canRecapture={can("farmers.recapture_biometrics")}
           />
+          <RecaptureCard farmerId={farmer.id} canAllow={can("farmers.allow_recapture")} />
           {can("vouchers.view") && <FarmerVouchersCard farmerId={farmer.id} />}
         </Stack>
 
