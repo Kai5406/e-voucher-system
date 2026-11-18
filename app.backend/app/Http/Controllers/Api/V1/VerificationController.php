@@ -112,6 +112,7 @@ class VerificationController extends Controller
                     'farmer_code' => $already->farmer_code,
                     'full_name' => $already->full_name,
                     'fo_name' => $already->group?->name,
+                    'group_id' => $already->group_id,
                     'verified_at' => $already->created_at?->toIso8601String(),
                     'has_photo' => filled($already->photo_path),
                     'fingerprint_count' => $already->fingerprints_count,
