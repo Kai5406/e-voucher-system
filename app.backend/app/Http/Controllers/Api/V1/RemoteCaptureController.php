@@ -56,16 +56,23 @@ class RemoteCaptureController extends Controller
         $this->ownStation($request, $station);
 
         return response()->json([
-            'data' => $this->remote->waiting($station)->map(fn (RemoteCaptureRequest $r) => [
-                'id' => $r->id,
-                'full_name' => $r->full_name,
-                'national_id' => $r->national_id,
-                'fingers' => $r->fingers,
-                'photo' => $r->photo,
-                'requested_by' => $r->requestedBy?->name,
-                'requested_at' => $r->created_at?->toIso8601String(),
-                'expires_at' => $r->expires_at->toIso8601String(),
-            ])->values()->all(),
+            'data' => $this->remote->waiting($station)->map(function (RemoteCaptureRequest $r) use ($request): array {
+                // No photo from the phone (a fingers-only recapture): the one
+                // on file stands in, and the PC says so.
+                $onFile = filled($r->photo) ? null : $this->remote->photoOnFile($r, $request->user());
+
+                return [
+                    'id' => $r->id,
+                    'full_name' => $r->full_name,
+                    'national_id' => $r->national_id,
+                    'fingers' => $r->fingers,
+                    'photo' => $r->photo ?? $onFile,
+                    'photo_source' => filled($r->photo) ? 'HANDSET' : ($onFile !== null ? 'ON_FILE' : null),
+                    'requested_by' => $r->requestedBy?->name,
+                    'requested_at' => $r->created_at?->toIso8601String(),
+                    'expires_at' => $r->expires_at->toIso8601String(),
+                ];
+            })->values()->all(),
         ]);
     }
 

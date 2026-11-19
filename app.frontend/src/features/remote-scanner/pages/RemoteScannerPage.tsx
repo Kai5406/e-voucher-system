@@ -345,6 +345,7 @@ function RequestPanel({
     <Card variant="outlined">
       <CardContent>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={3}>
+          <Box sx={{ flexShrink: 0 }}>
           <Box
             sx={{
               width: 200,
@@ -360,13 +361,21 @@ function RequestPanel({
             {request.photo ? (
               <Box
                 component="img"
-                alt="Photograph taken by the phone"
+                alt={request.photo_source === "ON_FILE" ? "Photograph on file" : "Photograph taken by the phone"}
                 src={`data:image/jpeg;base64,${request.photo}`}
                 sx={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
             ) : (
-              <Typography sx={{ p: 2, fontSize: 13 }}>No photograph was sent.</Typography>
+              <Typography sx={{ p: 2, fontSize: 13 }}>
+                No photograph was sent, and none is on file. Cancel this request and use the fingerprint desk.
+              </Typography>
             )}
+          </Box>
+          {request.photo_source === "ON_FILE" && (
+            <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.5, maxWidth: 200 }}>
+              Photo on file. The phone sent none, because this is a fingerprint recapture.
+            </Typography>
+          )}
           </Box>
 
           <Box sx={{ flex: 1 }}>

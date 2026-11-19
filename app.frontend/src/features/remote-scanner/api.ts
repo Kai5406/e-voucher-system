@@ -24,6 +24,11 @@ export interface RemoteRequest {
   fingers: string[];
   /** Base64 JPEG from the handset. Deleted on the server once answered. */
   photo: string | null;
+  /**
+   * HANDSET: taken by the phone now. ON_FILE: the phone sent none (a
+   * fingers-only recapture), so this is the photo already on the record.
+   */
+  photo_source?: "HANDSET" | "ON_FILE" | null;
   requested_by: string | null;
   requested_at: string | null;
   expires_at: string;

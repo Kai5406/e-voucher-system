@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { LoginChallenge, LoginCredentials, LoginResult, Session } from "../types/auth";
 import {
   chooseOffice as apiChooseOffice,
+  fetchMe,
   getStoredSession,
   login as apiLogin,
   logout as apiLogout,
@@ -92,6 +93,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
+
+  // Roles and permissions were read only at sign-in, so a grant added later
+  // (a deploy, or the role matrix) stayed hidden until the person signed out
+  // and in again (2026-11-19: "Allow recapture" missing for an admin). Read
+  // them again when the app opens and whenever the tab comes back into view.
+  const signedIn = user !== null;
+  useEffect(() => {
+    if (!signedIn) return;
+    const refresh = () => {
+      fetchMe()
+        .then((fresh) => updateSessionUser(fresh))
+        // Offline, or the sign-in ended: the api layer handles a 401; the
+        // stored session simply stays as it was otherwise.
+        .catch(() => undefined);
+    };
+    refresh();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [signedIn, updateSessionUser]);
 
   const can = useCallback(
     (permission: string) => (user?.permissions ?? []).includes(permission),

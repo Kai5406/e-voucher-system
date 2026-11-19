@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\StoreFarmerRequest;
 use App\Http\Requests\Api\V1\UpdateFarmerRequest;
 use App\Http\Resources\FarmerResource;
 use App\Models\Farmer;
+use App\Models\RecapturePermit;
 use App\Services\AllocationStatusService;
 use App\Services\Auditor;
 use App\Services\BiometricService;
@@ -72,8 +73,14 @@ class FarmerController extends Controller
         // The fingerprint desk's queue: people the handset verified without
         // the fingers the programme needs, because its scanner would not read
         // or the officer sent them to the desk on purpose.
+        // Also somebody whose fingers the office allowed to be taken again:
+        // they may have a full set on file, of the wrong person.
         if ($request->query('fingers') === 'pending') {
-            $query->has('fingerprints', '<', app(BiometricService::class)->requiredFingers());
+            $query->where(fn (Builder $q) => $q
+                ->has('fingerprints', '<', app(BiometricService::class)->requiredFingers())
+                ->orWhereHas('recapturePermits', fn ($p) => $p->active()
+                    ->whereJsonContains('scope', RecapturePermit::FINGERPRINTS)
+                    ->whereNull('done->'.RecapturePermit::FINGERPRINTS)));
         }
         if ($request->query('fingers') === 'none') {
             $query->doesntHave('fingerprints');

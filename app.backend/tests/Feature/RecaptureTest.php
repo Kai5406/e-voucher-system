@@ -4,6 +4,7 @@ use App\Enums\FingerPosition;
 use App\Enums\RosterMatchMethod;
 use App\Enums\RosterMatchState;
 use App\Enums\TemplateFormat;
+use App\Models\AuditEvent;
 use App\Models\Farmer;
 use App\Models\FarmerFingerprint;
 use App\Models\FarmerRevision;
@@ -328,4 +329,103 @@ it('keeps an edit made on the console in the same history, flagged as edited on 
     $row = actingAs($admin)->getJson('/api/v1/farmers?recapture=web')->json('data.0');
     expect($row['id'])->toBe($farmer->id)
         ->and($row['edited_on_web'])->toBeTrue();
+});
+
+/**
+ * 2026-11-19, found in the field: a fingers-only recapture took no new photo,
+ * so "Send to PC" sent none and the PC refused. And the fingerprint desk never
+ * listed, or used the permit of, somebody whose (wrong) fingers were 3 of 3.
+ */
+function rcpWithPhoto(Farmer $farmer): Farmer
+{
+    Storage::disk(FarmerPhotoService::DISK)->put("photos/{$farmer->id}.jpg", 'jpeg-bytes-on-file');
+    $farmer->forceFill(['photo_path' => "photos/{$farmer->id}.jpg"])->save();
+
+    return $farmer;
+}
+
+it('lets the PC check the face against the photo on file when the phone sends none', function () {
+    $farmer = rcpWithPhoto(rcpFarmer());
+    rcpAllow($farmer, ['FINGERPRINTS'], 'Fingers of the wrong person');
+
+    $pc = rcpUser();
+    $phone = rcpUser();
+    $opened = actingAs($pc)->postJson('/api/v1/remote-capture/station', ['label' => 'Desk 1'])->assertCreated();
+    $station = $opened->json('data.id');
+    actingAs($phone)->postJson('/api/v1/remote-capture/pair', ['code' => $opened->json('data.pair_code')])->assertOk();
+
+    $id = actingAs($phone)->postJson('/api/v1/remote-capture/requests', [
+        'station_id' => $station,
+        'client_reference' => 'recapture-1',
+        'full_name' => $farmer->full_name,
+        'national_id' => strtolower($farmer->national_id),
+        'fingers' => ['RIGHT_THUMB', 'LEFT_THUMB', 'RIGHT_INDEX'],
+    ])->assertCreated()->json('data.id');
+
+    actingAs($pc)->getJson("/api/v1/remote-capture/stations/{$station}/waiting")
+        ->assertOk()
+        ->assertJsonPath('data.0.photo', base64_encode('jpeg-bytes-on-file'))
+        ->assertJsonPath('data.0.photo_source', 'ON_FILE');
+
+    actingAs($pc)->postJson("/api/v1/remote-capture/requests/{$id}/complete", [
+        'face_confirmed' => true,
+        'captures' => [rcpFinger(), rcpFinger(['finger' => 'LEFT_THUMB']), rcpFinger(['finger' => 'RIGHT_INDEX'])],
+    ])->assertOk();
+
+    expect(AuditEvent::query()->where('action', 'remote_capture.completed')->first()->meta['identity_check'])
+        ->toBe('PHOTO_ON_FILE');
+});
+
+it('still refuses at the PC when there is no photo from the phone and none on file', function () {
+    $pc = rcpUser();
+    $phone = rcpUser();
+    $opened = actingAs($pc)->postJson('/api/v1/remote-capture/station')->assertCreated();
+    $station = $opened->json('data.id');
+    actingAs($phone)->postJson('/api/v1/remote-capture/pair', ['code' => $opened->json('data.pair_code')])->assertOk();
+
+    $id = actingAs($phone)->postJson('/api/v1/remote-capture/requests', [
+        'station_id' => $station,
+        'client_reference' => 'nobody-1',
+        'full_name' => 'Nobody Known',
+        'national_id' => 'ZZ99ZZ99',
+        'fingers' => ['RIGHT_THUMB'],
+    ])->assertCreated()->json('data.id');
+
+    actingAs($pc)->getJson("/api/v1/remote-capture/stations/{$station}/waiting")
+        ->assertJsonPath('data.0.photo', null)
+        ->assertJsonPath('data.0.photo_source', null);
+
+    actingAs($pc)->postJson("/api/v1/remote-capture/requests/{$id}/complete", [
+        'face_confirmed' => true,
+        'captures' => [rcpFinger()],
+    ])->assertUnprocessable()->assertJsonValidationErrors('face_confirmed');
+});
+
+it('puts somebody with a full set and an open fingerprint recapture in the desk queue', function () {
+    $officer = rcpUser();
+    $full = rcpFarmer(null, 'AA11BB22');
+    $other = rcpFarmer(null, 'CC33DD44');
+    foreach (['RIGHT_THUMB', 'LEFT_THUMB', 'RIGHT_INDEX'] as $finger) {
+        actingAs(rcpUser('admin'))->postJson("/api/v1/farmers/{$full->id}/fingerprints", rcpFinger(['finger' => $finger, 'captured_via' => 'HANDSET']))->assertCreated();
+        actingAs(rcpUser('admin'))->postJson("/api/v1/farmers/{$other->id}/fingerprints", rcpFinger(['finger' => $finger, 'captured_via' => 'HANDSET']))->assertCreated();
+    }
+
+    $queue = fn () => collect(actingAs($officer)->getJson('/api/v1/farmers?fingers=pending')->assertOk()->json('data'))->pluck('id');
+
+    expect($queue())->not->toContain($full->id);
+
+    $permit = rcpAllow($full, ['FINGERPRINTS'], 'Fingers of the wrong person');
+    expect($queue())->toContain($full->id)->not->toContain($other->id);
+
+    // The desk redoes the set under the permit; once done it leaves the queue.
+    foreach (['RIGHT_THUMB', 'LEFT_THUMB', 'RIGHT_INDEX'] as $finger) {
+        actingAs($officer)->postJson("/api/v1/farmers/{$full->id}/fingerprints", rcpFinger([
+            'finger' => $finger,
+            'captured_via' => 'HANDSET',
+            'recapture_permit_id' => $permit,
+        ]))->assertCreated();
+    }
+
+    expect(RecapturePermit::query()->find($permit)->closed_at)->not->toBeNull()
+        ->and($queue())->not->toContain($full->id);
 });

@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Farmer;
 use App\Models\RemoteCapturePairing;
 use App\Models\RemoteCaptureRequest;
 use App\Models\RemoteCaptureStation;
 use App\Models\User;
+use App\Rules\NationalId;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -185,10 +187,17 @@ class RemoteCaptureService
             ]);
         }
 
+        // A fingers-only recapture takes no new photo on the phone, so the
+        // phone sends none. The person is already on file, with a photo:
+        // that is the one the PC officer compared (2026-11-19).
+        $identityCheck = 'PHOTO';
         if (blank($request->photo)) {
-            throw ValidationException::withMessages([
-                'face_confirmed' => 'No photograph came with this request, so the identity cannot be confirmed here. Cancel it and use the fingerprint desk.',
-            ]);
+            if ($this->photoOnFile($request, $user) === null) {
+                throw ValidationException::withMessages([
+                    'face_confirmed' => 'No photograph came with this request, and there is none on file for this National ID, so the identity cannot be confirmed here. Cancel it and use the fingerprint desk.',
+                ]);
+            }
+            $identityCheck = 'PHOTO_ON_FILE';
         }
 
         $max = (int) config('biometrics.max_template_bytes', 8192);
@@ -222,10 +231,31 @@ class RemoteCaptureService
             'request_id' => $request->getKey(),
             'national_id' => $request->national_id,
             'fingers' => array_column($captures, 'finger'),
-            'identity_check' => 'PHOTO',
+            'identity_check' => $identityCheck,
         ], $user);
 
         return $request;
+    }
+
+    /**
+     * The photo on file for the person a request names, base64, for the PC
+     * officer to compare when the phone sent none. Null when there is no
+     * such person, no photo, or the officer may not see photographs.
+     */
+    public function photoOnFile(RemoteCaptureRequest $request, User $viewer): ?string
+    {
+        if (! $viewer->can('farmers.view_photo')) {
+            return null;
+        }
+
+        $farmer = Farmer::query()
+            ->where('national_id', NationalId::normalise((string) $request->national_id))
+            ->whereNotNull('photo_path')
+            ->first();
+
+        $bytes = $farmer === null ? null : app(FarmerPhotoService::class)->read($farmer);
+
+        return $bytes === null ? null : base64_encode($bytes);
     }
 
     /**

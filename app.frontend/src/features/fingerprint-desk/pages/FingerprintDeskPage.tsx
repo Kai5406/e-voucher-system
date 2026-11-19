@@ -19,6 +19,7 @@ import type { FarmerRecord } from "../../farmers/types";
 import { BridgeError } from "../../../lib/scannerBridge";
 import { useAuth } from "../../../context/AuthContext";
 import { deskQueue } from "../api";
+import { getRecaptureTrail, type RecapturePermit } from "../../farmers/api";
 import FingerCapture from "../components/FingerCapture";
 import { useScannerBridge } from "../useScannerBridge";
 import { LAYOUT_GAP, TOPBAR_HEIGHT } from "../../../layouts/constants";
@@ -71,6 +72,23 @@ export default function FingerprintDeskPage() {
 
   const { can } = useAuth();
   const [selected, setSelected] = useState<FarmerRecord | null>(null);
+  // A recapture of the fingers the office allowed for the person picked: the
+  // desk then redoes the whole set under it, with the trail on the farmer.
+  const [permit, setPermit] = useState<RecapturePermit | null>(null);
+
+  useEffect(() => {
+    setPermit(null);
+    if (!selected) return;
+    let alive = true;
+    getRecaptureTrail(selected.id)
+      .then((trail) => {
+        if (alive) setPermit(trail.active?.scope.includes("FINGERPRINTS") ? trail.active : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [selected]);
 
   const loadQueue = useCallback(async () => {
     try {
@@ -168,12 +186,19 @@ export default function FingerprintDeskPage() {
               overflowY: { md: "auto" },
             }}
           >
+          {selected && permit && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              Recapture of the fingers allowed{permit.granted_by ? ` by ${permit.granted_by}` : ""}: {permit.reason}. The
+              first finger you save removes all the fingers on file, so take the full set.
+            </Alert>
+          )}
           {selected ? (
             <FingerCapture
-              key={selected.id}
+              key={`${selected.id}-${permit?.id ?? "none"}`}
               farmer={selected}
               scannerReady={scannerReady}
               canRecapture={can("farmers.recapture_biometrics")}
+              recapturePermitId={permit?.id}
               onDone={() => {
                 setSelected(null);
                 void loadQueue();
