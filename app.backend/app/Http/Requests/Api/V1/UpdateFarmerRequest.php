@@ -47,13 +47,21 @@ class UpdateFarmerRequest extends FormRequest
         // Defaulting to SELF here would quietly turn a borrowed phone into the
         // beneficiary's own, which is exactly the fact this column exists to
         // record.
+        /** @var Farmer|null $current */
+        $current = $this->route('farmer');
         if (! $this->filled('phone_belongs_to')) {
-            /** @var Farmer|null $current */
-            $current = $this->route('farmer');
             $this->merge([
                 'phone_belongs_to' => $current?->phone_belongs_to?->value
                     ?? PhoneOwnership::default()->value,
             ]);
+        }
+
+        // The same for the owner's name. The console's edit form sends
+        // neither field, so every farmer on a borrowed phone (1,232 on live)
+        // failed "phone owner name is required" on any edit, the owner's
+        // name being on file all along (2026-11-19).
+        if (! $this->exists('phone_owner_name') && filled($current?->phone_owner_name)) {
+            $this->merge(['phone_owner_name' => $current->phone_owner_name]);
         }
     }
 

@@ -291,3 +291,29 @@ function farmerAdmin(): User
 
     return $user;
 }
+
+it('lets the console edit a farmer on a borrowed phone without resending the owner', function () {
+    // 2026-11-19, live: the console's edit form sends neither ownership
+    // field, so changing a wrong phone number on any of 1,232 farmers on a
+    // borrowed phone failed "phone owner name is required".
+    $group = phoneGroup();
+
+    $id = actingAs(phoneOfficer(), 'sanctum')
+        ->postJson('/api/v1/farmers', phonePayload($group->id, [
+            'phone_belongs_to' => PhoneOwnership::RELATIVE->value,
+            'phone_owner_name' => 'Grace Phiri',
+        ]))
+        ->assertCreated()
+        ->json('data.id');
+
+    $payload = phonePayload($group->id, ['phone' => '0999123456']);
+    unset($payload['phone_belongs_to'], $payload['phone_owner_name']);
+
+    actingAs(farmerAdmin(), 'sanctum')
+        ->putJson("/api/v1/farmers/{$id}", $payload)
+        ->assertOk()
+        ->assertJsonPath('data.phone_belongs_to', 'RELATIVE')
+        ->assertJsonPath('data.phone_owner_name', 'Grace Phiri');
+
+    expect(Farmer::find($id)->phone)->toEndWith('999123456');
+});
