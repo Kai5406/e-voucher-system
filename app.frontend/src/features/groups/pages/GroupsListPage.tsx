@@ -173,7 +173,9 @@ export default function GroupsListPage() {
       renderCell: (params) => (
         <Typography sx={{ fontSize: 13, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
           <Box component="span" sx={{ fontWeight: 600 }}>{params.row.farmers_count ?? 0}</Box>
-          <Box component="span" sx={{ color: "text.disabled" }}> / {params.row.max_members}</Box>
+          {params.row.max_members !== null && (
+            <Box component="span" sx={{ color: "text.disabled" }}> / {params.row.max_members}</Box>
+          )}
         </Typography>
       ),
     },

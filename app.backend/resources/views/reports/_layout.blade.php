@@ -166,6 +166,9 @@
   }
   .kpi-accent .kpi-value { color: #006eb6; }
   .kpi-maize .kpi-value { color: #b67900; }
+  /* Status colours (PMU, November 2026): pending blue, validated green. */
+  .kpi-pending .kpi-value { color: #0277bd; }
+  .kpi-validated .kpi-value { color: #2e7d32; }
 
   /* ── Summary list ──────────────────────────────────────────────── */
   .summary-card {
@@ -226,6 +229,7 @@
   .pill.warn { background: #fff5d6; color: #8d6e00; }
   .pill.err  { background: #fde0e0; color: #9b1c1c; }
   .pill.muted { background: #e2e8f0; color: #64748b; }
+  .pill.pending { background: #e1f5fe; color: #01579b; }
 
   /* ── Funnel bar ─────────────────────────────────────────────────── */
   .funnel-row {

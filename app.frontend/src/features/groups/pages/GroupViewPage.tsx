@@ -60,8 +60,9 @@ const VALIDATION_LABEL: Record<ValidationStatus, string> = {
   DEREGISTERED: "Deregistered",
 };
 
-const VALIDATION_COLOR: Record<ValidationStatus, "default" | "success" | "warning" | "error"> = {
-  PENDING: "warning",
+const VALIDATION_COLOR: Record<ValidationStatus, "default" | "success" | "info" | "error"> = {
+  // PMU, November 2026: pending blue, validated green, rejected red.
+  PENDING: "info",
   VALIDATED: "success",
   REJECTED: "error",
   DEREGISTERED: "default",
@@ -169,7 +170,12 @@ export default function GroupViewPage() {
     );
   }
 
-  const capacityPct = Math.min(100, Math.round((stats.total / group.max_members) * 100));
+  // No limit set: the group is open (PMU, November 2026).
+  const limit = group.max_members;
+  const capacityHint =
+    limit === null
+      ? "Open group, no member limit"
+      : `${Math.min(100, Math.round((stats.total / limit) * 100))}% of capacity (${limit})`;
 
   return (
     <>
@@ -207,7 +213,7 @@ export default function GroupViewPage() {
                 color="primary"
                 startIcon={<PersonAddAlt1Icon sx={{ fontSize: 16 }} />}
                 onClick={() => setAddOpen(true)}
-                disabled={stats.total >= group.max_members}
+                disabled={limit !== null && stats.total >= limit}
               >
                 Add member
               </Button>
@@ -229,7 +235,7 @@ export default function GroupViewPage() {
           accent="primary"
           label="Members"
           value={stats.total}
-          hint={`${capacityPct}% of capacity (${group.max_members})`}
+          hint={capacityHint}
         />
         <StatCard
           accent="success"

@@ -24,7 +24,8 @@ class GroupService
                 $group->fill($data);
                 $group->group_code = $this->generateUniqueGroupCode();
                 $group->status = $data['status'] ?? 'ACTIVE';
-                $group->max_members = $data['max_members'] ?? 25;
+                // Null: no member limit (PMU, November 2026: group size is open).
+                $group->max_members = $data['max_members'] ?? null;
                 $group->language = $data['language'] ?? SmsLanguage::defaultForBeneficiaries();
                 $group->validation_status = 'PENDING';
                 if ($registeredBy !== null) {

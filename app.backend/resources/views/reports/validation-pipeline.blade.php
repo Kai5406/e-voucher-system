@@ -11,12 +11,12 @@
 
 <table class="kpi-row">
   <tr>
-    <td class="kpi-accent" width="25%">
+    <td class="kpi-validated" width="25%">
       <p class="kpi-label">Validated</p>
       <p class="kpi-value">{{ number_format($totals['validated']) }}</p>
       <p class="kpi-hint">{{ $totals['total'] > 0 ? round(($totals['validated'] / $totals['total']) * 100) : 0 }}% of pipeline</p>
     </td>
-    <td class="kpi-maize" width="25%">
+    <td class="kpi-pending" width="25%">
       <p class="kpi-label">Pending</p>
       <p class="kpi-value">{{ number_format($totals['pending']) }}</p>
       <p class="kpi-hint">Awaiting community validation</p>
@@ -53,9 +53,9 @@
           <span class="rank-pill">{{ $i + 1 }}</span>{{ $row['district'] }}
         </td>
         <td class="num">
-          <span class="pill warn">{{ number_format($row['pending']) }}</span>
+          <span class="pill pending">{{ number_format($row['pending']) }}</span>
         </td>
-        <td class="num">{{ number_format($row['validated']) }}</td>
+        <td class="num" style="color: #2e7d32;">{{ number_format($row['validated']) }}</td>
         <td class="num" style="color: #9b1c1c;">{{ number_format($row['rejected']) }}</td>
         <td class="num"><strong>{{ number_format($row['total']) }}</strong></td>
       </tr>

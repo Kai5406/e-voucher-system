@@ -62,7 +62,8 @@ it('lets an officer create a group and auto-generates a code', function () {
         ->assertJsonPath('data.status', 'ACTIVE');
 
     expect($response->json('data.group_code'))->toStartWith('GR-');
-    expect($response->json('data.max_members'))->toBe(25);
+    // PMU, November 2026: group size is open. No limit unless one is set.
+    expect($response->json('data.max_members'))->toBeNull();
 });
 
 it('validates required group fields', function () {

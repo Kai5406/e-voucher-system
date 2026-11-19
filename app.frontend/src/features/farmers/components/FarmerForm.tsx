@@ -543,9 +543,11 @@ function FarmerFormSidebar({ group }: { group: GroupRecord | null }) {
                   }}
                 >
                   {group.farmers_count ?? 0}{" "}
-                  <Box component="span" sx={{ fontWeight: 500, color: "text.disabled", fontSize: 14 }}>
-                    / {group.max_members}
-                  </Box>
+                  {group.max_members !== null && (
+                    <Box component="span" sx={{ fontWeight: 500, color: "text.disabled", fontSize: 14 }}>
+                      / {group.max_members}
+                    </Box>
+                  )}
                 </Typography>
               </Box>
             </Stack>

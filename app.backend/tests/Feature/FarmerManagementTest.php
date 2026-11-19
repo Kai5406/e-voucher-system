@@ -141,6 +141,23 @@ it('enforces group capacity', function () {
         ->assertJsonValidationErrors(['group_id']);
 });
 
+it('takes any number of members in a group with no limit', function () {
+    // PMU, November 2026: group size is open.
+    $group = seedGroup();
+    $admin = farmerActor('admin');
+
+    expect($group->max_members)->toBeNull();
+    foreach (range(1, 30) as $i) {
+        actingAs($admin, 'sanctum')
+            ->postJson('/api/v1/farmers', farmerPayload($group->id, [
+                'national_id' => sprintf('AB%06d', $i),
+                'phone' => sprintf('0888%06d', $i),
+            ]))
+            ->assertCreated();
+    }
+    expect($group->farmers()->count())->toBe(30);
+});
+
 it('lets an admin update a farmer', function () {
     $group = seedGroup();
     $admin = farmerActor('admin');

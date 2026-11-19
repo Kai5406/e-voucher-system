@@ -79,7 +79,8 @@ export interface GroupRecord {
   /** What members are texted in unless they have chosen their own. */
   language: SmsLanguage;
   language_label: string;
-  max_members: number;
+  /** Null: no member limit (PMU, November 2026: group size is open). */
+  max_members: number | null;
   validation_status: GroupValidationStatus;
   validated_at: string | null;
   validated_by_id: string | null;

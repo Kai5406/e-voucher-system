@@ -295,3 +295,78 @@ it('returns empty dealer dashboard when user has no linked dealer', function () 
     expect($response->json('data.today.count'))->toBe(0);
     expect($response->json('data.recent'))->toBe([]);
 });
+
+// PMU, November 2026: "The Redemption Portal should be accessed by the
+// system admin". The admin is linked to no shop, so they pick one.
+
+it('lets the admin redeem at a shop they pick', function () {
+    ['voucher' => $voucher, 'dealer' => $dealer] = setupRedemptionCtx();
+    $admin = redeemerActor('admin');
+
+    actingAs($admin, 'sanctum')
+        ->getJson('/api/v1/dealer/dashboard')
+        ->assertOk()
+        ->assertJsonPath('data.picks_shop', true)
+        ->assertJsonPath('data.unlinked', false)
+        ->assertJsonPath('data.dealer', null);
+
+    actingAs($admin, 'sanctum')
+        ->getJson('/api/v1/dealer/dashboard?agro_dealer_id='.$dealer->id)
+        ->assertOk()
+        ->assertJsonPath('data.dealer.id', $dealer->id)
+        ->assertJsonPath('data.picks_shop', true);
+
+    actingAs($admin, 'sanctum')
+        ->postJson('/api/v1/redemptions', [
+            'voucher_id' => $voucher->id,
+            'verification_method' => 'NATIONAL_ID',
+            'agro_dealer_id' => $dealer->id,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.redeemed_by.id', $admin->id);
+
+    expect(Redemption::where('voucher_id', $voucher->id)->value('agro_dealer_id'))->toBe($dealer->id);
+});
+
+it('refuses a dealer who names another shop', function () {
+    ['voucher' => $voucher, 'dealerUser' => $dealerUser] = setupRedemptionCtx();
+    $other = AgroDealer::create([
+        'shop_code' => 'AD-OTHER',
+        'shop_name' => 'Other Shop',
+        'owner_name' => 'Someone',
+        'district_id' => testDistrict()->id,
+        'epa_id' => testEpa()->id,
+        'device_type' => 'SMARTPHONE',
+        'accreditation_status' => 'ACCREDITED',
+    ]);
+
+    actingAs($dealerUser, 'sanctum')
+        ->postJson('/api/v1/redemptions', [
+            'voucher_id' => $voucher->id,
+            'verification_method' => 'NATIONAL_ID',
+            'agro_dealer_id' => $other->id,
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['agro_dealer_id']);
+
+    expect(Redemption::where('voucher_id', $voucher->id)->exists())->toBeFalse();
+});
+
+it('still lets a dealer name their own shop', function () {
+    ['voucher' => $voucher, 'dealer' => $dealer, 'dealerUser' => $dealerUser] = setupRedemptionCtx();
+
+    actingAs($dealerUser, 'sanctum')
+        ->postJson('/api/v1/redemptions', [
+            'voucher_id' => $voucher->id,
+            'verification_method' => 'NATIONAL_ID',
+            'agro_dealer_id' => $dealer->id,
+        ])
+        ->assertCreated();
+});
+
+it('gives the any-shop grant to no role by default', function () {
+    foreach (['officer', 'dealer', 'mne'] as $role) {
+        expect(redeemerActor($role)->can('redemptions.any_shop'))->toBeFalse();
+    }
+    expect(redeemerActor('admin')->can('redemptions.any_shop'))->toBeTrue();
+});

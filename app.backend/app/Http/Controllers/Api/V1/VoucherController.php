@@ -15,6 +15,7 @@ use App\Models\Redemption;
 use App\Models\Voucher;
 use App\Services\Auditor;
 use App\Services\CsvExporter;
+use App\Services\RedemptionService;
 use App\Services\SettingsService;
 use App\Services\VoucherLookupService;
 use App\Services\VoucherPinService;
@@ -254,10 +255,7 @@ class VoucherController extends Controller
         // District match check: compare authed dealer's district to farmer's.
         $dealerMatch = null;
         if ($request->user()) {
-            $dealer = AgroDealer::query()
-                ->with('district')
-                ->where('user_id', $request->user()->getKey())
-                ->first();
+            $dealer = $this->counterShop($request);
             if ($dealer && $group) {
                 $dealerDistrict = $dealer->district?->name;
                 $farmerDistrict = $group->district?->name;
@@ -457,9 +455,24 @@ class VoucherController extends Controller
     public function dealerDashboard(Request $request): JsonResponse
     {
         $user = $request->user();
-        $dealer = $user
-            ? AgroDealer::query()->with('district')->where('user_id', $user->getKey())->first()
-            : null;
+        $dealer = $this->counterShop($request);
+        // Someone allowed to work for any shop (the system admin) and not
+        // linked to one picks the shop on the portal (PMU, November 2026).
+        $picksShop = $user !== null
+            && $user->can(RedemptionService::ANY_SHOP_PERMISSION)
+            && ! AgroDealer::query()->where('user_id', $user->getKey())->exists();
+
+        if ($dealer === null && $picksShop) {
+            return response()->json([
+                'data' => [
+                    'dealer' => null,
+                    'unlinked' => false,
+                    'picks_shop' => true,
+                    'today' => ['count' => 0, 'vouchers' => 0, 'by_package_type' => []],
+                    'recent' => [],
+                ],
+            ]);
+        }
 
         if ($dealer === null) {
             // Distinguish "no logged-in user" (impossible past the auth
@@ -522,6 +535,7 @@ class VoucherController extends Controller
                     'accreditation_status' => $dealer->accreditation_status,
                 ],
                 'unlinked' => false,
+                'picks_shop' => $picksShop,
                 'today' => [
                     'count' => $countToday,
                     'vouchers' => $vouchersToday,
@@ -530,6 +544,30 @@ class VoucherController extends Controller
                 'recent' => $recent,
             ],
         ]);
+    }
+
+    /**
+     * The shop at this counter: the user's own linked shop, or, for someone
+     * allowed to work for any shop, the one they picked (`agro_dealer_id`).
+     */
+    private function counterShop(Request $request): ?AgroDealer
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return null;
+        }
+
+        $own = AgroDealer::query()->with('district')->where('user_id', $user->getKey())->first();
+        if ($own !== null) {
+            return $own;
+        }
+
+        $picked = $request->query('agro_dealer_id');
+        if (is_string($picked) && $picked !== '' && $user->can(RedemptionService::ANY_SHOP_PERMISSION)) {
+            return AgroDealer::query()->with('district')->find($picked);
+        }
+
+        return null;
     }
 
     public function cancel(Voucher $voucher): VoucherResource

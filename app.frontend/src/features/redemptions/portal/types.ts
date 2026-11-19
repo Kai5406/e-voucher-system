@@ -183,6 +183,11 @@ export interface DealerDashboard {
    * scan flow in this state and renders a guidance card instead.
    */
   unlinked: boolean;
+  /**
+   * True for someone allowed to work for any shop and linked to none (the
+   * system admin): they pick the shop on the portal. Older servers omit it.
+   */
+  picks_shop?: boolean;
   today: {
     /** Inputs handed over today — one per transaction. */
     count: number;

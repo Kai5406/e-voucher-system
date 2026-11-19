@@ -12,6 +12,7 @@ import ScanScreen from "../portal/screens/ScanScreen";
 import ReviewScreen, { type RedemptionChoice } from "../portal/screens/ReviewScreen";
 import DoneScreen from "../portal/screens/DoneScreen";
 import UnlinkedDealerScreen from "../portal/screens/UnlinkedDealerScreen";
+import ShopPicker from "../portal/components/ShopPicker";
 
 /**
  * Dealer-facing Redemption Portal.
@@ -52,15 +53,18 @@ export default function RedemptionPortalPage() {
   const [confirmedBy, setConfirmedBy] = useState<RedemptionUserRef | null>(null);
   const [handOver, setHandOver] = useState<HandOverResult | null>(null);
   const [dashboard, setDashboard] = useState<DealerDashboard | null>(null);
+  // The shop picked at the counter, for someone who works for any shop
+  // (the system admin, PMU November 2026). A dealer's shop is their own.
+  const [shopId, setShopId] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     try {
-      setDashboard(await getDealerDashboard());
+      setDashboard(await getDealerDashboard(shopId));
     } catch {
       // Silently degrade — dashboard is purely informational.
       setDashboard(null);
     }
-  }, []);
+  }, [shopId]);
 
   useEffect(() => {
     void loadDashboard();
@@ -78,6 +82,11 @@ export default function RedemptionPortalPage() {
     setHandOver(null);
   };
 
+  const picksShop = dashboard?.picks_shop === true;
+  const pickedShop = picksShop ? shopId : null;
+  // Nothing can be redeemed until the shop is known.
+  const needsShop = picksShop && !shopId;
+
   const onLookup = async (override?: string) => {
     const trimmed = (override ?? code).trim().toUpperCase();
     if (!trimmed) {
@@ -88,7 +97,7 @@ export default function RedemptionPortalPage() {
     setLookupError(null);
     setMembers(null);
     try {
-      const res = await lookupVoucherRich(trimmed);
+      const res = await lookupVoucherRich(trimmed, pickedShop);
       setResult(res);
       setStep("review");
     } catch (err) {
@@ -114,6 +123,7 @@ export default function RedemptionPortalPage() {
     try {
       const done = await redeemVoucher({
         voucher_id: result.voucher.id,
+        ...(pickedShop ? { agro_dealer_id: pickedShop } : {}),
         items: choice.items,
         collected_by: choice.collected_by,
         collected_by_farmer_id: choice.collected_by_farmer_id,
@@ -197,7 +207,17 @@ export default function RedemptionPortalPage() {
 
       {isUnlinked && <UnlinkedDealerScreen onRetry={() => void loadDashboard()} />}
 
-      {!isUnlinked && step === "scan" && (
+      {picksShop && (
+        <ShopPicker
+          value={shopId}
+          onChange={(id) => {
+            setShopId(id);
+            reset();
+          }}
+        />
+      )}
+
+      {!isUnlinked && !needsShop && step === "scan" && (
         <ScanScreen
           code={code}
           setCode={setCode}

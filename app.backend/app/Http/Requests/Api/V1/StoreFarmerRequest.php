@@ -83,7 +83,7 @@ class StoreFarmerRequest extends FormRequest
                         return;
                     }
                     $group = Group::find($value);
-                    if (! $group) {
+                    if (! $group || $group->max_members === null) {
                         return;
                     }
                     $count = Farmer::where('group_id', $value)->count();

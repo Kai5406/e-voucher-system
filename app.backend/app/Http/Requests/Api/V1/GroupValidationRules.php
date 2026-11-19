@@ -44,7 +44,7 @@ class GroupValidationRules
             'gps_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'gps_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'status' => ['nullable', 'string', 'in:ACTIVE,SUSPENDED'],
-            'max_members' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'max_members' => ['nullable', 'integer', 'min:1', 'max:32000'],
         ];
     }
 }

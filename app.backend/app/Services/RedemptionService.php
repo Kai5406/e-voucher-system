@@ -51,6 +51,9 @@ class RedemptionService
         'Your account is not linked to an agro-dealer shop. Ask an administrator to link your account in '.
         'Agro-dealers → your shop → Linked user.';
 
+    /** May name the shop a hand-over is booked to. The admin has it through the super-role. */
+    public const ANY_SHOP_PERMISSION = 'redemptions.any_shop';
+
     public function __construct(
         private readonly VoucherNotifier $notifier,
         private readonly RedemptionVerificationService $verification,
@@ -489,18 +492,32 @@ class RedemptionService
      */
     private function resolveDealer(array $data, ?User $user): AgroDealer
     {
-        if (! empty($data['agro_dealer_id'])) {
+        $chosen = $data['agro_dealer_id'] ?? null;
+        $own = $user !== null
+            ? AgroDealer::query()->where('user_id', $user->getKey())->first()
+            : null;
+
+        if (! empty($chosen)) {
+            // Naming a shop is for system work (no user) and for people
+            // allowed to redeem at any shop, such as the system admin
+            // (PMU, November 2026). A dealer only ever redeems as their own
+            // shop: without this, any dealer could book a hand-over to
+            // another shop.
+            $ownShop = $own !== null && $own->getKey() === $chosen;
+            if ($user !== null && ! $ownShop && ! $user->can(self::ANY_SHOP_PERMISSION)) {
+                throw ValidationException::withMessages([
+                    'agro_dealer_id' => 'You can only redeem at your own shop.',
+                ]);
+            }
+
             /** @var AgroDealer $dealer */
-            $dealer = AgroDealer::query()->findOrFail($data['agro_dealer_id']);
+            $dealer = AgroDealer::query()->findOrFail($chosen);
 
             return $dealer;
         }
 
-        if ($user !== null) {
-            $dealer = AgroDealer::query()->where('user_id', $user->getKey())->first();
-            if ($dealer !== null) {
-                return $dealer;
-            }
+        if ($own !== null) {
+            return $own;
         }
 
         Auditor::log(

@@ -180,6 +180,10 @@ class PermissionsCatalog
                     // exactly the pattern this is built to make visible.
                     ['key' => 'redemptions.override_verification', 'label' => 'Hand over without a second factor'],
                     ['key' => 'redemptions.export', 'label' => 'Export redemptions to a file'],
+                    // Using the Redemption Portal for any shop, picking the
+                    // shop each time (PMU, November 2026: the system admin
+                    // uses the portal). A dealer never needs it.
+                    ['key' => 'redemptions.any_shop', 'label' => 'Redeem at any shop (pick the shop)'],
                 ],
             ],
             [

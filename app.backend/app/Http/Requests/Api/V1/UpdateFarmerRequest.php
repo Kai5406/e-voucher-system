@@ -73,7 +73,7 @@ class UpdateFarmerRequest extends FormRequest
                 Rule::exists('groups', 'id'),
                 function (string $attribute, mixed $value, \Closure $fail) use ($excludeId): void {
                     $group = Group::find($value);
-                    if (! $group) {
+                    if (! $group || $group->max_members === null) {
                         return;
                     }
                     $count = Farmer::where('group_id', $value)

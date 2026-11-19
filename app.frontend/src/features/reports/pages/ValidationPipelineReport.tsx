@@ -17,8 +17,9 @@ function fmt(n: number): string {
 }
 
 const STATUS_COLORS = {
-  pending: "#f9a825",
-  validated: "#006eb6",
+  // PMU, November 2026: pending blue, validated green, rejected red.
+  pending: "#0288d1",
+  validated: "#2e7d32",
   rejected: "#c62828",
   deregistered: "#9e9e9e",
 };

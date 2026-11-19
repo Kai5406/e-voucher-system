@@ -43,7 +43,7 @@ interface FarmerCreateDrawerProps {
     /** EPA the group operates under — surfaces in the drawer header for context. */
     epa?: string | null;
     farmers_count: number;
-    max_members: number;
+    max_members: number | null;
   };
   /**
    * Roles currently held by other members of the group. The Office-role
@@ -77,8 +77,10 @@ export default function FarmerCreateDrawer({
   const [recentlyAdded, setRecentlyAdded] = useState<string[]>([]);
   const firstFieldRef = useRef<HTMLInputElement | null>(null);
 
-  const isFull = group.farmers_count >= group.max_members;
-  const remaining = Math.max(0, group.max_members - group.farmers_count);
+  // No limit set: the group is open and never full.
+  const limit = group.max_members;
+  const isFull = limit !== null && group.farmers_count >= limit;
+  const remaining = limit === null ? null : Math.max(0, limit - group.farmers_count);
 
   const {
     register,
@@ -229,7 +231,9 @@ export default function FarmerCreateDrawer({
         <Stack direction="row" gap={1} sx={{ mt: 1.5, flexWrap: "wrap" }}>
           <Chip
             size="small"
-            label={`${group.farmers_count} / ${group.max_members} members`}
+            label={
+              limit === null ? `${group.farmers_count} members` : `${group.farmers_count} / ${limit} members`
+            }
             sx={{
               height: 22,
               fontSize: 11,
@@ -238,7 +242,7 @@ export default function FarmerCreateDrawer({
               color: "#fff",
             }}
           />
-          {!isFull && (
+          {remaining !== null && !isFull && (
             <Chip
               size="small"
               label={`${remaining} slot${remaining === 1 ? "" : "s"} left`}
