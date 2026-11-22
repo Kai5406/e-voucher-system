@@ -91,10 +91,10 @@ describe("Fingerprint desk", () => {
     expect(params?.since).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it("will not take a finger until the face has been checked", async () => {
+  it("will not take a finger until the face has been checked, and saves only on Save", async () => {
     queueOf(person());
     const capture = vi.spyOn(bridge, "captureFinger").mockResolvedValue(reading(71));
-    const save = vi.spyOn(deskApi, "saveDeskFinger").mockResolvedValue({ fingersOnFile: 1, required: 3 });
+    const save = vi.spyOn(deskApi, "saveFingerprintSet").mockResolvedValue({ fingersOnFile: 1, required: 3 });
     await open();
 
     const thumb = await screen.findByRole("button", { name: /right thumb/i });
@@ -104,15 +104,24 @@ describe("Fingerprint desk", () => {
     await waitFor(() => expect(thumb).toBeEnabled());
     fireEvent.click(thumb);
 
-    await screen.findByText(/right thumb saved/i);
+    await screen.findByText(/right thumb read \(quality 71\)\. not saved yet/i);
     expect(capture).toHaveBeenCalledWith(1);
-    expect(save).toHaveBeenCalledWith("farmer-1", expect.objectContaining({ finger: "RIGHT_THUMB" }), { kind: "PHOTO" }, undefined);
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /save 1 fingerprint/i }));
+    await screen.findByText(/1 fingerprint saved/i);
+    expect(save).toHaveBeenCalledWith(
+      "farmer-1",
+      [expect.objectContaining({ finger: "RIGHT_THUMB", quality: 71 })],
+      { kind: "PHOTO" },
+      undefined,
+    );
   });
 
   it("with no photo, takes a finger only after the National ID from the card matches", async () => {
     queueOf(person({ has_photo: false }));
     vi.spyOn(bridge, "captureFinger").mockResolvedValue(reading(71));
-    const save = vi.spyOn(deskApi, "saveDeskFinger").mockResolvedValue({ fingersOnFile: 1, required: 3 });
+    const save = vi.spyOn(deskApi, "saveFingerprintSet").mockResolvedValue({ fingersOnFile: 1, required: 3 });
     await open();
 
     expect(screen.queryByLabelText(/person in this photo/i)).toBeNull();
@@ -126,15 +135,17 @@ describe("Fingerprint desk", () => {
     fireEvent.change(field, { target: { value: "r5r5 gc4s" } });
     await waitFor(() => expect(thumb).toBeEnabled());
     fireEvent.click(thumb);
+    await screen.findByText(/not saved yet/i);
+    fireEvent.click(screen.getByRole("button", { name: /save 1 fingerprint/i }));
 
-    await screen.findByText(/right thumb saved/i);
+    await screen.findByText(/1 fingerprint saved/i);
     expect(save).toHaveBeenCalledWith("farmer-1", expect.anything(), { kind: "NATIONAL_ID", nationalId: "R5R5GC4S" }, undefined);
   });
 
-  it("does not save a read too faint to ever match", async () => {
+  it("does not keep a read too faint to ever match", async () => {
     queueOf(person());
     vi.spyOn(bridge, "captureFinger").mockResolvedValue(reading(12));
-    const save = vi.spyOn(deskApi, "saveDeskFinger");
+    const save = vi.spyOn(deskApi, "saveFingerprintSet");
     await open();
 
     fireEvent.click(screen.getByLabelText(/person in this photo/i));
@@ -143,7 +154,46 @@ describe("Fingerprint desk", () => {
     fireEvent.click(thumb);
 
     expect(await screen.findByText(/too faint \(quality 12\)/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^save/i })).toBeNull();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("keeps the newest read of a finger read twice, and can discard all reads", async () => {
+    queueOf(person());
+    vi.spyOn(bridge, "captureFinger").mockResolvedValueOnce(reading(40)).mockResolvedValueOnce(reading(85));
+    const save = vi.spyOn(deskApi, "saveFingerprintSet");
+    await open();
+
+    fireEvent.click(screen.getByLabelText(/person in this photo/i));
+    const thumb = await screen.findByRole("button", { name: /right thumb/i });
+    await waitFor(() => expect(thumb).toBeEnabled());
+    fireEvent.click(thumb);
+    await screen.findByText(/new · quality 40/i);
+    fireEvent.click(screen.getByRole("button", { name: /right thumb/i }));
+    await screen.findByText(/new · quality 85/i);
+    expect(screen.getByRole("button", { name: /save 1 fingerprint/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /discard readings/i }));
+    expect(screen.queryByRole("button", { name: /^save/i })).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("says nothing changed when the server refuses the set", async () => {
+    queueOf(person());
+    vi.spyOn(bridge, "captureFinger").mockResolvedValue(reading(70));
+    vi.spyOn(deskApi, "saveFingerprintSet").mockRejectedValue(new Error("boom"));
+    await open();
+
+    fireEvent.click(screen.getByLabelText(/person in this photo/i));
+    const thumb = await screen.findByRole("button", { name: /right thumb/i });
+    await waitFor(() => expect(thumb).toBeEnabled());
+    fireEvent.click(thumb);
+    await screen.findByText(/not saved yet/i);
+    fireEvent.click(screen.getByRole("button", { name: /save 1 fingerprint/i }));
+
+    expect(await screen.findByText(/nothing on file was changed/i)).toBeInTheDocument();
+    // The reading is still held, so Save can be tried again.
+    expect(screen.getByRole("button", { name: /save 1 fingerprint/i })).toBeInTheDocument();
   });
 
   it("says when nobody is waiting", async () => {
@@ -161,19 +211,22 @@ describe("Recapturing a finger on file", () => {
       required: 3,
     });
 
-  it("lets an administrator take a finger on file again, after saying so", async () => {
+  it("lets an administrator read a finger on file again and replace it on Save, after saying so", async () => {
     onFile();
     vi.spyOn(bridge, "captureFinger").mockResolvedValue(reading(80));
-    const save = vi.spyOn(deskApi, "saveDeskFinger").mockResolvedValue({ fingersOnFile: 1, required: 3 });
+    const save = vi.spyOn(deskApi, "saveFingerprintSet").mockResolvedValue({ fingersOnFile: 1, required: 3 });
     render(wrap(<FingerCapture farmer={person()} scannerReady canRecapture onDone={() => undefined} />));
 
     fireEvent.click(await screen.findByLabelText(/person in this photo/i));
-    fireEvent.click(await screen.findByText("Right thumb"));
-    expect(await screen.findByText(/the finger on file will be replaced/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Recapture" }));
+    const thumb = await screen.findByRole("button", { name: /right thumb/i });
+    await waitFor(() => expect(thumb).toBeEnabled());
+    fireEvent.click(thumb);
 
-    await screen.findByText(/right thumb recaptured/i);
-    expect(save).toHaveBeenCalledWith("farmer-1", expect.objectContaining({ finger: "RIGHT_THUMB" }), { kind: "PHOTO" }, undefined);
+    expect(await screen.findByText(/saving replaces the right thumb on file/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /save 1 fingerprint/i }));
+
+    await screen.findByText(/1 fingerprint saved/i);
+    expect(save).toHaveBeenCalledWith("farmer-1", [expect.objectContaining({ finger: "RIGHT_THUMB" })], { kind: "PHOTO" }, undefined);
   });
 
   it("offers no recapture to somebody without the grant", async () => {
@@ -181,7 +234,41 @@ describe("Recapturing a finger on file", () => {
     render(wrap(<FingerCapture farmer={person()} scannerReady canRecapture={false} onDone={() => undefined} />));
 
     fireEvent.click(await screen.findByLabelText(/person in this photo/i));
-    fireEvent.click(await screen.findByText("Right thumb"));
-    expect(screen.queryByText(/the finger on file will be replaced/i)).toBeNull();
+    const thumb = await screen.findByRole("button", { name: /right thumb/i });
+    const left = screen.getByRole("button", { name: /left thumb/i });
+    await waitFor(() => expect(left).toBeEnabled());
+    expect(thumb).toBeDisabled();
+  });
+
+  it("under a permit, saves only a full set and sends the permit with it", async () => {
+    vi.spyOn(deskApi, "fingersOnFile").mockResolvedValue({
+      onFile: ["RIGHT_THUMB", "LEFT_THUMB", "RIGHT_INDEX"],
+      missing: [],
+      required: 3,
+    });
+    vi.spyOn(bridge, "captureFinger").mockResolvedValue(reading(75));
+    const save = vi.spyOn(deskApi, "saveFingerprintSet").mockResolvedValue({ fingersOnFile: 3, required: 3 });
+    render(
+      wrap(<FingerCapture farmer={person()} scannerReady recapturePermitId="permit-1" onDone={() => undefined} />),
+    );
+
+    fireEvent.click(await screen.findByLabelText(/person in this photo/i));
+    const thumb = await screen.findByRole("button", { name: /right thumb/i });
+    await waitFor(() => expect(thumb).toBeEnabled());
+
+    fireEvent.click(thumb);
+    expect(await screen.findByText(/read at least 3 fingers first/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save 1 fingerprint/i })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /left thumb/i }));
+    await screen.findByRole("button", { name: /save 2 fingerprints/i });
+    fireEvent.click(screen.getByRole("button", { name: /right index/i }));
+    const saveButton = await screen.findByRole("button", { name: /save 3 fingerprints/i });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
+
+    await screen.findByText(/3 fingerprints saved/i);
+    expect(save).toHaveBeenCalledWith("farmer-1", expect.any(Array), { kind: "PHOTO" }, "permit-1");
+    expect(save.mock.calls[0][1]).toHaveLength(3);
   });
 });

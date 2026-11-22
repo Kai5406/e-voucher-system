@@ -14,6 +14,11 @@ export interface DeskQueueParams {
   /** YYYY-MM-DD. The desk normally works today's people. */
   since?: string;
   page?: number;
+  /**
+   * Everyone, not only those short of fingers: for somebody allowed to
+   * recapture, who must be able to bring anybody to the desk.
+   */
+  everyone?: boolean;
 }
 
 export interface DeskQueue {
@@ -22,8 +27,10 @@ export interface DeskQueue {
 }
 
 export async function deskQueue(params: DeskQueueParams = {}): Promise<DeskQueue> {
-  const cleaned: Record<string, string | number> = { fingers: "pending", per_page: 50, sort: "-created_at" };
-  Object.entries(params).forEach(([k, v]) => {
+  const { everyone, ...rest } = params;
+  const cleaned: Record<string, string | number> = { per_page: 50, sort: "-created_at" };
+  if (!everyone) cleaned.fingers = "pending";
+  Object.entries(rest).forEach(([k, v]) => {
     if (v !== undefined && v !== null && v !== "") cleaned[k] = v as string | number;
   });
   const { data } = await api.get<DeskQueue>("/v1/farmers", { params: cleaned });
@@ -68,22 +75,28 @@ export interface DeskCapture {
   deviceSerial: string | null;
 }
 
-export async function saveDeskFinger(
+/**
+ * Save every finger read at the desk together. The server stores all of them
+ * or none: a refusal leaves what was on file untouched.
+ */
+export async function saveFingerprintSet(
   farmerId: string,
-  capture: DeskCapture,
+  captures: DeskCapture[],
   check: IdentityCheck,
-  /** A recapture the office allowed: the first finger clears the old set. */
+  /** A recapture the office allowed: the set replaces every finger on file. */
   recapturePermitId?: string,
 ): Promise<{ fingersOnFile: number; required: number }> {
   const { data } = await api.post<{ meta: { fingers_on_file: number; fingers_required: number } }>(
-    `/v1/farmers/${farmerId}/fingerprints`,
+    `/v1/farmers/${farmerId}/fingerprints/set`,
     {
-      finger: capture.finger,
-      template_format: capture.format,
-      template: capture.template,
-      quality: capture.quality,
-      device_model: capture.deviceModel,
-      device_serial: capture.deviceSerial,
+      fingers: captures.map((capture) => ({
+        finger: capture.finger,
+        template_format: capture.format,
+        template: capture.template,
+        quality: capture.quality,
+        device_model: capture.deviceModel,
+        device_serial: capture.deviceSerial,
+      })),
       captured_at: new Date().toISOString(),
       captured_via: "DESK",
       identity_check: check.kind,

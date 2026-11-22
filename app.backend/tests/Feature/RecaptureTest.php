@@ -429,3 +429,99 @@ it('puts somebody with a full set and an open fingerprint recapture in the desk 
     expect(RecapturePermit::query()->find($permit)->closed_at)->not->toBeNull()
         ->and($queue())->not->toContain($full->id);
 });
+
+/**
+ * @param  list<string>  $fingers
+ * @param  array<string, mixed>  $extra
+ * @return array<string, mixed>
+ */
+function rcpSet(array $fingers, string $byte = 'b', array $extra = []): array
+{
+    return array_merge([
+        'captured_via' => 'DESK',
+        'identity_check' => 'NATIONAL_ID',
+        'confirm_national_id' => 'PDK119AW',
+        'fingers' => array_map(fn (string $finger) => [
+            'finger' => $finger,
+            'template_format' => TemplateFormat::ISO_19794_2->value,
+            'template' => base64_encode(str_repeat($byte, 380)),
+            'quality' => 75,
+            'device_model' => 'ZKTeco ZK9500',
+        ], $fingers),
+    ], $extra);
+}
+
+it('saves a set of desk fingers together for a new beneficiary', function () {
+    $farmer = rcpFarmer();
+
+    actingAs(rcpUser())
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints/set", rcpSet(['RIGHT_THUMB', 'LEFT_THUMB', 'RIGHT_INDEX']))
+        ->assertCreated()
+        ->assertJsonPath('meta.enrolled', true)
+        ->assertJsonCount(3, 'data');
+
+    expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->pluck('identity_check')->unique()->all())->toBe(['NATIONAL_ID']);
+});
+
+it('replaces the old set under a permit only when the new set is complete, else changes nothing', function () {
+    $farmer = rcpFarmer();
+    $officer = rcpUser();
+    foreach (['RIGHT_THUMB', 'LEFT_THUMB', 'RIGHT_INDEX', 'LEFT_INDEX'] as $finger) {
+        actingAs($officer)->postJson("/api/v1/farmers/{$farmer->id}/fingerprints", rcpFinger(['finger' => $finger]))->assertCreated();
+    }
+    $permit = rcpAllow($farmer, ['FINGERPRINTS'], 'Fingers of the wrong person');
+
+    // Two fingers is short of the three required: refused, the old four stay.
+    actingAs($officer)
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints/set", rcpSet(['RIGHT_THUMB', 'LEFT_THUMB'], 'b', ['recapture_permit_id' => $permit]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('fingers');
+
+    expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->count())->toBe(4)
+        ->and(RecapturePermit::query()->find($permit)->closed_at)->toBeNull()
+        ->and(FarmerRevision::query()->where('part', 'FINGERPRINTS')->count())->toBe(0);
+
+    // The full set: the old four go, the new three are on file, permit done.
+    actingAs($officer)
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints/set", rcpSet(['RIGHT_THUMB', 'LEFT_THUMB', 'LEFT_RING'], 'b', ['recapture_permit_id' => $permit]))
+        ->assertCreated();
+
+    $fingers = FarmerFingerprint::query()->where('farmer_id', $farmer->id)->pluck('finger')->map->value->sort()->values()->all();
+    expect($fingers)->toBe(['LEFT_RING', 'LEFT_THUMB', 'RIGHT_THUMB'])
+        ->and(RecapturePermit::query()->find($permit)->close_reason)->toBe('COMPLETED');
+});
+
+it('lets an administrator replace chosen fingers without a permit, and refuses an officer', function () {
+    $farmer = rcpFarmer();
+    $officer = rcpUser();
+    actingAs($officer)->postJson("/api/v1/farmers/{$farmer->id}/fingerprints/set", rcpSet(['RIGHT_THUMB', 'LEFT_THUMB', 'RIGHT_INDEX'], 'a'))->assertCreated();
+
+    // An officer may not replace a finger on file; nothing in the set is saved.
+    actingAs($officer)
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints/set", rcpSet(['LEFT_INDEX', 'RIGHT_THUMB'], 'b'))
+        ->assertStatus(422);
+    expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->count())->toBe(3);
+
+    // An administrator replaces just the thumb; the other two stay as they were.
+    actingAs(rcpUser('admin'))
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints/set", rcpSet(['RIGHT_THUMB'], 'c'))
+        ->assertCreated();
+
+    $thumb = FarmerFingerprint::query()->where('farmer_id', $farmer->id)->where('finger', 'RIGHT_THUMB')->sole();
+    expect((string) $thumb->template)->toBe(base64_encode(str_repeat('c', 380)))
+        ->and(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->count())->toBe(3);
+});
+
+it('refuses a desk set without an identity check, or with the same finger twice', function () {
+    $farmer = rcpFarmer();
+
+    actingAs(rcpUser())
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints/set", rcpSet(['RIGHT_THUMB'], 'b', ['identity_check' => null, 'confirm_national_id' => null]))
+        ->assertStatus(422)->assertJsonValidationErrors('identity_check');
+
+    actingAs(rcpUser())
+        ->postJson("/api/v1/farmers/{$farmer->id}/fingerprints/set", rcpSet(['RIGHT_THUMB', 'RIGHT_THUMB']))
+        ->assertStatus(422);
+
+    expect(FarmerFingerprint::query()->where('farmer_id', $farmer->id)->count())->toBe(0);
+});

@@ -59,8 +59,8 @@ export default function FarmerFingerprintsPage() {
 
       {permit && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Recapture of the fingers allowed{permit.granted_by ? ` by ${permit.granted_by}` : ""}: {permit.reason}. The first
-          finger you save removes all the fingers on file, so take the full set.
+          Recapture of the fingers allowed{permit.granted_by ? ` by ${permit.granted_by}` : ""}: {permit.reason}. Read the
+          full set, then Save: it replaces every finger on file. Nothing changes until you save.
         </Alert>
       )}
 

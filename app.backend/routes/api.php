@@ -307,6 +307,9 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:farmers.recapture_biometrics');
         Route::middleware('permission:farmers.enrol_biometrics')->group(function () {
             Route::post('farmers/{farmer}/fingerprints', [FarmerFingerprintController::class, 'store']);
+            // The console's Save button: every finger read at the desk,
+            // stored together or not at all.
+            Route::post('farmers/{farmer}/fingerprints/set', [FarmerFingerprintController::class, 'storeSet']);
 
             // The photograph that backs up the fingerprint. Taking it is part
             // of the same act of enrolment, so it is the same grant.

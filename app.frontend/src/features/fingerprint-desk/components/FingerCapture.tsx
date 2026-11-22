@@ -6,7 +6,6 @@ import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Checkbox from "@mui/material/Checkbox";
-import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
@@ -14,20 +13,37 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import FingerprintIcon from "@mui/icons-material/esm/Fingerprint";
 import CheckCircleIcon from "@mui/icons-material/esm/CheckCircle";
+import FiberNewIcon from "@mui/icons-material/esm/FiberNew";
 import FarmerPhoto from "../../farmers/components/FarmerPhoto";
 import type { FarmerRecord } from "../../farmers/types";
 import { FINGER_CODE } from "../../identity-check/types";
 import AnotherFinger, { FINGER_NAMES } from "../../identity-check/AnotherFinger";
 import { BridgeError, captureFinger } from "../../../lib/scannerBridge";
-import { fingersOnFile, saveDeskFinger, type FingersOnFile, type IdentityCheck } from "../api";
+import { fingersOnFile, saveFingerprintSet, type DeskCapture, type FingersOnFile, type IdentityCheck } from "../api";
 
 /**
  * Taking one beneficiary's fingers on this PC: confirm it is the right
- * person, then capture what is missing. Used by the fingerprint desk and by
- * a farmer's own fingerprint page.
+ * person, read the fingers, then Save. Used by the fingerprint desk and by a
+ * farmer's own fingerprint page.
  *
- * A finger already on file is shown as done. Somebody allowed to recapture
- * (a system administrator) can take it again, which replaces it.
+ * ## Nothing is saved until Save
+ *
+ * A read is held on screen, not sent. Any finger can be read again as often
+ * as needed; the newest read replaces the one held. Save sends the whole set
+ * in one request, and the server stores all of it or none of it.
+ *
+ * This replaced saving each finger the moment it was read (2026-11-22). Under
+ * a recapture permit the first saved finger wiped the old set, so one bad
+ * read after it left the person with half a set, and the only way back was to
+ * delete the farmer and start again.
+ *
+ * ## Replacing fingers on file
+ *
+ * Reading a finger already on file is offered to somebody who may recapture
+ * (farmers.recapture_biometrics) or under a recapture permit. With a permit,
+ * Save replaces EVERY finger on file with the set read here, so the set must
+ * hold all the required fingers. Without one, each finger read replaces only
+ * itself.
  */
 
 /** Same floor as the handset: below it the frame is dim, not a finger. */
@@ -43,6 +59,8 @@ function refusal(error: unknown, fallback: string): string {
   return fallback;
 }
 
+const nameOf = (finger: string) => FINGER_NAMES[finger] ?? finger;
+
 export default function FingerCapture({
   farmer,
   scannerReady,
@@ -50,30 +68,41 @@ export default function FingerCapture({
   doneLabel = "Next person",
   canRecapture = false,
   recapturePermitId,
+  onUnsavedChange,
 }: {
   farmer: FarmerRecord;
   scannerReady: boolean;
   onDone: () => void;
   doneLabel?: string;
-  /** farmers.recapture_biometrics: a finger on file may be taken again. */
+  /** farmers.recapture_biometrics: a finger on file may be read again and replaced. */
   canRecapture?: boolean;
   /**
-   * A recapture permit the office granted for this farmer's fingers. The
-   * first finger saved under it clears the whole old set on the server.
+   * A recapture permit the office granted for this farmer's fingers. Save
+   * then replaces the whole set on file with the one read here.
    */
   recapturePermitId?: string;
+  /** Told whether readings are held and not saved, so a page can warn before leaving. */
+  onUnsavedChange?: (unsaved: boolean) => void;
 }) {
   const [fingers, setFingers] = useState<FingersOnFile | null>(null);
-  const [recapture, setRecapture] = useState<string | null>(null);
+  const [held, setHeld] = useState<Record<string, DeskCapture>>({});
   const [faceMatches, setFaceMatches] = useState(false);
   const [typedId, setTypedId] = useState("");
   const [scanning, setScanning] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ tone: "success" | "error" | "warning"; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  // A permit is spent by the save that completes it; it is not sent again.
+  const [permitUsed, setPermitUsed] = useState(false);
+  const [message, setMessage] = useState<{ tone: "success" | "error" | "warning" | "info"; text: string } | null>(null);
+
+  const permitId = permitUsed ? undefined : recapturePermitId;
+  const mayReplace = canRecapture || permitId !== undefined;
 
   useEffect(() => {
     fingersOnFile(farmer.id)
       .then(setFingers)
-      .catch((error) => setMessage({ tone: "error", text: refusal(error, "Unable to retrieve the fingerprints on file for this beneficiary.") }));
+      .catch((error) =>
+        setMessage({ tone: "error", text: refusal(error, "Unable to retrieve the fingerprints on file for this beneficiary.") }),
+      );
   }, [farmer.id]);
 
   // A photo on file means the face is the check. With no photo (somebody
@@ -85,10 +114,21 @@ export default function FingerCapture({
     return typed === farmer.national_id ? { kind: "NATIONAL_ID", nationalId: typed } : null;
   }, [farmer.has_photo, farmer.national_id, faceMatches, typedId]);
 
-  const needed = fingers ? Math.max(0, fingers.required - fingers.onFile.length) : 0;
-  const complete = fingers !== null && needed === 0;
+  const heldFingers = Object.keys(held);
 
-  const take = async (finger: string) => {
+  useEffect(() => {
+    onUnsavedChange?.(heldFingers.length > 0);
+  }, [heldFingers.length, onUnsavedChange]);
+  const onFile = fingers?.onFile ?? [];
+  const shown = fingers ? [...new Set([...fingers.onFile, ...fingers.missing, ...heldFingers])] : [];
+  const replacing = heldFingers.filter((f) => onFile.includes(f));
+  const required = fingers?.required ?? 0;
+  const shortOfSet = permitId !== undefined && heldFingers.length < required;
+  const needed = fingers ? Math.max(0, required - new Set([...onFile, ...heldFingers]).size) : 0;
+  const complete = fingers !== null && heldFingers.length === 0 && onFile.length >= required;
+  const busy = scanning !== null || saving;
+
+  const read = async (finger: string) => {
     if (!check) return;
     setScanning(finger);
     setMessage(null);
@@ -101,32 +141,73 @@ export default function FingerCapture({
         });
         return;
       }
-      await saveDeskFinger(farmer.id, { finger, ...reading }, check, recapturePermitId);
-      const replaced = fingers?.onFile.includes(finger) ?? false;
-      if (recapturePermitId) {
-        // The server cleared the old set on the first finger; read it back.
-        setFingers(await fingersOnFile(farmer.id));
-        setMessage({ tone: "success", text: `${FINGER_NAMES[finger] ?? finger} recaptured (quality ${reading.quality}).` });
-        return;
-      }
-      setFingers((prev) =>
-        prev
-          ? {
-              ...prev,
-              onFile: prev.onFile.includes(finger) ? prev.onFile : [...prev.onFile, finger],
-              missing: prev.missing.filter((f) => f !== finger),
-            }
-          : prev,
-      );
+      setHeld((prev) => ({ ...prev, [finger]: { finger, ...reading } }));
       setMessage({
-        tone: "success",
-        text: `${FINGER_NAMES[finger] ?? finger} ${replaced ? "recaptured" : "saved"} (quality ${reading.quality}).`,
+        tone: "info",
+        text: `${nameOf(finger)} read (quality ${reading.quality}). Not saved yet: click Save when all the fingers are read.`,
       });
     } catch (error) {
-      setMessage({ tone: "error", text: refusal(error, "The fingerprint was not saved.") });
+      setMessage({ tone: "error", text: refusal(error, "The finger could not be read.") });
     } finally {
       setScanning(null);
     }
+  };
+
+  const save = async () => {
+    if (!check || heldFingers.length === 0) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      await saveFingerprintSet(farmer.id, Object.values(held), check, permitId);
+      const count = heldFingers.length;
+      setHeld({});
+      if (permitId) setPermitUsed(true);
+      setFingers(await fingersOnFile(farmer.id));
+      setMessage({ tone: "success", text: `${count} fingerprint${count === 1 ? "" : "s"} saved.` });
+    } catch (error) {
+      setMessage({ tone: "error", text: refusal(error, "The fingerprints were not saved. Nothing on file was changed.") });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const tile = (finger: string) => {
+    const reading = held[finger];
+    const isOnFile = onFile.includes(finger);
+    const locked = isOnFile && !reading && !mayReplace;
+    const label = reading ? `New · quality ${reading.quality}` : isOnFile ? "On file" : "Not taken";
+
+    return (
+      <Button
+        key={finger}
+        variant={reading ? "contained" : "outlined"}
+        color={reading ? "primary" : isOnFile ? "success" : "inherit"}
+        disabled={!check || !scannerReady || busy || locked}
+        onClick={() => void read(finger)}
+        startIcon={
+          scanning === finger ? (
+            <CircularProgress size={16} color="inherit" />
+          ) : reading ? (
+            <FiberNewIcon />
+          ) : isOnFile ? (
+            <CheckCircleIcon />
+          ) : (
+            <FingerprintIcon />
+          )
+        }
+        sx={{ flexDirection: "row", justifyContent: "flex-start", textAlign: "left", minWidth: 170 }}
+        title={locked ? "Only somebody allowed to recapture can replace a finger on file." : undefined}
+      >
+        <Box>
+          <Box component="span" sx={{ display: "block", lineHeight: 1.2 }}>
+            {nameOf(finger)}
+          </Box>
+          <Box component="span" sx={{ display: "block", fontSize: 11, fontWeight: 400, opacity: 0.85 }}>
+            {label}
+          </Box>
+        </Box>
+      </Button>
+    );
   };
 
   return (
@@ -167,82 +248,56 @@ export default function FingerCapture({
               </Box>
             )}
 
-            <Typography sx={{ fontWeight: 700, mt: 2, mb: 1 }}>
-              2. Capture {fingers ? `${needed} more finger${needed === 1 ? "" : "s"}` : "fingerprints"}
+            <Typography sx={{ fontWeight: 700, mt: 2, mb: 0.5 }}>2. Read the fingers</Typography>
+            <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 1 }}>
+              Click a finger to read it. Read it again to replace the reading.
+              {mayReplace && onFile.length > 0 ? " Fingers on file can be read again too." : ""}
+              {fingers && needed > 0 ? ` ${needed} more needed.` : ""}
             </Typography>
 
             {fingers === null ? (
               <CircularProgress size={20} />
             ) : (
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                {[...new Set([...fingers.onFile, ...fingers.missing])].map((finger) => {
-                  const done = fingers.onFile.includes(finger);
-                  return done ? (
-                    <Chip
-                      key={finger}
-                      color="success"
-                      icon={<CheckCircleIcon />}
-                      label={FINGER_NAMES[finger] ?? finger}
-                      // Taking it again replaces it; only an administrator may.
-                      onClick={
-                        (canRecapture || recapturePermitId) && check && scannerReady && scanning === null
-                          ? () => setRecapture(finger)
-                          : undefined
-                      }
-                    />
-                  ) : (
-                    <Button
-                      key={finger}
-                      variant="outlined"
-                      startIcon={scanning === finger ? <CircularProgress size={16} /> : <FingerprintIcon />}
-                      disabled={!check || !scannerReady || scanning !== null || complete}
-                      onClick={() => void take(finger)}
-                    >
-                      {FINGER_NAMES[finger] ?? finger}
-                    </Button>
-                  );
-                })}
-                {/* Any other finger, also after the three required are on file. */}
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+                {shown.map(tile)}
+                {/* Any other finger: a scarred thumb, a missing index. */}
                 <AnotherFinger
-                  exclude={[...fingers.onFile, ...fingers.missing]}
-                  disabled={!check || !scannerReady || scanning !== null}
-                  onPick={(finger) => void take(finger)}
+                  exclude={shown}
+                  disabled={!check || !scannerReady || busy}
+                  onPick={(finger) => void read(finger)}
                 />
               </Stack>
             )}
 
-            {(canRecapture || recapturePermitId) && fingers !== null && fingers.onFile.length > 0 && (
-              <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 1 }}>
-                To recapture a finger on file, click it.
-              </Typography>
-            )}
-
-            {recapture && (
-              <Alert
-                severity="warning"
-                sx={{ mt: 2 }}
-                action={
-                  <Stack direction="row" spacing={1}>
-                    <Button color="inherit" size="small" onClick={() => setRecapture(null)}>
-                      Cancel
-                    </Button>
-                    <Button
-                      color="inherit"
-                      size="small"
-                      variant="outlined"
-                      onClick={() => {
-                        const finger = recapture;
-                        setRecapture(null);
-                        void take(finger);
-                      }}
-                    >
-                      Recapture
-                    </Button>
-                  </Stack>
-                }
-              >
-                Recapture the {FINGER_NAMES[recapture] ?? recapture}? The finger on file will be replaced.
-              </Alert>
+            {heldFingers.length > 0 && (
+              <Box sx={{ mt: 2 }}>
+                <Typography sx={{ fontWeight: 700, mb: 1 }}>3. Save</Typography>
+                {permitId !== undefined ? (
+                  <Alert severity="warning" sx={{ mb: 1 }}>
+                    Saving replaces every finger on file ({onFile.length}) with the {heldFingers.length} read here.
+                    {shortOfSet ? ` Read at least ${required} fingers first.` : ""}
+                  </Alert>
+                ) : (
+                  replacing.length > 0 && (
+                    <Alert severity="warning" sx={{ mb: 1 }}>
+                      Saving replaces the {replacing.map(nameOf).join(", ")} on file.
+                    </Alert>
+                  )
+                )}
+                <Stack direction="row" spacing={1}>
+                  <Button
+                    variant="contained"
+                    disabled={!check || busy || shortOfSet}
+                    startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+                    onClick={() => void save()}
+                  >
+                    Save {heldFingers.length} fingerprint{heldFingers.length === 1 ? "" : "s"}
+                  </Button>
+                  <Button disabled={busy} onClick={() => setHeld({})}>
+                    Discard readings
+                  </Button>
+                </Stack>
+              </Box>
             )}
 
             {message && (

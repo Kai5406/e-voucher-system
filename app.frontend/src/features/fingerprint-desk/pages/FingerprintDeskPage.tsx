@@ -71,7 +71,22 @@ export default function FingerprintDeskPage() {
   const [queueError, setQueueError] = useState<string | null>(null);
 
   const { can } = useAuth();
+  const canRecapture = can("farmers.recapture_biometrics");
+  // Somebody who may recapture can bring anybody to the desk, not only the
+  // people still short of fingers.
+  const [everyone, setEveryone] = useState(false);
   const [selected, setSelected] = useState<FarmerRecord | null>(null);
+  // Readings held on screen and not saved. Picking somebody else would drop
+  // them, so the officer is asked first.
+  const [unsaved, setUnsaved] = useState(false);
+  const pick = (farmer: FarmerRecord | null) => {
+    if (unsaved && farmer?.id !== selected?.id
+      && !window.confirm("Fingers read for this person are not saved yet. Leave without saving?")) {
+      return;
+    }
+    setUnsaved(false);
+    setSelected(farmer);
+  };
   // A recapture of the fingers the office allowed for the person picked: the
   // desk then redoes the whole set under it, with the trail on the farmer.
   const [permit, setPermit] = useState<RecapturePermit | null>(null);
@@ -92,7 +107,11 @@ export default function FingerprintDeskPage() {
 
   const loadQueue = useCallback(async () => {
     try {
-      const page = await deskQueue({ search: search.trim(), since: todayOnly ? today() : undefined });
+      const page = await deskQueue({
+        search: search.trim(),
+        since: todayOnly ? today() : undefined,
+        everyone: canRecapture && everyone,
+      });
       setQueue(page.data);
       setQueueTotal(page.meta.total);
       setQueueError(null);
@@ -101,7 +120,7 @@ export default function FingerprintDeskPage() {
     } finally {
       setQueueLoading(false);
     }
-  }, [search, todayOnly]);
+  }, [search, todayOnly, everyone, canRecapture]);
 
   // The queue fills while the desk works: the phones keep sending people.
   useEffect(() => {
@@ -132,12 +151,23 @@ export default function FingerprintDeskPage() {
           <Card variant="outlined">
             <CardContent>
               <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-                <Typography sx={{ fontWeight: 700 }}>Waiting ({queueTotal})</Typography>
+                <Typography sx={{ fontWeight: 700 }}>
+                  {everyone && canRecapture ? "All beneficiaries" : "Waiting"} ({queueTotal})
+                </Typography>
                 <FormControlLabel
                   control={<Switch size="small" checked={todayOnly} onChange={(e) => setTodayOnly(e.target.checked)} />}
                   label={<Typography sx={{ fontSize: 13 }}>Today only</Typography>}
                 />
               </Stack>
+              {canRecapture && (
+                <FormControlLabel
+                  sx={{ mb: 1 }}
+                  control={<Switch size="small" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />}
+                  label={
+                    <Typography sx={{ fontSize: 13 }}>Include beneficiaries with fingers on file (to recapture)</Typography>
+                  }
+                />
+              )}
               <TextField
                 size="small"
                 fullWidth
@@ -161,7 +191,7 @@ export default function FingerprintDeskPage() {
                     <ListItemButton
                       key={farmer.id}
                       selected={selected?.id === farmer.id}
-                      onClick={() => setSelected(farmer)}
+                      onClick={() => pick(farmer)}
                     >
                       <ListItemText
                         primary={farmer.full_name}
@@ -188,8 +218,8 @@ export default function FingerprintDeskPage() {
           >
           {selected && permit && (
             <Alert severity="warning" sx={{ mb: 2 }}>
-              Recapture of the fingers allowed{permit.granted_by ? ` by ${permit.granted_by}` : ""}: {permit.reason}. The
-              first finger you save removes all the fingers on file, so take the full set.
+              Recapture of the fingers allowed{permit.granted_by ? ` by ${permit.granted_by}` : ""}: {permit.reason}. Read
+              the full set, then Save: it replaces every finger on file. Nothing changes until you save.
             </Alert>
           )}
           {selected ? (
@@ -197,8 +227,9 @@ export default function FingerprintDeskPage() {
               key={`${selected.id}-${permit?.id ?? "none"}`}
               farmer={selected}
               scannerReady={scannerReady}
-              canRecapture={can("farmers.recapture_biometrics")}
+              canRecapture={canRecapture}
               recapturePermitId={permit?.id}
+              onUnsavedChange={setUnsaved}
               onDone={() => {
                 setSelected(null);
                 void loadQueue();
