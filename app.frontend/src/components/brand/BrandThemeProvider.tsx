@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { ThemeProvider } from "@mui/material";
 import { useAuth } from "../../context/AuthContext";
+import { useColorMode } from "../../context/ColorModeContext";
 import { brandedTheme } from "../../theme";
 
 /**
@@ -10,10 +11,11 @@ import { brandedTheme } from "../../theme";
  */
 export default function BrandThemeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { mode } = useColorMode();
   const brand = user?.office?.brand;
   const theme = useMemo(
-    () => brandedTheme(brand ? { primary_color: brand.primary_color, accent_color: brand.accent_color } : null),
-    [brand],
+    () => brandedTheme(brand ? { primary_color: brand.primary_color, accent_color: brand.accent_color } : null, mode),
+    [brand, mode],
   );
 
   return <ThemeProvider theme={theme}>{children}</ThemeProvider>;

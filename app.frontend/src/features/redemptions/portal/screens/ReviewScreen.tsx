@@ -76,13 +76,13 @@ const STATUS_TONE: Record<
   ISSUED: {
     label: "Ready to redeem",
     bg: "rgba(0,110,182,0.08)",
-    fg: "#004f88",
+    fg: "primary.main",
     border: "rgba(0,110,182,0.25)",
   },
   PARTIALLY_REDEEMED: {
     label: "Partially collected — inputs outstanding",
     bg: "rgba(0,110,182,0.08)",
-    fg: "#004f88",
+    fg: "primary.main",
     border: "rgba(0,110,182,0.25)",
   },
   REDEEMED: {
@@ -93,9 +93,9 @@ const STATUS_TONE: Record<
   },
   CANCELLED: {
     label: "Cancelled",
-    bg: "rgba(28,43,31,0.06)",
-    fg: "#37474f",
-    border: "rgba(28,43,31,0.15)",
+    bg: "action.hover",
+    fg: "text.secondary",
+    border: "divider",
   },
   EXPIRED: {
     label: "Expired",
@@ -443,9 +443,9 @@ export default function ReviewScreen({
                           px: 1,
                           py: 0.5,
                           borderRadius: 1.5,
-                          bgcolor: item.collected ? "rgba(28,43,31,0.04)" : "rgba(0,110,182,0.04)",
+                          bgcolor: item.collected ? "action.hover" : "rgba(0,110,182,0.04)",
                           border: 1,
-                          borderColor: item.collected ? "rgba(28,43,31,0.10)" : "rgba(0,110,182,0.10)",
+                          borderColor: item.collected ? "divider" : "rgba(0,110,182,0.10)",
                           opacity: item.collected ? 0.7 : 1,
                         }}
                       >

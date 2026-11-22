@@ -26,10 +26,10 @@ const USER_TYPE_LABEL: Record<UserType, string> = {
 };
 
 const USER_TYPE_TONE: Record<UserType, { bg: string; fg: string }> = {
-  INTERNAL: { bg: "rgba(0,110,182,0.12)", fg: "#004f88" },
+  INTERNAL: { bg: "rgba(0,110,182,0.12)", fg: "primary.main" },
   DEALER: { bg: "rgba(46,125,50,0.14)", fg: "#1b5e20" },
   FARMER: { bg: "rgba(249,168,37,0.18)", fg: "#8d6e00" },
-  EXTERNAL: { bg: "rgba(120,144,156,0.18)", fg: "#37474f" },
+  EXTERNAL: { bg: "rgba(120,144,156,0.18)", fg: "text.secondary" },
 };
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

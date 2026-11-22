@@ -130,7 +130,7 @@ function ErrorPanel({ error, onRetry }: { error: Error; onRetry: () => void }) {
             p: 1.5,
             mb: 2.5,
             borderRadius: 1.5,
-            bgcolor: "rgba(28,43,31,0.04)",
+            bgcolor: "action.hover",
             border: 1,
             borderColor: "divider",
             fontFamily: "monospace",

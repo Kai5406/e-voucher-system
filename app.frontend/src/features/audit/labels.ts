@@ -147,8 +147,8 @@ export const ROLE_LABEL: Record<string, string> = {
 export const ROLE_TONE: Record<string, { bg: string; fg: string; border: string }> = {
   admin: { bg: "rgba(245,124,0,0.10)", fg: "#b45309", border: "rgba(245,124,0,0.30)" },
   super_admin: { bg: "rgba(245,124,0,0.10)", fg: "#b45309", border: "rgba(245,124,0,0.30)" },
-  officer: { bg: "rgba(0,110,182,0.10)", fg: "#004f88", border: "rgba(0,110,182,0.25)" },
-  mne: { bg: "rgba(0,110,182,0.10)", fg: "#004f88", border: "rgba(0,110,182,0.25)" },
+  officer: { bg: "rgba(0,110,182,0.10)", fg: "primary.main", border: "rgba(0,110,182,0.25)" },
+  mne: { bg: "rgba(0,110,182,0.10)", fg: "primary.main", border: "rgba(0,110,182,0.25)" },
   dealer: { bg: "rgba(46,125,50,0.10)", fg: "#2e7d32", border: "rgba(46,125,50,0.25)" },
 };
 
@@ -173,9 +173,9 @@ export const MODULE_LABEL: Record<string, string> = {
 };
 
 export const MODULE_TONE: Record<string, { bg: string; fg: string; border: string }> = {
-  auth: { bg: "rgba(28,43,31,0.06)", fg: "#37474f", border: "rgba(28,43,31,0.15)" },
-  users: { bg: "rgba(0,110,182,0.08)", fg: "#004f88", border: "rgba(0,110,182,0.20)" },
-  roles: { bg: "rgba(0,110,182,0.08)", fg: "#004f88", border: "rgba(0,110,182,0.20)" },
+  auth: { bg: "action.hover", fg: "text.secondary", border: "divider" },
+  users: { bg: "rgba(0,110,182,0.08)", fg: "primary.main", border: "rgba(0,110,182,0.20)" },
+  roles: { bg: "rgba(0,110,182,0.08)", fg: "primary.main", border: "rgba(0,110,182,0.20)" },
   farmers: { bg: "rgba(46,125,50,0.08)", fg: "#2e7d32", border: "rgba(46,125,50,0.20)" },
   groups: { bg: "rgba(46,125,50,0.08)", fg: "#2e7d32", border: "rgba(46,125,50,0.20)" },
   vouchers: { bg: "rgba(245,124,0,0.08)", fg: "#e65100", border: "rgba(245,124,0,0.25)" },
@@ -184,7 +184,7 @@ export const MODULE_TONE: Record<string, { bg: string; fg: string; border: strin
   packages: { bg: "rgba(123,31,162,0.08)", fg: "#6a1b9a", border: "rgba(123,31,162,0.20)" },
   seasons: { bg: "rgba(123,31,162,0.08)", fg: "#6a1b9a", border: "rgba(123,31,162,0.20)" },
   admin_units: { bg: "rgba(94,53,177,0.08)", fg: "#4527a0", border: "rgba(94,53,177,0.20)" },
-  exports: { bg: "rgba(28,43,31,0.06)", fg: "#37474f", border: "rgba(28,43,31,0.15)" },
+  exports: { bg: "action.hover", fg: "text.secondary", border: "divider" },
 };
 
 export function actionLabel(action: string): string {

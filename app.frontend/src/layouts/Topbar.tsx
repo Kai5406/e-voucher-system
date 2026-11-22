@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import BrandLogo from "../components/brand/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { TOPBAR_HEIGHT } from "./constants";
+import ColorModeSwitch from "./ColorModeSwitch";
 import OfficeSwitcher from "./OfficeSwitcher";
 
 /**
@@ -118,6 +119,7 @@ export default function Topbar() {
         {/* Where the bell was: it did nothing. The office is the thing that
             changes everything on screen, so it gets the spot. */}
         <OfficeSwitcher />
+        <ColorModeSwitch />
 
         <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 1.5 }} />
 

@@ -1,13 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { CssBaseline, ThemeProvider } from "@mui/material";
 import App from "./App";
 import BrandThemeProvider from "./components/brand/BrandThemeProvider";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AuthProvider } from "./context/AuthContext";
+import { ColorModeProvider } from "./context/ColorModeContext";
 import { ToastProvider } from "./lib/toast";
-import { theme } from "./theme";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
@@ -16,8 +15,7 @@ if (!rootElement) {
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <ColorModeProvider>
       <BrowserRouter>
         {/* Inside the router, so the fallback can offer a way back. This is the
             last line of defence — a throw in a provider or the layout shell
@@ -32,6 +30,6 @@ ReactDOM.createRoot(rootElement).render(
           </AuthProvider>
         </ErrorBoundary>
       </BrowserRouter>
-    </ThemeProvider>
+    </ColorModeProvider>
   </React.StrictMode>,
 );

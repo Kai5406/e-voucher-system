@@ -1,4 +1,4 @@
-﻿import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Box, Stack, Typography, type SvgIconProps } from "@mui/material";
 
 interface IdentityCellProps {
@@ -36,7 +36,7 @@ export default function IdentityCell({
   shape = "circle",
   tone = "primary",
 }: IdentityCellProps) {
-  const bg = tone === "primary" ? "rgba(0,110,182,0.12)" : "rgba(28,43,31,0.08)";
+  const bg = tone === "primary" ? "rgba(0,110,182,0.12)" : "action.selected";
   const fg = tone === "primary" ? "primary.dark" : "text.secondary";
 
   return (

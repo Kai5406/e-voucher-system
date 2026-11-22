@@ -41,7 +41,7 @@ export default function FlowStepper({ current }: FlowStepperProps) {
                   fontSize: 12,
                   fontWeight: 800,
                   flexShrink: 0,
-                  bgcolor: completed || active ? "primary.main" : "rgba(28,43,31,0.06)",
+                  bgcolor: completed || active ? "primary.main" : "action.hover",
                   color: completed || active ? "primary.contrastText" : "text.disabled",
                   boxShadow: active ? "0 0 0 4px rgba(249,168,37,0.25)" : "none",
                   transition: "box-shadow .15s ease, background-color .15s ease",
@@ -72,7 +72,7 @@ export default function FlowStepper({ current }: FlowStepperProps) {
                   width: { xs: 16, sm: 32 },
                   height: 2,
                   borderRadius: 1,
-                  bgcolor: completed ? "primary.main" : "rgba(28,43,31,0.08)",
+                  bgcolor: completed ? "primary.main" : "action.selected",
                   transition: "background-color .15s ease",
                 }}
               />

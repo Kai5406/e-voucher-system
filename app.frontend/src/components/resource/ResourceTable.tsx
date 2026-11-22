@@ -1,4 +1,5 @@
-﻿import type { ReactNode } from "react";
+import type { Theme } from "@mui/material/styles";
+import type { ReactNode } from "react";
 import { Box, Paper } from "@mui/material";
 import { DataGrid, type DataGridProps, type GridValidRowModel } from "@mui/x-data-grid";
 
@@ -82,7 +83,8 @@ export default function ResourceTable<R extends GridValidRowModel>({
 
           // ── Header band ─────────────────────────────────────────────
           "& .MuiDataGrid-columnHeaders": {
-            backgroundColor: "#f5f9fc",
+            // A faint blue band on light; a lifted surface on dark.
+            backgroundColor: (t: Theme) => (t.palette.mode === "dark" ? "rgba(255,255,255,0.04)" : "#f5f9fc"),
             borderBottom: 1,
             borderColor: "divider",
           },
@@ -104,7 +106,7 @@ export default function ResourceTable<R extends GridValidRowModel>({
           // v7 but we re-state it explicitly so multi-line content (identity
           // cells, group cells) sits in the middle, never floats down.
           "& .MuiDataGrid-cell": {
-            borderColor: "rgba(28, 43, 31, 0.05)",
+            borderColor: "divider",
             display: "flex",
             alignItems: "center",
             paddingTop: 0,

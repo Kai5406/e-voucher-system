@@ -121,8 +121,8 @@ function StatStrip({ values, loading }: { values: AuditStats | null; loading: bo
         const accent =
           item.tone === "success" ? "#2e7d32"
           : item.tone === "error" ? "#c62828"
-          : item.tone === "primary" ? "#004f88"
-          : "#37474f";
+          : item.tone === "primary" ? "primary.main"
+          : "text.secondary";
         return (
           <Box
             key={item.label}
@@ -328,7 +328,7 @@ export default function AuditLogPage() {
                         fontWeight: 700,
                         letterSpacing: 0.4,
                         ml: 0.25,
-                        bgcolor: ROLE_TONE[params.row.actor.role]?.bg ?? "rgba(0,0,0,0.05)",
+                        bgcolor: ROLE_TONE[params.row.actor.role]?.bg ?? "action.hover",
                         color: ROLE_TONE[params.row.actor.role]?.fg ?? "text.secondary",
                         border: 1,
                         borderColor: ROLE_TONE[params.row.actor.role]?.border ?? "divider",
@@ -387,7 +387,7 @@ export default function AuditLogPage() {
                     height: 18,
                     fontSize: 10,
                     fontWeight: 600,
-                    bgcolor: tone?.bg ?? "rgba(0,0,0,0.04)",
+                    bgcolor: tone?.bg ?? "action.hover",
                     color: tone?.fg ?? "text.secondary",
                     border: 1,
                     borderColor: tone?.border ?? "divider",

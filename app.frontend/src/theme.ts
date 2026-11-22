@@ -1,10 +1,13 @@
-﻿import { alpha, createTheme } from "@mui/material/styles";
+import { alpha, createTheme, lighten } from "@mui/material/styles";
+import type { PaletteMode } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 
 /** Manrope drives the UI/body; Albert Sans gives headings their character. */
 const bodyFont = '"Manrope", "Segoe UI", Roboto, system-ui, sans-serif';
 const displayFont = '"Albert Sans", "Manrope", "Segoe UI", system-ui, sans-serif';
-const borderSoft = "rgba(28,43,31,0.16)";
+
+/** Ink: the colour borders and tints are mixed from. Dark green on light, pale on dark. */
+const INK = { light: "28,43,31", dark: "226,236,229" } as const;
 
 /**
  * SAPP II / Ministry of Agriculture / IFAD identity, tuned for a premium,
@@ -19,9 +22,26 @@ const borderSoft = "rgba(28,43,31,0.16)";
  * the active-row rail on tables. The result reads as "UNDP blue product,
  * SAPP II green programme" rather than two brands shouting past each other.
  */
-export const theme = createTheme({
-  palette: {
-    mode: "light",
+/**
+ * Dark mode (2026-11-22) keeps the same identity: the same blue, maize and
+ * programme green, lifted a step so they read on a dark surface, over a
+ * green-tinted charcoal rather than pure black.
+ */
+function paletteFor(mode: PaletteMode) {
+  if (mode === "dark") {
+    return {
+      mode,
+      primary: { main: "#4a9fdb", dark: "#006eb6", light: "#82c0ec", contrastText: "#0b1a26" },
+      secondary: { main: "#f9a825" },
+      success: { main: "#66bb6a", dark: "#2e7d32", light: "#81c784", contrastText: "#0c1a0d" },
+      background: { default: "#0f1512", paper: "#17201b" },
+      text: { primary: "#e2ece5", secondary: "#9db3a5" },
+      divider: `rgba(${INK.dark},0.12)`,
+    } as const;
+  }
+
+  return {
+    mode,
     primary: { main: "#006eb6", dark: "#004f88", light: "#4a9fdb", contrastText: "#ffffff" },
     secondary: { main: "#f9a825" },
     // Tuned to the SAPP II logo green so validate/redeem/success surfaces
@@ -29,8 +49,17 @@ export const theme = createTheme({
     success: { main: "#2e7d32", dark: "#1b5e20", light: "#4caf50", contrastText: "#ffffff" },
     background: { default: "#f1f5f9", paper: "#ffffff" },
     text: { primary: "#1c2b1f", secondary: "#5d6f62" },
-    divider: "rgba(28,43,31,0.10)",
-  },
+    divider: `rgba(${INK.light},0.10)`,
+  } as const;
+}
+
+/** The console theme in light or dark. */
+export function buildTheme(mode: PaletteMode = "light"): Theme {
+  const ink = INK[mode];
+  const borderSoft = `rgba(${ink},0.16)`;
+
+  return createTheme({
+  palette: paletteFor(mode),
   shape: { borderRadius: 6 },
   typography: {
     fontFamily: bodyFont,
@@ -52,7 +81,7 @@ export const theme = createTheme({
     MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
     MuiCard: {
       defaultProps: { elevation: 0 },
-      styleOverrides: { root: { border: "1px solid rgba(28,43,31,0.08)", borderRadius: 12 } },
+      styleOverrides: { root: { border: `1px solid rgba(${ink},0.08)`, borderRadius: 12 } },
     },
     MuiAppBar: { defaultProps: { color: "default" } },
     MuiListItemButton: { styleOverrides: { root: { borderRadius: 6 } } },
@@ -65,7 +94,7 @@ export const theme = createTheme({
           fontSize: 14,
           transition: "box-shadow .15s ease, border-color .15s ease",
           "& .MuiOutlinedInput-notchedOutline": { borderColor: borderSoft },
-          "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "rgba(28,43,31,0.30)" },
+          "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: `rgba(${ink},0.30)` },
           "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
             borderColor: theme.palette.primary.main,
             borderWidth: 1,
@@ -79,7 +108,11 @@ export const theme = createTheme({
     MuiMenuItem: { styleOverrides: { root: { fontSize: 14 } } },
     MuiChip: { styleOverrides: { root: { borderRadius: 6, fontWeight: 600 } } },
   },
-});
+  });
+}
+
+/** The light theme: the default, and what the tests render with. */
+export const theme = buildTheme("light");
 
 /**
  * The theme in an office's own colours. Donors want their programme to look
@@ -87,15 +120,23 @@ export const theme = createTheme({
  * in. Everything else (type, shapes, density) stays the same for every office.
  * Today's colours return the base theme itself.
  */
-export function brandedTheme(brand?: { primary_color: string; accent_color: string } | null): Theme {
+export function brandedTheme(
+  brand?: { primary_color: string; accent_color: string } | null,
+  mode: PaletteMode = "light",
+): Theme {
+  const base = mode === "light" ? theme : buildTheme(mode);
   if (!brand || (brand.primary_color.toLowerCase() === "#006eb6" && brand.accent_color.toLowerCase() === "#f9a825")) {
-    return theme;
+    return base;
   }
 
-  return createTheme(theme, {
+  // On dark, an office's own colour is lightened a step so text and icons in
+  // it stay readable; the light theme uses it as given.
+  const primary = mode === "dark" ? lighten(brand.primary_color, 0.3) : brand.primary_color;
+
+  return createTheme(base, {
     palette: {
-      primary: theme.palette.augmentColor({ color: { main: brand.primary_color, contrastText: "#ffffff" } }),
-      secondary: theme.palette.augmentColor({ color: { main: brand.accent_color } }),
+      primary: base.palette.augmentColor({ color: { main: primary, contrastText: mode === "dark" ? "#0b1a26" : "#ffffff" } }),
+      secondary: base.palette.augmentColor({ color: { main: brand.accent_color } }),
     },
   });
 }

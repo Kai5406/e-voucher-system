@@ -262,7 +262,7 @@ function DrawerBody({ event, onClose }: { event: AuditEvent; onClose: () => void
                           fontSize: 10.5,
                           fontWeight: 700,
                           letterSpacing: 0.4,
-                          bgcolor: roleTone?.bg ?? "rgba(0,0,0,0.05)",
+                          bgcolor: roleTone?.bg ?? "action.hover",
                           color: roleTone?.fg ?? "text.secondary",
                           border: 1,
                           borderColor: roleTone?.border ?? "divider",
