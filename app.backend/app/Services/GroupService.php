@@ -22,7 +22,10 @@ class GroupService
             return DB::transaction(function () use ($data, $registeredBy): Group {
                 $group = new Group;
                 $group->fill($data);
-                $group->group_code = $this->generateUniqueGroupCode();
+                // The FO code typed on the form (e.g. BLK007), else a generated one.
+                $group->group_code = filled($data['group_code'] ?? null)
+                    ? (string) $data['group_code']
+                    : $this->generateUniqueGroupCode();
                 $group->status = $data['status'] ?? 'ACTIVE';
                 // Null: no member limit (PMU, November 2026: group size is open).
                 $group->max_members = $data['max_members'] ?? null;
@@ -61,6 +64,10 @@ class GroupService
     {
         return DB::transaction(function () use ($group, $data): Group {
             Auditor::track($group);
+            // A blank code on edit means "leave it as it is", never "remove it".
+            if (blank($data['group_code'] ?? null)) {
+                unset($data['group_code']);
+            }
             $group->fill($data);
             $group->save();
 

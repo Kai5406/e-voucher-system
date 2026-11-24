@@ -5,6 +5,8 @@ import type { SmsLanguage } from "../notifications/types";
 
 export interface GroupPayload {
   name: string;
+  /** Blank on create: the server makes one. Blank on edit: kept as it is. */
+  group_code?: string;
   type: GroupType;
   language?: SmsLanguage;
   district_id: string;

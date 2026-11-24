@@ -5,6 +5,7 @@ use App\Models\Group;
 use App\Models\Package;
 use App\Models\PackageItem;
 use App\Models\Role;
+use App\Models\RosterEntry;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\Voucher;
@@ -282,4 +283,59 @@ it('lets M&E read groups (oversight) but not modify them', function () {
 
 it('rejects unauthenticated access', function () {
     getJson('/api/v1/groups')->assertUnauthorized();
+});
+
+it('takes an FO code typed on the form, tidied to capitals', function () {
+    actingAs(actorWith('officer'), 'sanctum')
+        ->postJson('/api/v1/groups', groupPayload(['group_code' => ' blk042 ']))
+        ->assertCreated()
+        ->assertJsonPath('data.group_code', 'BLK042');
+});
+
+it('refuses an FO code another group has, or with odd characters', function () {
+    $officer = actorWith('officer');
+    actingAs($officer, 'sanctum')->postJson('/api/v1/groups', groupPayload(['group_code' => 'BLK042']))->assertCreated();
+
+    actingAs($officer, 'sanctum')
+        ->postJson('/api/v1/groups', groupPayload(['name' => 'Other', 'group_code' => 'BLK042']))
+        ->assertStatus(422)->assertJsonValidationErrors('group_code');
+
+    actingAs($officer, 'sanctum')
+        ->postJson('/api/v1/groups', groupPayload(['name' => 'Other', 'group_code' => 'BLK 042!']))
+        ->assertStatus(422)->assertJsonValidationErrors('group_code');
+});
+
+it('lets an FO code be changed on edit, and keeps it when the field is left blank', function () {
+    $group = (new GroupService)->create(groupPayload());
+
+    actingAs(actorWith('officer'), 'sanctum')
+        ->putJson("/api/v1/groups/{$group->id}", groupPayload(['group_code' => 'BLK099']))
+        ->assertOk()->assertJsonPath('data.group_code', 'BLK099');
+
+    actingAs(actorWith('officer'), 'sanctum')
+        ->putJson("/api/v1/groups/{$group->id}", groupPayload(['group_code' => '']))
+        ->assertOk()->assertJsonPath('data.group_code', 'BLK099');
+});
+
+it('keeps the FO code of a group on the PMU list', function () {
+    $group = (new GroupService)->create(groupPayload(['group_code' => 'MZS014']));
+    RosterEntry::create([
+        'source_file' => 'SAPP_II.xlsx',
+        'source_sheet' => 'Mzimba South',
+        'source_row' => 2,
+        'source_fo_code' => 'MZS014',
+        'source_fo_name' => 'Chipalato',
+        'source_serial' => '0001',
+        'source_name' => 'Jane Banda',
+    ]);
+
+    actingAs(actorWith('officer'), 'sanctum')
+        ->putJson("/api/v1/groups/{$group->id}", groupPayload(['group_code' => 'MZS999']))
+        ->assertStatus(422)->assertJsonValidationErrors('group_code');
+
+    // Saving the same code, or the rest of the form, is fine.
+    actingAs(actorWith('officer'), 'sanctum')
+        ->putJson("/api/v1/groups/{$group->id}", groupPayload(['name' => 'Renamed', 'group_code' => 'MZS014']))
+        ->assertOk();
+    expect($group->fresh()->group_code)->toBe('MZS014');
 });

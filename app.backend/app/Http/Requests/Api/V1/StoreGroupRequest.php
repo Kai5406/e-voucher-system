@@ -33,8 +33,21 @@ class StoreGroupRequest extends FormRequest
         // and registers its members in one sitting, and a retry of that push
         // must not leave two groups behind. Editing a group is an online act,
         // so UpdateGroupRequest deliberately has no such key.
-        return GroupValidationRules::shared() + [
+        return GroupValidationRules::shared() + GroupValidationRules::groupCode() + [
             'client_reference' => $this->clientReferenceRule(),
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge(GroupValidationRules::normaliseGroupCode($this->input('group_code')));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return GroupValidationRules::messages();
     }
 }

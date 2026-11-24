@@ -44,6 +44,7 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
     resolver: zodResolver(groupSchema()) as Resolver<GroupFormValues>,
     defaultValues: {
       name: "",
+      group_code: "",
       type: "CLUB",
       language: "ny",
       district_id: "",
@@ -116,6 +117,24 @@ export default function GroupForm({ mode, defaultValues, submitLabel, onSubmit }
                 />
               </FormField>
             </Box>
+            <FormField
+              label="FO code"
+              error={errors.group_code?.message}
+              hint={
+                mode === "create"
+                  ? "As on PMU's list, e.g. BLK007. Members' voucher numbers start with it. Leave blank to have one made."
+                  : "Members' voucher numbers start with this code. A code from PMU's list cannot be changed."
+              }
+            >
+              <TextField
+                hiddenLabel
+                fullWidth
+                placeholder="e.g. BLK007"
+                inputProps={{ style: { textTransform: "uppercase" }, maxLength: 20 }}
+                {...register("group_code")}
+                error={Boolean(errors.group_code)}
+              />
+            </FormField>
             <Controller
               name="type"
               control={control}
