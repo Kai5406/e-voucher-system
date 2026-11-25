@@ -436,6 +436,14 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:vouchers.export');
         Route::get('dealer/dashboard', [VoucherController::class, 'dealerDashboard'])
             ->middleware('permission:redemptions.create');
+        Route::get('dealer/redemptions', [VoucherController::class, 'dealerRedemptions'])
+            ->middleware('permission:redemptions.create');
+        Route::get('dealer/beneficiaries', [VoucherController::class, 'dealerBeneficiaries'])
+            ->middleware('permission:redemptions.create');
+        // A beneficiary's photo, for the counter that served them and no
+        // one else: narrower than farmers.view_photo, which dealers lack.
+        Route::get('dealer/beneficiaries/{farmer}/photo', [VoucherController::class, 'dealerBeneficiaryPhoto'])
+            ->middleware('permission:redemptions.create');
         Route::middleware('permission:vouchers.view')->group(function () {
             Route::get('vouchers', [VoucherController::class, 'index']);
             Route::get('vouchers/{voucher}', [VoucherController::class, 'show']);

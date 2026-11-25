@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -643,6 +645,140 @@ class VoucherController extends Controller
      * The shop at this counter: the user's own linked shop, or, for someone
      * allowed to work for any shop, the one they picked (`agro_dealer_id`).
      */
+    /**
+     * Every hand-over at this counter's shop, newest first, a page at a
+     * time: the phone's transaction list. A dealer sees their own shop only;
+     * an admin the shop they picked. Search by member name or voucher code.
+     */
+    public function dealerRedemptions(Request $request): JsonResponse
+    {
+        $dealer = $this->counterShop($request);
+        $perPage = max(1, min(50, (int) $request->query('per_page', 20)));
+
+        if ($dealer === null) {
+            return response()->json([
+                'data' => [],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => $perPage, 'total' => 0],
+            ]);
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        $farmerId = $request->query('farmer_id');
+
+        $page = Redemption::query()
+            ->where('agro_dealer_id', $dealer->id)
+            ->with(['voucher.farmer', 'redeemedBy:id,name'])
+            ->when(is_string($farmerId) && $farmerId !== '', fn ($query) => $query
+                ->whereHas('voucher', fn ($voucher) => $voucher->where('farmer_id', $farmerId)))
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.mb_strtolower($search).'%';
+                $query->whereHas('voucher', fn ($voucher) => $voucher
+                    ->whereRaw('lower(voucher_code) like ?', [$like])
+                    ->orWhereHas('farmer', fn ($farmer) => $farmer->whereRaw('lower(full_name) like ?', [$like])));
+            })
+            ->orderByDesc('redeemed_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return response()->json([
+            'data' => $page->getCollection()->map(fn (Redemption $r) => [
+                'id' => $r->id,
+                'redeemed_at' => $r->redeemed_at?->toIso8601String(),
+                'voucher_code' => $r->voucher?->voucher_code,
+                'farmer_name' => $r->voucher?->farmer?->full_name,
+                'input' => $r->label(),
+                'completes_voucher' => (bool) $r->completes_voucher,
+                'verification_method' => $r->verification_method,
+                'served_by' => $r->redeemedBy?->name,
+            ])->values(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * The people this counter's shop has served, one row each, most recent
+     * first, a page at a time: the phone's transaction list. Their own
+     * hand-overs come from dealerRedemptions with farmer_id.
+     */
+    public function dealerBeneficiaries(Request $request): JsonResponse
+    {
+        $dealer = $this->counterShop($request);
+        $perPage = max(1, min(50, (int) $request->query('per_page', 20)));
+        $empty = ['current_page' => 1, 'last_page' => 1, 'per_page' => $perPage, 'total' => 0];
+
+        if ($dealer === null) {
+            return response()->json(['data' => [], 'meta' => $empty]);
+        }
+
+        $search = mb_strtolower(trim((string) $request->query('search', '')));
+
+        $page = Redemption::query()
+            ->join('vouchers', 'vouchers.id', '=', 'redemptions.voucher_id')
+            ->join('farmers', 'farmers.id', '=', 'vouchers.farmer_id')
+            ->where('redemptions.agro_dealer_id', $dealer->id)
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->whereRaw('lower(farmers.full_name) like ?', ['%'.$search.'%'])
+                ->orWhereRaw('lower(vouchers.voucher_code) like ?', ['%'.$search.'%'])))
+            ->groupBy('vouchers.farmer_id')
+            ->selectRaw('vouchers.farmer_id, count(*) as hand_overs, max(redemptions.redeemed_at) as last_redeemed_at')
+            ->orderByDesc('last_redeemed_at')
+            ->orderBy('vouchers.farmer_id')
+            ->paginate($perPage);
+
+        $farmers = Farmer::query()
+            ->whereIn('id', $page->getCollection()->pluck('farmer_id'))
+            ->with(['vouchers:id,farmer_id,voucher_code,status', 'group:id,name'])
+            ->get()
+            ->keyBy('id');
+
+        return response()->json([
+            'data' => $page->getCollection()->map(function ($row) use ($farmers) {
+                $farmer = $farmers->get($row->farmer_id);
+
+                return [
+                    'farmer_id' => $row->farmer_id,
+                    'full_name' => $farmer?->full_name,
+                    'farmer_code' => $farmer?->farmer_code,
+                    'group' => $farmer?->group?->name,
+                    'voucher_codes' => $farmer?->vouchers->pluck('voucher_code')->values() ?? [],
+                    'hand_overs' => (int) $row->hand_overs,
+                    'last_redeemed_at' => $row->last_redeemed_at === null
+                        ? null
+                        : Carbon::parse($row->last_redeemed_at)->toIso8601String(),
+                    'has_photo' => (bool) $farmer?->photo_path,
+                ];
+            })->values(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * A served beneficiary's photo, to the counter that served them. Anyone
+     * else gets the 404 a stranger would.
+     */
+    public function dealerBeneficiaryPhoto(Request $request, Farmer $farmer): Response
+    {
+        $dealer = $this->counterShop($request);
+        $served = $dealer !== null && Redemption::query()
+            ->where('agro_dealer_id', $dealer->id)
+            ->whereHas('voucher', fn ($voucher) => $voucher->where('farmer_id', $farmer->getKey()))
+            ->exists();
+
+        abort_unless($served, 404);
+
+        return app(FarmerPhotoController::class)->show($farmer);
+    }
+
     private function counterShop(Request $request): ?AgroDealer
     {
         $user = $request->user();

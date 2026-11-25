@@ -231,3 +231,68 @@ it('tells the app the office rules', function () {
         'shared_numbers' => true,
     ]);
 });
+
+it('lists this counter\'s hand-overs a page at a time, newest first, and searches them', function () {
+    ['a' => $a, 'b' => $b, 'dealer' => $dealer] = ppPair();
+    app(SettingsService::class)->setPairsTogether(false);
+    app(SettingsService::class)->flush();
+    ppRedeem($dealer, $a, null, 'r-list-1')->assertCreated();
+    $this->travel(1)->minutes();
+    ppRedeem($dealer, $b, null, 'r-list-2')->assertCreated();
+
+    $first = actingAs($dealer, 'sanctum')->getJson('/api/v1/dealer/redemptions?per_page=1')->assertOk();
+    expect($first->json('meta.total'))->toBe(2)
+        ->and($first->json('meta.last_page'))->toBe(2)
+        ->and($first->json('data.0.farmer_name'))->toBe('John Phiri');
+
+    $second = actingAs($dealer, 'sanctum')->getJson('/api/v1/dealer/redemptions?per_page=1&page=2')->assertOk();
+    expect($second->json('data.0.farmer_name'))->toBe('Jane Banda');
+
+    $search = actingAs($dealer, 'sanctum')->getJson('/api/v1/dealer/redemptions?search=jane')->assertOk();
+    expect($search->json('meta.total'))->toBe(1)
+        ->and($search->json('data.0.voucher_code'))->toBe('BLK001-0001/1');
+
+    // Another shop's dealer sees none of it.
+    $other = ppDealer();
+    expect(actingAs($other, 'sanctum')->getJson('/api/v1/dealer/redemptions')->json('meta.total'))->toBe(0);
+});
+
+it('lists the people this counter served, one row each, and their own hand-overs', function () {
+    ['a' => $a, 'b' => $b, 'dealer' => $dealer] = ppPair();
+    app(SettingsService::class)->setPairsTogether(false);
+    app(SettingsService::class)->flush();
+    ppRedeem($dealer, $a, null, 'r-people-1')->assertCreated();
+    $this->travel(1)->minutes();
+    ppRedeem($dealer, $b, null, 'r-people-2')->assertCreated();
+
+    $people = actingAs($dealer, 'sanctum')->getJson('/api/v1/dealer/beneficiaries')->assertOk();
+    expect($people->json('meta.total'))->toBe(2)
+        ->and($people->json('data.0.full_name'))->toBe('John Phiri')
+        ->and($people->json('data.0.hand_overs'))->toBe(1)
+        ->and($people->json('data.0.voucher_codes'))->toBe(['BLK001-0001/2']);
+
+    $janeId = $a->farmer_id;
+    $hers = actingAs($dealer, 'sanctum')->getJson('/api/v1/dealer/redemptions?farmer_id='.$janeId)->assertOk();
+    expect($hers->json('meta.total'))->toBe(1)
+        ->and($hers->json('data.0.farmer_name'))->toBe('Jane Banda');
+
+    expect(actingAs($dealer, 'sanctum')->getJson('/api/v1/dealer/beneficiaries?search=jane')->json('meta.total'))->toBe(1);
+});
+
+it('shows a served person\'s photo only to the counter that served them', function () {
+    ['a' => $a, 'dealer' => $dealer] = ppPair();
+    app(SettingsService::class)->setPairsTogether(false);
+    app(SettingsService::class)->flush();
+
+    // Not served yet: nothing to see.
+    actingAs($dealer, 'sanctum')->getJson("/api/v1/dealer/beneficiaries/{$a->farmer_id}/photo")->assertNotFound();
+
+    ppRedeem($dealer, $a, null, 'r-photo-1')->assertCreated();
+    // Served, but no photo on file: the same 404 the console gives.
+    actingAs($dealer, 'sanctum')->getJson("/api/v1/dealer/beneficiaries/{$a->farmer_id}/photo")->assertNotFound()
+        ->assertJsonPath('message', 'There is no photograph on file for this beneficiary.');
+
+    // Another shop: refused like a stranger.
+    actingAs(ppDealer(), 'sanctum')->getJson("/api/v1/dealer/beneficiaries/{$a->farmer_id}/photo")->assertNotFound()
+        ->assertJsonPath('message', fn (string $message) => ! str_contains($message, 'photograph'));
+});
