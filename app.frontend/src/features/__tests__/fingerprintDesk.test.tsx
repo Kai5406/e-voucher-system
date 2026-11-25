@@ -158,6 +158,22 @@ describe("Fingerprint desk", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("keeps a finger picked from Another finger on screen, even when its read fails", async () => {
+    queueOf(person());
+    vi.spyOn(bridge, "captureFinger").mockResolvedValue(reading(12));
+    await open();
+
+    fireEvent.click(screen.getByLabelText(/person in this photo/i));
+    const picker = await screen.findByLabelText(/another finger/i);
+    await waitFor(() => expect(picker).not.toHaveAttribute("aria-disabled", "true"));
+    fireEvent.mouseDown(picker);
+    fireEvent.click(await screen.findByRole("option", { name: /left middle/i }));
+
+    expect(await screen.findByText(/too faint \(quality 12\)/i)).toBeInTheDocument();
+    // The failed read did not take the finger away: it can be read again.
+    expect(screen.getByRole("button", { name: /left middle/i })).toBeInTheDocument();
+  });
+
   it("keeps the newest read of a finger read twice, and can discard all reads", async () => {
     queueOf(person());
     vi.spyOn(bridge, "captureFinger").mockResolvedValueOnce(reading(40)).mockResolvedValueOnce(reading(85));

@@ -86,6 +86,11 @@ export default function FingerCapture({
 }) {
   const [fingers, setFingers] = useState<FingersOnFile | null>(null);
   const [held, setHeld] = useState<Record<string, DeskCapture>>({});
+  // Fingers picked from "Another finger". Kept on screen as their own tile
+  // from the moment they are picked: before 2026-11-25 a picked finger only
+  // appeared once a read succeeded, so a slow, faint or failed read made it
+  // vanish and the desk looked as if it ignored the pick.
+  const [added, setAdded] = useState<string[]>([]);
   const [faceMatches, setFaceMatches] = useState(false);
   const [typedId, setTypedId] = useState("");
   const [scanning, setScanning] = useState<string | null>(null);
@@ -120,7 +125,7 @@ export default function FingerCapture({
     onUnsavedChange?.(heldFingers.length > 0);
   }, [heldFingers.length, onUnsavedChange]);
   const onFile = fingers?.onFile ?? [];
-  const shown = fingers ? [...new Set([...fingers.onFile, ...fingers.missing, ...heldFingers])] : [];
+  const shown = fingers ? [...new Set([...fingers.onFile, ...fingers.missing, ...added, ...heldFingers])] : [];
   const replacing = heldFingers.filter((f) => onFile.includes(f));
   const required = fingers?.required ?? 0;
   const shortOfSet = permitId !== undefined && heldFingers.length < required;
@@ -264,7 +269,10 @@ export default function FingerCapture({
                 <AnotherFinger
                   exclude={shown}
                   disabled={!check || !scannerReady || busy}
-                  onPick={(finger) => void read(finger)}
+                  onPick={(finger) => {
+                    setAdded((prev) => (prev.includes(finger) ? prev : [...prev, finger]));
+                    void read(finger);
+                  }}
                 />
               </Stack>
             )}
