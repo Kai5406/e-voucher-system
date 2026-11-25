@@ -47,6 +47,9 @@ class SettingsService
 
     public const REDEMPTION_PAIRS_TOGETHER = 'redemptions.pairs_together';
 
+    /** Whether the SMS log shows PINs. Only honoured by the log driver. */
+    public const SMS_SHOW_PINS = 'sms.show_pins';
+
     private const CACHE_PREFIX = 'setting:';
 
     private const CACHE_SECONDS = 60;
@@ -201,8 +204,24 @@ class SettingsService
         $this->set(self::REDEMPTION_PAIRS_TOGETHER, $together ? '1' : '0', $actor, $note);
     }
 
+    /**
+     * Whether this office's SMS log shows PINs instead of dots. Off unless
+     * the office turned it on. Only the log driver reads it: with the log
+     * driver nothing is sent, so the log is the only place a PIN exists.
+     */
+    public function showPinsInLog(): bool
+    {
+        return $this->get(self::SMS_SHOW_PINS) === '1';
+    }
+
+    public function setShowPinsInLog(bool $show, ?User $actor = null, ?string $note = null): void
+    {
+        $this->set(self::SMS_SHOW_PINS, $show ? '1' : '0', $actor, $note);
+    }
+
     public function flush(): void
     {
+        Cache::forget($this->cacheKey(self::SMS_SHOW_PINS));
         Cache::forget($this->cacheKey(self::REDEMPTION_PAIRS_TOGETHER));
         Cache::forget($this->cacheKey(self::REDEMPTION_PIN_REQUIRED));
         Cache::forget($this->cacheKey(self::VOUCHER_CODE_FORMAT));

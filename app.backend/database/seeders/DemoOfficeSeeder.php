@@ -50,9 +50,12 @@ use Illuminate\Support\Facades\Hash;
  */
 class DemoOfficeSeeder extends Seeder
 {
-    public const CODE = 'demo';
+    public const CODE = Tenant::DEMO_CODE;
 
     private const FILE = 'demo-office';
+
+    /** The package the demo issues: NPK, Urea and maize seed in one. */
+    public const DEMO_PACKAGE = 'Demo Pack: NPK, Urea, Maize Seed';
 
     /**
      * [FO code, FO name, serial, name, gender, national ID, gets a voucher now].
@@ -84,6 +87,8 @@ class DemoOfficeSeeder extends Seeder
             $settings->setPinRequired(true, $admin, 'Demo office.');
             $settings->setPairsTogether(true, $admin, 'Demo office.');
             $settings->setVerificationPolicy(VerificationPolicy::SECOND_FACTOR, $admin, 'Demo office.');
+            // Nothing is sent with the log driver, so the room reads PINs off the SMS log.
+            $settings->setShowPinsInLog(true, $admin, 'Demo office.');
 
             $combo = $this->packages();
             [$districtId, $epaId, $sectionId] = $this->place();
@@ -173,7 +178,23 @@ class DemoOfficeSeeder extends Seeder
             app(PackageService::class)->create($data);
         }
 
-        return $season->packages()->where('type', 'COMBO')->first()
+        if (! $season->packages()->where('name', self::DEMO_PACKAGE)->exists()) {
+            app(PackageService::class)->create([
+                'season_id' => $season->id,
+                'name' => self::DEMO_PACKAGE,
+                'type' => 'COMBO',
+                'covers' => ['FERTILIZER', 'SEEDS'],
+                'is_active' => true,
+                'items' => [
+                    ['input_name' => 'NPK 23-21-0+4S', 'unit' => 'kg', 'quantity' => 50],
+                    ['input_name' => 'Urea', 'unit' => 'kg', 'quantity' => 50],
+                    ['input_name' => 'Hybrid Maize Seed', 'unit' => 'kg', 'quantity' => 10],
+                ],
+            ]);
+        }
+
+        return $season->packages()->where('name', 'Maize Starter Combo')->first()
+            ?? $season->packages()->where('type', 'COMBO')->first()
             ?? $season->packages()->firstOrFail();
     }
 

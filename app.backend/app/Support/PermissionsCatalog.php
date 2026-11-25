@@ -196,6 +196,7 @@ class PermissionsCatalog
                     ['key' => 'notifications.cancel', 'label' => 'Cancel queued messages'],
                     ['key' => 'notifications.templates', 'label' => 'Edit message templates'],
                     ['key' => 'notifications.export', 'label' => 'Export SMS log and outbox'],
+                    ['key' => 'notifications.show_pins', 'label' => 'Show or hide PINs on the SMS log (log driver only)'],
                 ],
             ],
             [

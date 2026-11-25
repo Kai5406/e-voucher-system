@@ -230,3 +230,21 @@ export async function syncMessageTemplates(): Promise<TemplateSyncResult> {
   const { data } = await api.post<{ data: TemplateSyncResult }>("/v1/message-templates/sync");
   return data.data;
 }
+
+export interface PinDisplay {
+  show_pins: boolean;
+  gateway: string;
+  /** Only the log driver honours the switch. */
+  applies: boolean;
+}
+
+/** Whether this office's SMS log shows PINs instead of dots. */
+export async function getPinDisplay(): Promise<PinDisplay> {
+  const { data } = await api.get<{ data: PinDisplay }>("/v1/sms-logs/pin-display");
+  return data.data;
+}
+
+export async function setPinDisplay(showPins: boolean): Promise<PinDisplay> {
+  const { data } = await api.put<{ data: PinDisplay }>("/v1/sms-logs/pin-display", { show_pins: showPins });
+  return data.data;
+}

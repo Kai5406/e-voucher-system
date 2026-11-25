@@ -516,8 +516,11 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:notifications.view')->group(function () {
             Route::get('sms-logs', [SmsLogController::class, 'index']);
             Route::get('sms-logs/stats', [SmsLogController::class, 'stats']);
+            Route::get('sms-logs/pin-display', [SmsLogController::class, 'pinDisplay']);
             Route::get('sms-logs/{smsLog}', [SmsLogController::class, 'show']);
         });
+        Route::put('sms-logs/pin-display', [SmsLogController::class, 'setPinDisplay'])
+            ->middleware('permission:notifications.show_pins');
         Route::post('sms-logs/{smsLog}/resend', [SmsLogController::class, 'resend'])
             ->middleware('permission:notifications.resend');
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\Sms;
 
+use App\Services\SettingsService;
 use App\Support\Sms\SmsDeliveryReceipt;
 use App\Support\Sms\SmsSendResult;
 use Illuminate\Http\Request;
@@ -29,6 +30,17 @@ class LogSmsService extends BaseSmsGateway
     public function isConfigured(): bool
     {
         return true;
+    }
+
+    /**
+     * With this driver the log is the phone: nothing is sent, so a PIN that
+     * is masked here exists nowhere. An office may turn on showing it (the
+     * demo office does), and only someone holding notifications.show_pins
+     * may change that. Every real gateway ignores the setting.
+     */
+    protected function showsSecrets(): bool
+    {
+        return app(SettingsService::class)->showPinsInLog();
     }
 
     protected function transmit(string $to, string $message): SmsSendResult

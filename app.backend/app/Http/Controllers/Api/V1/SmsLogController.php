@@ -9,6 +9,7 @@ use App\Models\OutboxMessage;
 use App\Models\SmsLog;
 use App\Services\Auditor;
 use App\Services\CsvExporter;
+use App\Services\SettingsService;
 use App\Services\Sms\OutboxService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +28,34 @@ class SmsLogController extends Controller
     public function __construct(
         private readonly CsvExporter $csv,
         private readonly OutboxService $outbox,
+        private readonly SettingsService $settings,
     ) {}
+
+    /**
+     * Whether this office's SMS log shows PINs, and whether that has any
+     * effect: only the log driver honours it.
+     */
+    public function pinDisplay(): JsonResponse
+    {
+        return response()->json(['data' => [
+            'show_pins' => $this->settings->showPinsInLog(),
+            'gateway' => config('sms.gateway'),
+            'applies' => config('sms.gateway') === 'log',
+        ]]);
+    }
+
+    public function setPinDisplay(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'show_pins' => ['required', 'boolean'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->settings->setShowPinsInLog((bool) $data['show_pins'], $request->user(), $data['note'] ?? null);
+        $this->settings->flush();
+
+        return $this->pinDisplay();
+    }
 
     /**
      * Shared filtered query for `index()` and `export()`.

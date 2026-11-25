@@ -41,6 +41,15 @@ abstract class BaseSmsGateway implements SmsGateway
     protected array $secrets = [];
 
     /**
+     * Whether this send may keep secrets readable. Never, except where a
+     * driver says so for a reason it can defend.
+     */
+    protected function showsSecrets(): bool
+    {
+        return false;
+    }
+
+    /**
      * The message as it may be stored or logged: every secret replaced.
      */
     protected function redact(string $message): string
@@ -60,7 +69,9 @@ abstract class BaseSmsGateway implements SmsGateway
         // Secrets in this message (a PIN) are masked in everything kept
         // below: the log file, the sms_logs row, and the log driver's line.
         // Only transmit() sees the real text.
-        $this->secrets = array_values(array_filter((array) ($context['secrets'] ?? [])));
+        $this->secrets = $this->showsSecrets()
+            ? []
+            : array_values(array_filter((array) ($context['secrets'] ?? [])));
 
         Log::channel('sms')->info('Sending SMS', [
             'gateway' => $this->name(),

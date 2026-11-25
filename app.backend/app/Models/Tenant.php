@@ -23,6 +23,12 @@ class Tenant extends Model
      */
     public const FOUNDING_ID = '01936b2e-0000-7000-8000-000000000001';
 
+    /**
+     * The demo office (Database\Seeders\DemoOfficeSeeder). Its people are
+     * made up.
+     */
+    public const DEMO_CODE = 'demo';
+
     protected function casts(): array
     {
         return [

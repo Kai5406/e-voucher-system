@@ -11,6 +11,7 @@ import ExportButton from "../../../components/resource/ExportButton";
 import RowActions from "../../../components/resource/RowActions";
 import CountStrip, { type CountItem } from "../components/CountStrip";
 import { DeliveryStatusChip } from "../components/StatusChips";
+import PinDisplaySwitch from "../components/PinDisplaySwitch";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
 import { exportSmsLogsCsv, getSmsLogStats, pageSmsLogs, resendSmsLog } from "../api";
@@ -235,6 +236,8 @@ export default function SmsLogListPage() {
         title="SMS delivery log"
         subtitle="Carrier delivery status for every message sent, confirming whether beneficiaries are being reached."
       />
+
+      <PinDisplaySwitch />
 
       <CountStrip
         items={tiles}
