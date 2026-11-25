@@ -107,8 +107,12 @@ class FarmerController extends Controller
             default => null,
         };
 
+        // A date from the console is a Malawi date. Its midnight is 22:00 UTC
+        // the day before, and created_at is UTC: read as UTC, "today" lost
+        // everybody verified between midnight and 2 a.m. (2026-11-26).
         if ($since = $request->query('since')) {
-            $query->where('created_at', '>=', Carbon::parse($since)->startOfDay());
+            $zone = config('app.display_timezone', 'Africa/Blantyre');
+            $query->where('created_at', '>=', Carbon::parse($since, $zone)->startOfDay()->utc());
         }
 
         $query->withCount('fingerprints');

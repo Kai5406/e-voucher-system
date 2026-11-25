@@ -198,6 +198,20 @@ it('queues only the people still short of fingers', function () {
     expect($ids)->toContain($short->id)->not->toContain($done->id);
 });
 
+it('reads "today" on the desk as a Malawi day, so a 1 a.m. verification is in it', function () {
+    // 01:00 in Malawi on 26 November is 23:00 UTC on the 25th.
+    $this->travelTo(Carbon\Carbon::parse('2026-11-25 23:00:00', 'UTC'));
+    $late = fvFarmer('R5R5GC4S');
+    $this->travelTo(Carbon\Carbon::parse('2026-11-25 21:30:00', 'UTC'));
+    $yesterday = fvFarmer('AB12CD34');
+    $this->travelBack();
+
+    $ids = collect(actingAs(fvUser())->getJson('/api/v1/farmers?fingers=pending&since=2026-11-26')->assertOk()->json('data'))
+        ->pluck('id');
+
+    expect($ids)->toContain($late->id)->not->toContain($yesterday->id);
+});
+
 it('lists the people who are not on the PMU list, for SAPP to decide', function () {
     $listed = fvFarmer('R5R5GC4S');
     $unlisted = fvFarmer('AB12CD34');
