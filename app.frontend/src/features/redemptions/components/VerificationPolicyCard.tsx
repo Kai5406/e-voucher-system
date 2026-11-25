@@ -21,7 +21,13 @@ import {
 import ShieldIcon from "@mui/icons-material/esm/Shield";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
-import { getVerificationPolicy, setPinRequired, setVerificationPolicy, type VerificationPolicyState } from "../api";
+import {
+  getVerificationPolicy,
+  setPairsTogether,
+  setPinRequired,
+  setVerificationPolicy,
+  type VerificationPolicyState,
+} from "../api";
 import type { VerificationPolicy } from "../types";
 
 /**
@@ -94,6 +100,19 @@ export default function VerificationPolicyCard() {
       toast.success(required ? "Counters now ask for the member's PIN." : "The PIN is no longer required at counters.");
     } catch {
       toast.error("Unable to change the PIN setting.");
+    }
+  };
+
+  const togglePairs = async (together: boolean) => {
+    try {
+      setState(await setPairsTogether(together));
+      toast.success(
+        together
+          ? "Both members of a shared number must now be checked together."
+          : "Members of a shared number can now be served one at a time.",
+      );
+    } catch {
+      toast.error("Unable to change the shared-number setting.");
     }
   };
 
@@ -178,6 +197,29 @@ export default function VerificationPolicyCard() {
         </Stack>
         <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
           Leave this off until SMS is live. While messages are only logged, no member has received a PIN.
+        </Typography>
+
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1.5 }}>
+          <FormControlLabel
+            sx={{ mr: 0 }}
+            control={
+              <Switch
+                size="small"
+                checked={state.pairs_together ?? true}
+                disabled={!mayChange}
+                onChange={(e) => void togglePairs(e.target.checked)}
+              />
+            }
+            label={
+              <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                Shared voucher numbers: both members present and checked
+              </Typography>
+            }
+          />
+        </Stack>
+        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+          When on, the two members who share one number are each checked (PIN and fingerprint) before either is
+          served. Turn off to let each come on their own.
         </Typography>
       </Box>
 

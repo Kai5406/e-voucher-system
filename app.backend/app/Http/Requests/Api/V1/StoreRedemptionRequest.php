@@ -92,6 +92,10 @@ class StoreRedemptionRequest extends FormRequest
             // rule, so a caller that bypasses this class still meets it.
             'verification_note' => ['nullable', 'string', 'max:500'],
 
+            // A shared voucher number: the pass that says both members were
+            // checked together at this counter (PairPassService).
+            'pair_pass_id' => ['nullable', 'uuid'],
+
             // The dealer app's idempotency key; same contract as offline captures.
             'client_reference' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9:._-]+$/'],
 

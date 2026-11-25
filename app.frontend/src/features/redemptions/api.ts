@@ -103,6 +103,11 @@ export interface VerificationPolicyState {
   tightening_would_exclude: number;
   /** Whether a hand-over must quote the member's secret PIN. */
   pin_required: boolean;
+  /**
+   * Whether both members of a shared voucher number must be at the counter
+   * and checked before either is served. On unless the office turned it off.
+   */
+  pairs_together?: boolean;
 }
 
 export async function getVerificationPolicy(): Promise<VerificationPolicyState> {
@@ -115,6 +120,13 @@ export async function getVerificationPolicy(): Promise<VerificationPolicyState> 
 export async function setPinRequired(required: boolean): Promise<VerificationPolicyState> {
   const { data } = await api.put<{ data: VerificationPolicyState }>("/v1/redemptions/pin-required", {
     required,
+  });
+  return data.data;
+}
+
+export async function setPairsTogether(together: boolean): Promise<VerificationPolicyState> {
+  const { data } = await api.put<{ data: VerificationPolicyState }>("/v1/redemptions/pairs-together", {
+    together,
   });
   return data.data;
 }

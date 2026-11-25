@@ -7,6 +7,7 @@ use App\Models\RemoteCapturePairing;
 use App\Models\RemoteCaptureRequest;
 use App\Models\RemoteCaptureStation;
 use App\Models\User;
+use App\Models\VerificationTicket;
 use App\Rules\NationalId;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -155,16 +156,143 @@ class RemoteCaptureService
      *
      * @return Collection<int, RemoteCaptureRequest>
      */
-    public function waiting(RemoteCaptureStation $station): Collection
+    public function waiting(RemoteCaptureStation $station, string $kind = RemoteCaptureRequest::CAPTURE): Collection
     {
         $station->forceFill(['last_seen_at' => now()])->save();
         $this->retireExpired($station);
 
+        // Each desk sees its own kind only: the field desk takes fingers, the
+        // dealer desk checks them, and neither must answer the other's.
         return $station->requests()
+            ->where('kind', $kind)
             ->where('status', RemoteCaptureRequest::PENDING)
             ->with('requestedBy:id,name')
             ->oldest()
             ->get();
+    }
+
+    /**
+     * A dealer's phone, whose own scanner has failed, asks the paired PC to
+     * check the person collecting against their own enrolment.
+     *
+     * @param  array{client_reference: string, farmer_id: string, voucher_code?: ?string}  $data
+     */
+    public function requestVerify(RemoteCaptureStation $station, User $user, array $data): RemoteCaptureRequest
+    {
+        if (! $this->isPaired($station, $user)) {
+            throw ValidationException::withMessages([
+                'station_id' => 'This phone is not paired with that PC, or the PC has closed. Pair again with the code on the PC screen.',
+            ]);
+        }
+
+        /** @var Farmer|null $farmer */
+        $farmer = Farmer::query()->find($data['farmer_id']);
+        if ($farmer === null) {
+            throw ValidationException::withMessages([
+                'farmer_id' => 'That beneficiary is not in this office.',
+            ]);
+        }
+
+        $open = RemoteCaptureRequest::query()
+            ->where('station_id', $station->getKey())
+            ->where('kind', RemoteCaptureRequest::VERIFY)
+            ->where('client_reference', $data['client_reference'])
+            ->whereIn('status', [RemoteCaptureRequest::PENDING, RemoteCaptureRequest::COMPLETED])
+            ->where('expires_at', '>', now())
+            ->first();
+
+        if ($open !== null) {
+            return $open;
+        }
+
+        $request = RemoteCaptureRequest::query()->create([
+            'station_id' => $station->getKey(),
+            'kind' => RemoteCaptureRequest::VERIFY,
+            'farmer_id' => $farmer->getKey(),
+            'voucher_code' => $data['voucher_code'] ?? null,
+            'requested_by_id' => $user->getKey(),
+            'client_reference' => $data['client_reference'],
+            'full_name' => $farmer->full_name,
+            'national_id' => (string) ($farmer->national_id ?? ''),
+            'fingers' => [],
+            'status' => RemoteCaptureRequest::PENDING,
+            'expires_at' => now()->addMinutes(self::REQUEST_MINUTES),
+        ]);
+
+        Auditor::log('remote_verify.requested', $station, [
+            'request_id' => $request->getKey(),
+            'farmer_id' => $farmer->getKey(),
+            'voucher_code' => $request->voucher_code,
+        ], $user);
+
+        return $request;
+    }
+
+    /**
+     * The PC matched the finger. Its check earned a ticket issued to the PC
+     * user; the ticket now passes to the phone user who asked, so their
+     * hand-over can quote it.
+     *
+     * That hand-over is the one exception to "a ticket is spent by the
+     * account it was issued to", and it is narrow: only along a pairing the
+     * phone user made by typing the PC's code, only for the very person the
+     * phone asked about, only a live unspent ticket the PC user earned
+     * themselves, and audited with both names.
+     */
+    public function completeVerify(RemoteCaptureRequest $request, User $user, string $ticketId, int $score, string $finger): RemoteCaptureRequest
+    {
+        if ($request->kind !== RemoteCaptureRequest::VERIFY
+            || ! $request->isOpen()
+            || $request->status !== RemoteCaptureRequest::PENDING) {
+            throw ValidationException::withMessages([
+                'request' => 'This request is no longer open. It was cancelled, has expired, or was already answered.',
+            ]);
+        }
+
+        if (! $this->isPaired($request->station, $request->requestedBy)) {
+            throw ValidationException::withMessages([
+                'request' => 'The phone that asked is no longer paired with this PC.',
+            ]);
+        }
+
+        /** @var VerificationTicket|null $ticket */
+        $ticket = VerificationTicket::query()->find($ticketId);
+
+        $problem = match (true) {
+            $ticket === null => 'That fingerprint check is not known to the server.',
+            $ticket->farmer_id !== $request->farmer_id => 'That fingerprint check was for a different person.',
+            $ticket->issued_to_id !== $user->getKey() => 'That fingerprint check was not done on this PC.',
+            $ticket->isSpent() => 'That fingerprint check has already been used.',
+            $ticket->hasExpired() => 'That fingerprint check has expired. Read the finger again.',
+            default => null,
+        };
+
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['verification_ticket_id' => $problem]);
+        }
+
+        $ticket->forceFill(['issued_to_id' => $request->requested_by_id])->save();
+
+        $request->forceFill([
+            'status' => RemoteCaptureRequest::COMPLETED,
+            'completed_by_id' => $user->getKey(),
+            'completed_at' => now(),
+            'verification_ticket_id' => $ticket->getKey(),
+            'verification_score' => $score,
+            'verification_finger' => $finger,
+        ])->save();
+
+        Auditor::log('remote_verify.completed', $request->station, [
+            'request_id' => $request->getKey(),
+            'farmer_id' => $request->farmer_id,
+            'ticket_id' => $ticket->getKey(),
+            'score' => $score,
+            'finger' => $finger,
+            'checked_by' => $user->name,
+            'ticket_passed_to' => $request->requestedBy?->name,
+        ], $user);
+
+        return $request;
     }
 
     /**
@@ -175,7 +303,9 @@ class RemoteCaptureService
      */
     public function complete(RemoteCaptureRequest $request, User $user, array $captures, bool $faceConfirmed): RemoteCaptureRequest
     {
-        if (! $request->isOpen() || $request->status !== RemoteCaptureRequest::PENDING) {
+        if ($request->kind !== RemoteCaptureRequest::CAPTURE
+            || ! $request->isOpen()
+            || $request->status !== RemoteCaptureRequest::PENDING) {
             throw ValidationException::withMessages([
                 'request' => 'This request is no longer open. It was cancelled, has expired, or was already answered.',
             ]);
@@ -262,7 +392,7 @@ class RemoteCaptureService
      * The handset asks how its request stands. A completed request hands its
      * templates over exactly once and then forgets them.
      *
-     * @return array{status: string, captures: list<array<string, mixed>>}
+     * @return array{status: string, captures: list<array<string, mixed>>, verification?: array<string, mixed>}
      */
     public function collect(RemoteCaptureRequest $request, User $user): array
     {
@@ -272,6 +402,31 @@ class RemoteCaptureService
 
         if ($request->status !== RemoteCaptureRequest::COMPLETED) {
             return ['status' => $request->status, 'captures' => []];
+        }
+
+        // A check hands over its ticket, once. The ticket itself stays
+        // single-use, so collecting twice could not pay out twice anyway.
+        if ($request->kind === RemoteCaptureRequest::VERIFY) {
+            $request->forceFill([
+                'status' => RemoteCaptureRequest::COLLECTED,
+                'collected_at' => now(),
+            ])->save();
+
+            Auditor::log('remote_verify.collected', $request->station, [
+                'request_id' => $request->getKey(),
+                'ticket_id' => $request->verification_ticket_id,
+            ], $user);
+
+            return [
+                'status' => RemoteCaptureRequest::COMPLETED,
+                'captures' => [],
+                'verification' => [
+                    'ticket_id' => $request->verification_ticket_id,
+                    'score' => $request->verification_score,
+                    'finger' => $request->verification_finger,
+                    'checked_by' => $request->completedBy?->name,
+                ],
+            ];
         }
 
         $captures = $request->templates ?? [];

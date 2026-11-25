@@ -34,6 +34,7 @@ const staticItems: InternalItem[] = [
   { navGroup: "registration", sort: 51, label: "Remote scanner", path: "/remote-scanner", icon: FingerprintIcon, permissions: ["farmers.enrol_biometrics"] },
   { navGroup: "registration", sort: 52, label: "Matching", path: "/matching", icon: CompareArrowsIcon, permissions: ["roster.view"] },
   { navGroup: "redemption", sort: 1, label: "Redemption Portal", path: "/dealer", icon: StoreIcon, permissions: ["redemptions.create"] },
+  { navGroup: "redemption", sort: 3, label: "Counter fingerprint desk", path: "/counter-desk", icon: FingerprintIcon, permissions: ["redemptions.create"] },
   { navGroup: "redemption", sort: 2, label: "Identity check", path: "/identity-check", icon: FingerprintIcon, permissions: ["farmers.verify_identity"] },
   { navGroup: "oversight", sort: 0, label: "Reports", path: "/reports", icon: AssessmentIcon, permissions: ["reports.view"] },
   { navGroup: "oversight", sort: 1, label: "Audit log", path: "/audit", icon: HistoryIcon, permissions: ["audit.view"] },

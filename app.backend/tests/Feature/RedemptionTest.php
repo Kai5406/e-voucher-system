@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\VoucherCodeFormat;
 use App\Models\AgroDealer;
 use App\Models\AuditEvent;
 use App\Models\Redemption;
 use App\Models\Role;
+use App\Models\RosterEntry;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\Voucher;
@@ -11,6 +13,7 @@ use App\Services\FarmerService;
 use App\Services\GroupService;
 use App\Services\PackageService;
 use App\Services\PermissionsService;
+use App\Services\SettingsService;
 use App\Services\VoucherService;
 use App\Support\PermissionsCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -369,4 +372,35 @@ it('gives the any-shop grant to no role by default', function () {
         expect(redeemerActor($role)->can('redemptions.any_shop'))->toBeFalse();
     }
     expect(redeemerActor('admin')->can('redemptions.any_shop'))->toBeTrue();
+});
+
+it('tells the counter what the voucher numbers of this office look like', function () {
+    ['dealerUser' => $user] = setupRedemptionCtx();
+    RosterEntry::create([
+        'source_file' => 'ILSA.xlsx',
+        'source_sheet' => 'Dowa East',
+        'source_row' => 2,
+        'source_fo_code' => 'IL-DAE-01',
+        'source_name' => 'Jane Banda',
+    ]);
+
+    app(SettingsService::class)->setVoucherCodeFormat(VoucherCodeFormat::SEQUENTIAL);
+    $numbers = actingAs($user, 'sanctum')->getJson('/api/v1/dealer/dashboard')
+        ->assertOk()->json('data.voucher_numbers');
+    expect($numbers)->toBe(['format' => 'SEQUENTIAL', 'example' => 'IL-DAE-01-0001', 'shared' => false]);
+
+    RosterEntry::query()->update(['source_serial' => 'BLK019-0045']);
+    app(SettingsService::class)->setVoucherCodeFormat(VoucherCodeFormat::PROVIDED);
+    $numbers = actingAs($user, 'sanctum')->getJson('/api/v1/dealer/dashboard')
+        ->assertOk()->json('data.voucher_numbers');
+    expect($numbers)->toBe(['format' => 'PROVIDED', 'example' => 'BLK019-0045', 'shared' => true]);
+});
+
+it('tells an unlinked counter the voucher number format too', function () {
+    $numbers = actingAs(redeemerActor('dealer'), 'sanctum')
+        ->getJson('/api/v1/dealer/dashboard')
+        ->assertOk()->json('data.voucher_numbers');
+
+    expect($numbers['format'])->toBeIn(['RANDOM', 'SEQUENTIAL', 'PROVIDED']);
+    expect($numbers['example'])->not->toBe('');
 });

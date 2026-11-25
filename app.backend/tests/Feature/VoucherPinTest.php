@@ -175,6 +175,25 @@ it('locks the voucher for the day after three wrong PINs, and the log survives',
     pinRedeem($dealer, $voucher, $pin)->assertCreated();
 });
 
+it('tells the counter when to ask for a PIN, never the PIN itself', function () {
+    ['voucher' => $voucher, 'dealerUser' => $dealer] = pinCtx();
+
+    $lookup = fn () => actingAs($dealer, 'sanctum')
+        ->getJson('/api/v1/vouchers/lookup?code='.$voucher->voucher_code)
+        ->assertOk()->json('data.pin');
+
+    expect($lookup())->toBe(['required' => false, 'issued' => true, 'locked' => false]);
+
+    app(SettingsService::class)->setPinRequired(true);
+    app(SettingsService::class)->flush();
+    $pin = pinFromOutbox($voucher);
+    foreach (range(1, 3) as $ignored) {
+        pinRedeem($dealer, $voucher, pinWrong($pin));
+    }
+
+    expect($lookup())->toBe(['required' => true, 'issued' => true, 'locked' => true]);
+});
+
 it('does not ask for a PIN while the switch is off', function () {
     ['voucher' => $voucher, 'dealerUser' => $dealer] = pinCtx();
 

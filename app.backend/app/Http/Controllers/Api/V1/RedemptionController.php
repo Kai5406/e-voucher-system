@@ -12,14 +12,17 @@ use App\Http\Resources\RedemptionResource;
 use App\Models\Redemption;
 use App\Services\Auditor;
 use App\Services\CsvExporter;
+use App\Services\PairPassService;
 use App\Services\RedemptionService;
 use App\Services\RedemptionVerificationService;
 use App\Services\SettingsService;
+use App\Services\VoucherLookupService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RedemptionController extends Controller
@@ -68,6 +71,9 @@ class RedemptionController extends Controller
                 'tightening_would_exclude' => $coverage['uncovered'],
                 // Whether a hand-over must quote the member's PIN.
                 'pin_required' => $this->settings->pinRequired(),
+                // Whether both members of a shared number must be checked
+                // together before either is served.
+                'pairs_together' => $this->settings->pairsTogether(),
             ],
             'meta' => [
                 // There is no setting that accepts a voucher number on its
@@ -104,6 +110,53 @@ class RedemptionController extends Controller
      * Turn the PIN requirement on or off at the counter. Leave it off until
      * SMS is live: with the log driver nobody has received a PIN.
      */
+    /**
+     * Turn "shared numbers are served together" on or off for this office.
+     */
+    public function setPairsTogether(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'together' => ['required', 'boolean'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->settings->setPairsTogether((bool) $data['together'], $request->user(), $data['note'] ?? null);
+        $this->settings->flush();
+
+        return $this->verificationPolicy();
+    }
+
+    /**
+     * Check both members of a shared voucher number together, and return the
+     * pass each of their hand-overs then quotes.
+     */
+    public function pairCheck(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'voucher_number' => ['required', 'string', 'max:40'],
+            'members' => ['required', 'array', 'min:2', 'max:10'],
+            'members.*.voucher_id' => ['required', 'uuid'],
+            'members.*.verification_method' => ['required', Rule::enum(VerificationMethod::class)],
+            'members.*.verification_ticket_id' => ['nullable', 'uuid'],
+            'members.*.verification_score' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'members.*.verification_finger' => ['nullable', 'string', 'max:20'],
+            'members.*.verification_note' => ['nullable', 'string', 'max:500'],
+            'members.*.pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
+        ]);
+
+        $pass = app(PairPassService::class)->issue(
+            VoucherLookupService::normalise($data['voucher_number']),
+            $data['members'],
+            $request->user(),
+        );
+
+        return response()->json(['data' => [
+            'pair_pass_id' => $pass->id,
+            'voucher_ids' => $pass->voucher_ids,
+            'expires_at' => $pass->expires_at->toIso8601String(),
+        ]], 201);
+    }
+
     public function setPinRequired(Request $request): JsonResponse
     {
         $data = $request->validate([

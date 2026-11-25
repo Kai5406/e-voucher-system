@@ -37,7 +37,7 @@ final class Tenancy
         'system_settings', 'voucher_recalibrations', 'voucher_code_history',
         'verification_tickets', 'voucher_sheet_prints', 'remote_capture_stations',
         'remote_capture_pairings', 'remote_capture_requests', 'voucher_pins',
-        'recapture_permits', 'farmer_revisions',
+        'recapture_permits', 'farmer_revisions', 'redemption_pair_passes',
     ];
 
     /**

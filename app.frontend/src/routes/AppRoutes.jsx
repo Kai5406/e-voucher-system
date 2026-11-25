@@ -8,6 +8,7 @@ import RedemptionPortalPage from "../features/redemptions/pages/RedemptionPortal
 import IdentityCheckPage from "../features/identity-check/pages/IdentityCheckPage";
 import FingerprintDeskPage from "../features/fingerprint-desk/pages/FingerprintDeskPage";
 import RemoteScannerPage from "../features/remote-scanner/pages/RemoteScannerPage";
+import CounterDeskPage from "../features/remote-verify/pages/CounterDeskPage";
 import RosterMatchingPage from "../features/roster-matching/pages/RosterMatchingPage";
 import FarmerMatchPage from "../features/roster-matching/pages/FarmerMatchPage";
 import FarmerFingerprintsPage from "../features/farmers/pages/FarmerFingerprintsPage";
@@ -121,6 +122,17 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={["farmers.enrol_biometrics"]}>
               <RemoteScannerPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* The counter's "Send to PC": this computer checks a finger for a
+            paired dealer phone whose scanner has failed. */}
+        <Route
+          path="counter-desk"
+          element={
+            <ProtectedRoute permissions={["redemptions.create"]}>
+              <CounterDeskPage />
             </ProtectedRoute>
           }
         />

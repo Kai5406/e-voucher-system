@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\V1\PermissionMatrixController;
 use App\Http\Controllers\Api\V1\RecaptureController;
 use App\Http\Controllers\Api\V1\RedemptionController;
 use App\Http\Controllers\Api\V1\RemoteCaptureController;
+use App\Http\Controllers\Api\V1\RemoteVerifyController;
 use App\Http\Controllers\Api\V1\ReportsController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\RosterController;
@@ -479,8 +480,27 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:redemptions.update');
         Route::put('redemptions/pin-required', [RedemptionController::class, 'setPinRequired'])
             ->middleware('permission:redemptions.update');
+        Route::put('redemptions/pairs-together', [RedemptionController::class, 'setPairsTogether'])
+            ->middleware('permission:redemptions.update');
+        Route::post('redemptions/pair-check', [RedemptionController::class, 'pairCheck'])
+            ->middleware(['permission:redemptions.create', 'throttle:20,1']);
         Route::post('redemptions', [RedemptionController::class, 'store'])
             ->middleware('permission:redemptions.create');
+
+        // "Send to PC" for the counter: the phone's scanner has failed, so a
+        // paired PC checks the person collecting. See RemoteVerifyController.
+        Route::middleware('permission:redemptions.create')->group(function () {
+            Route::get('remote-verify/station', [RemoteVerifyController::class, 'station']);
+            Route::post('remote-verify/station', [RemoteVerifyController::class, 'open']);
+            Route::post('remote-verify/stations/{station}/close', [RemoteVerifyController::class, 'close']);
+            Route::get('remote-verify/stations/{station}/waiting', [RemoteVerifyController::class, 'waiting']);
+            Route::post('remote-verify/requests/{remoteRequest}/complete', [RemoteVerifyController::class, 'complete']);
+            Route::post('remote-verify/pair', [RemoteVerifyController::class, 'pair'])
+                ->middleware('throttle:10,1');
+            Route::post('remote-verify/requests', [RemoteVerifyController::class, 'store']);
+            Route::get('remote-verify/requests/{remoteRequest}', [RemoteVerifyController::class, 'show']);
+            Route::post('remote-verify/requests/{remoteRequest}/cancel', [RemoteVerifyController::class, 'cancel']);
+        });
         Route::get('redemptions/export', [RedemptionController::class, 'export'])
             ->middleware('permission:redemptions.export');
         Route::middleware('permission:redemptions.view')->group(function () {

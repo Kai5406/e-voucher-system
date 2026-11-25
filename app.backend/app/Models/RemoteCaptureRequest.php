@@ -18,6 +18,12 @@ class RemoteCaptureRequest extends Model
 {
     use BelongsToTenant, HasUuids;
 
+    /** The field app's kind: the PC takes fingerprints for a new record. */
+    public const CAPTURE = 'CAPTURE';
+
+    /** The dealer's kind: the PC checks the person collecting (2026-11-25). */
+    public const VERIFY = 'VERIFY';
+
     public const PENDING = 'PENDING';
 
     public const COMPLETED = 'COMPLETED';
@@ -41,12 +47,23 @@ class RemoteCaptureRequest extends Model
             'expires_at' => 'datetime',
             'completed_at' => 'datetime',
             'collected_at' => 'datetime',
+            'verification_score' => 'integer',
         ];
     }
 
     public function station(): BelongsTo
     {
         return $this->belongsTo(RemoteCaptureStation::class, 'station_id');
+    }
+
+    public function farmer(): BelongsTo
+    {
+        return $this->belongsTo(Farmer::class);
+    }
+
+    public function completedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'completed_by_id');
     }
 
     public function requestedBy(): BelongsTo

@@ -45,6 +45,8 @@ class SettingsService
      */
     public const REDEMPTION_PIN_REQUIRED = 'redemptions.pin_required';
 
+    public const REDEMPTION_PAIRS_TOGETHER = 'redemptions.pairs_together';
+
     private const CACHE_PREFIX = 'setting:';
 
     private const CACHE_SECONDS = 60;
@@ -184,8 +186,24 @@ class SettingsService
         $this->set(self::REDEMPTION_PIN_REQUIRED, $required ? '1' : '0', $actor, $note);
     }
 
+    /**
+     * Whether the members of a shared voucher number must both be present
+     * and checked before either is served. On unless the office turned it
+     * off: PMU's rule for shared serials (November 2026).
+     */
+    public function pairsTogether(): bool
+    {
+        return $this->get(self::REDEMPTION_PAIRS_TOGETHER) !== '0';
+    }
+
+    public function setPairsTogether(bool $together, ?User $actor = null, ?string $note = null): void
+    {
+        $this->set(self::REDEMPTION_PAIRS_TOGETHER, $together ? '1' : '0', $actor, $note);
+    }
+
     public function flush(): void
     {
+        Cache::forget($this->cacheKey(self::REDEMPTION_PAIRS_TOGETHER));
         Cache::forget($this->cacheKey(self::REDEMPTION_PIN_REQUIRED));
         Cache::forget($this->cacheKey(self::VOUCHER_CODE_FORMAT));
         Cache::forget($this->cacheKey(self::REDEMPTION_VERIFICATION_POLICY));

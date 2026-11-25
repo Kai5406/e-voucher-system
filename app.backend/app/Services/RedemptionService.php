@@ -57,6 +57,7 @@ class RedemptionService
     public function __construct(
         private readonly VoucherNotifier $notifier,
         private readonly RedemptionVerificationService $verification,
+        private readonly PairPassService $pairs,
     ) {}
 
     /**
@@ -92,6 +93,15 @@ class RedemptionService
         // conditional update when it is spent, and the policy, the permission
         // and the reason are properties of the request rather than of the
         // voucher's current state.
+        // A member of a shared number is served only once their partner was
+        // checked with them, when the office requires it. Before the
+        // member's own check, so a refused pair spends no ticket.
+        $this->pairs->assertCovered(
+            Voucher::query()->findOrFail($data['voucher_id']),
+            $data['pair_pass_id'] ?? null,
+            $redeemedBy,
+        );
+
         $verified = $this->verify($data, $redeemedBy);
 
         // The member's PIN, also before the transaction and for the same

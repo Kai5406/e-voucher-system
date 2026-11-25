@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\VerificationMethod;
+use App\Enums\VoucherCodeFormat;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreGroupVoucherRequest;
 use App\Http\Requests\Api\V1\StoreVoucherRequest;
@@ -12,12 +13,15 @@ use App\Models\Farmer;
 use App\Models\Group;
 use App\Models\Package;
 use App\Models\Redemption;
+use App\Models\RosterEntry;
 use App\Models\Voucher;
+use App\Models\VoucherPin;
 use App\Services\Auditor;
 use App\Services\CsvExporter;
 use App\Services\RedemptionService;
 use App\Services\SettingsService;
 use App\Services\VoucherLookupService;
+use App\Services\VoucherNumberService;
 use App\Services\VoucherPinService;
 use App\Services\VoucherService;
 use Illuminate\Database\Eloquent\Builder;
@@ -277,6 +281,7 @@ class VoucherController extends Controller
                 'searched_code' => $code,
                 'searched_code_retired' => $searchedRetiredCode,
                 'status' => $voucher->status,
+                'pin' => $this->pinState($voucher),
 
                 'voucher' => [
                     'id' => $voucher->id,
@@ -393,6 +398,14 @@ class VoucherController extends Controller
 
         $farmerFingers = $fingersFor($farmer);
 
+        // How good each stored print is, so the counter can ask for the best
+        // finger first. Positions and numbers only, never templates.
+        $qualityFor = fn (?Farmer $person): array => $person === null
+            ? []
+            : $person->fingerprints()->orderBy('finger')->get(['finger', 'quality'])
+                ->mapWithKeys(fn ($print): array => [$print->finger->value => $print->quality])
+                ->all();
+
         return [
             'policy' => $policy->value,
             'policy_label' => $policy->label(),
@@ -413,6 +426,10 @@ class VoucherController extends Controller
             // fingerprint" is a different question with a different answer.
             'leader_fingers' => $leaders
                 ->mapWithKeys(fn ($leader): array => [$leader->id => $fingersFor($leader)])
+                ->all(),
+            'beneficiary_finger_quality' => (object) $qualityFor($farmer),
+            'leader_finger_quality' => $leaders
+                ->mapWithKeys(fn ($leader): array => [$leader->id => (object) $qualityFor($leader)])
                 ->all(),
         ];
     }
@@ -470,6 +487,8 @@ class VoucherController extends Controller
                     'picks_shop' => true,
                     'today' => ['count' => 0, 'vouchers' => 0, 'by_package_type' => []],
                     'recent' => [],
+                    'voucher_numbers' => $this->voucherNumbers(),
+                    'rules' => $this->counterRules(),
                 ],
             ]);
         }
@@ -485,6 +504,8 @@ class VoucherController extends Controller
                     'unlinked' => $user !== null,
                     'today' => ['count' => 0, 'vouchers' => 0, 'by_package_type' => []],
                     'recent' => [],
+                    'voucher_numbers' => $this->voucherNumbers(),
+                    'rules' => $this->counterRules(),
                 ],
             ]);
         }
@@ -542,8 +563,80 @@ class VoucherController extends Controller
                     'by_package_type' => $byType,
                 ],
                 'recent' => $recent,
+                'voucher_numbers' => $this->voucherNumbers(),
+                'rules' => $this->counterRules(),
             ],
         ]);
+    }
+
+    /**
+     * What this office's voucher numbers look like, so the counter can show
+     * a real example and knows when one number belongs to two members.
+     * Each office keeps its own format (IFAD uses PMU's serials, ILSA its
+     * own sequential codes), so the example comes from this office's data.
+     *
+     * @return array{format: string, example: string, shared: bool}
+     */
+    private function voucherNumbers(): array
+    {
+        $format = $this->settings->voucherCodeFormat();
+
+        $example = match ($format) {
+            VoucherCodeFormat::RANDOM => Voucher::query()->latest()->value('voucher_code') ?? 'V-7KQ2M9XA',
+            VoucherCodeFormat::PROVIDED => RosterEntry::query()->whereNotNull('voucher_number')->value('voucher_number')
+                ?? RosterEntry::query()->whereNotNull('source_serial')->orderBy('source_row')->value('source_serial')
+                ?? 'BLK001-0001',
+            VoucherCodeFormat::SEQUENTIAL => RosterEntry::query()->whereNotNull('voucher_code')->orderBy('voucher_code')->value('voucher_code')
+                ?? $this->firstSequentialCode()
+                ?? 'MZS014-0001',
+        };
+
+        return [
+            'format' => $format->value,
+            'example' => (string) $example,
+            'shared' => $format === VoucherCodeFormat::PROVIDED,
+        ];
+    }
+
+    /**
+     * Whether the counter should ask for the member's SMS PIN. Never the PIN
+     * itself, which only its hash is kept of anyway.
+     *
+     * @return array{required: bool, issued: bool, locked: bool}
+     */
+    private function pinState(Voucher $voucher): array
+    {
+        $record = VoucherPin::query()->where('voucher_id', $voucher->getKey())->first();
+
+        return [
+            'required' => $this->settings->pinRequired(),
+            'issued' => $record !== null,
+            'locked' => $record?->isLocked() ?? false,
+        ];
+    }
+
+    /**
+     * The office's counter rules, for the dealer app to follow. The server
+     * enforces every one of them; the app only shows them in time.
+     *
+     * @return array{verification_policy: string, pin_required: bool, pairs_together: bool, shared_numbers: bool}
+     */
+    private function counterRules(): array
+    {
+        return [
+            'verification_policy' => $this->settings->verificationPolicy()->value,
+            'pin_required' => $this->settings->pinRequired(),
+            'pairs_together' => $this->settings->pairsTogether(),
+            'shared_numbers' => $this->settings->voucherCodeFormat() === VoucherCodeFormat::PROVIDED,
+        ];
+    }
+
+    /** The first number the office's first FO would get, before any are made. */
+    private function firstSequentialCode(): ?string
+    {
+        $foCode = RosterEntry::query()->whereNotNull('source_fo_code')->orderBy('source_fo_code')->value('source_fo_code');
+
+        return $foCode === null ? null : app(VoucherNumberService::class)->buildSequentialCode($foCode, 1);
     }
 
     /**
