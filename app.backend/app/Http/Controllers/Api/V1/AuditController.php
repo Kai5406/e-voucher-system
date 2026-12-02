@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Services\Auditor;
 use App\Services\CsvExporter;
+use App\Support\Tenancy\Tenancy;
+use App\Support\Tenancy\TenantScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -149,9 +151,34 @@ class AuditController extends Controller
     /**
      * One builder shared by index, stats, and export so they stay coherent.
      */
+    /**
+     * This office's events, plus the ones filed under no office by a person
+     * who works here.
+     *
+     * A person in two offices signs in, and out, before choosing one, so
+     * those rows carry no office. Scoped by office alone, every office hid
+     * them, and the sign-ins of the people who move between offices were
+     * seen by nobody. A person who does not work here stays hidden.
+     */
+    private function officeEvents(): Builder
+    {
+        $officeId = Tenancy::id();
+        if ($officeId === null) {
+            return AuditEvent::query();
+        }
+
+        return AuditEvent::query()
+            ->withoutGlobalScope(TenantScope::class)
+            ->where(fn (Builder $q) => $q
+                ->where('tenant_id', $officeId)
+                ->orWhere(fn (Builder $none) => $none
+                    ->whereNull('tenant_id')
+                    ->whereIn('actor_id', DB::table('tenant_user')->where('tenant_id', $officeId)->select('user_id'))));
+    }
+
     private function filteredQuery(Request $request): Builder
     {
-        $query = AuditEvent::query()
+        $query = $this->officeEvents()
             ->when($request->query('action'), fn ($q, $action) => $q->where('action', $action))
             ->when($request->query('actor_id'), fn ($q, $id) => $q->where('actor_id', $id))
             ->when($request->query('module'), fn ($q, $m) => $q->where('module', $m))

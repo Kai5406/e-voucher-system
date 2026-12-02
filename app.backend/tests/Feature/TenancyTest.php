@@ -493,3 +493,25 @@ it('keeps every person in at least one office', function () {
         'offices' => [],
     ])->assertUnprocessable()->assertJsonValidationErrors('offices');
 });
+
+it('shows an office the sign-ins of its people that carry no office, and nobody else\'s', function () {
+    $ilsaAdmin = tenUser(tenIlsa()->id, 'admin');
+    $both = tenUser(Tenant::FOUNDING_ID, 'officer');
+    app(TenantService::class)->addUser(tenIlsa(), $both, ['officer']);
+    $ifadOnly = tenUser(Tenant::FOUNDING_ID, 'officer');
+    Tenancy::forget();
+
+    // A person in two offices signs in before choosing one: no office on the row.
+    (new AuditEvent)->forceFill(['action' => 'auth.login_succeeded', 'actor_id' => $both->id, 'tenant_id' => null])->save();
+    (new AuditEvent)->forceFill(['action' => 'auth.logout', 'actor_id' => $both->id, 'tenant_id' => null])->save();
+    (new AuditEvent)->forceFill(['action' => 'auth.login_succeeded', 'actor_id' => $ifadOnly->id, 'tenant_id' => null])->save();
+    (new AuditEvent)->forceFill(['action' => 'farmer.created', 'actor_id' => $both->id, 'tenant_id' => Tenant::FOUNDING_ID])->save();
+
+    $rows = actingAs($ilsaAdmin)->getJson('/api/v1/audit-events?per_page=100')->assertOk()->json('data');
+    $seen = collect($rows)->map(fn ($r) => $r['action'].'|'.($r['actor']['id'] ?? $r['actor_id'] ?? ''))->all();
+
+    expect($seen)->toContain('auth.login_succeeded|'.$both->id)
+        ->and($seen)->toContain('auth.logout|'.$both->id)
+        ->and($seen)->not->toContain('auth.login_succeeded|'.$ifadOnly->id)
+        ->and($seen)->not->toContain('farmer.created|'.$both->id);
+});
