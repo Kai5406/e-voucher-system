@@ -32,7 +32,7 @@ use Illuminate\Console\Command;
 class SmsPreflight extends Command
 {
     protected $signature = 'sms:preflight
-                            {--gateway= : Report as if this gateway were active (africastalking|meticket|log)}';
+                            {--gateway= : Report as if this gateway were active (africastalking|dialo|meticket|log)}';
 
     protected $description = 'Report whether SMS is safe to switch on, and what the next outbox run would send';
 

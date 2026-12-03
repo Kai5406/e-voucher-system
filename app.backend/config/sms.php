@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Sms\AfricasTalkingSmsService;
+use App\Services\Sms\DialoSmsService;
 use App\Services\Sms\LogSmsService;
 use App\Services\Sms\MeTicketSmsService;
 
@@ -14,7 +15,7 @@ return [
     | this value swaps the gateway for the whole platform (voucher/redemption
     | notifications and the sms:test command) without touching any call site.
     |
-    | Supported: 'africastalking', 'meticket', 'log'.
+    | Supported: 'africastalking', 'dialo', 'meticket', 'log'.
     */
     'gateway' => env('SMS_GATEWAY', 'log'),
 
@@ -29,6 +30,7 @@ return [
     */
     'drivers' => [
         'africastalking' => AfricasTalkingSmsService::class,
+        'dialo' => DialoSmsService::class,
         'meticket' => MeTicketSmsService::class,
         'log' => LogSmsService::class,
     ],
@@ -85,6 +87,20 @@ return [
         'api_key' => env('METICKET_API_KEY', ''),
         'from' => env('METICKET_FROM', ''),
         'timeout' => (int) env('METICKET_TIMEOUT', 15),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Dialo (the Ministry's SAPP II SMS gateway)
+    |--------------------------------------------------------------------------
+    | JSON REST with a bearer token. 'sender' must be a sender ID approved on
+    | the account; left blank, the gateway uses its default.
+    */
+    'dialo' => [
+        'base_url' => env('DIALO_BASE_URL', 'https://sapp2-dialo.mnr.gov.mw'),
+        'api_key' => env('DIALO_API_KEY', ''),
+        'sender' => env('DIALO_SENDER', ''),
+        'timeout' => (int) env('DIALO_TIMEOUT', 15),
     ],
 
 ];

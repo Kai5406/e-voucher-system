@@ -5,10 +5,12 @@ use App\Enums\SmsDeliveryStatus;
 use App\Models\OutboxMessage;
 use App\Models\SmsLog;
 use App\Services\Sms\AfricasTalkingSmsService;
+use App\Services\Sms\DialoSmsService;
 use App\Services\Sms\LogSmsService;
 use App\Services\Sms\MeTicketSmsService;
 use App\Services\Sms\NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 use function Pest\Laravel\postJson;
@@ -23,6 +25,9 @@ it('resolves the gateway named in config', function () {
 
     config(['sms.gateway' => 'meticket']);
     expect(app(SmsGateway::class))->toBeInstanceOf(MeTicketSmsService::class);
+
+    config(['sms.gateway' => 'dialo']);
+    expect(app(SmsGateway::class))->toBeInstanceOf(DialoSmsService::class);
 });
 
 it('falls back to the log driver when the configured gateway is unknown', function () {
@@ -132,6 +137,107 @@ it('still leaves an audit row when the transport throws', function () {
     $log = SmsLog::sole();
     expect($log->delivery_status)->toBe(SmsDeliveryStatus::FAILED)
         ->and($log->failure_reason)->toContain('Connection timed out');
+});
+
+// ── Dialo driver ─────────────────────────────────────────────────────────
+
+/**
+ * @return array<string, mixed>
+ */
+function dialoMessage(array $overrides = []): array
+{
+    return array_merge([
+        'id' => '01a23d53-e5e8-7395-afe9-738156662681',
+        'destination_msisdn' => '+265991234567',
+        'carrier' => 'airtel_mw',
+        'segments' => 1,
+        'cost_minor' => 2000,
+        'currency' => 'MWK',
+        'status' => 'submitted',
+        'failed_reason' => null,
+        'submitted_at' => '2026-12-03T19:13:58.000000Z',
+        'delivered_at' => null,
+        'failed_at' => null,
+    ], $overrides);
+}
+
+it('sends through Dialo with the bearer key, the sender and the body', function () {
+    config(['sms.gateway' => 'dialo', 'sms.dialo.api_key' => 'dialo-test-key', 'sms.dialo.sender' => 'SAPP II',
+        'sms.dialo.base_url' => 'https://dialo.test']);
+
+    Http::fake(['dialo.test/*' => Http::response(['data' => dialoMessage()], 201)]);
+
+    $messageId = app(SmsGateway::class)->sendSms('+265991234567', 'Hello', 'VOUCHER_ISSUED');
+
+    expect($messageId)->toBe('01a23d53-e5e8-7395-afe9-738156662681');
+
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://dialo.test/api/sms/messages'
+        && $request->hasHeader('Authorization', 'Bearer dialo-test-key')
+        && $request['to'] === '+265991234567'
+        && $request['body'] === 'Hello'
+        && $request['sender'] === 'SAPP II');
+
+    $log = SmsLog::sole();
+    expect($log->gateway)->toBe('dialo')
+        ->and($log->delivery_status)->toBe(SmsDeliveryStatus::SENT)
+        ->and($log->status)->toBe('submitted')
+        ->and($log->cost)->toBe('MWK 20.00')
+        ->and((float) $log->cost_value)->toBe(20.0);
+});
+
+it('records the reason when Dialo refuses a message', function () {
+    config(['sms.gateway' => 'dialo', 'sms.dialo.api_key' => 'dialo-test-key']);
+
+    Http::fake(['*' => Http::response(['message' => 'The body field is required.'], 422)]);
+
+    expect(app(SmsGateway::class)->sendSms('+265991234567', 'Hello'))->toBeNull();
+
+    $log = SmsLog::sole();
+    expect($log->delivery_status)->toBe(SmsDeliveryStatus::FAILED)
+        ->and($log->status_code)->toBe(422)
+        ->and($log->failure_reason)->toBe('The body field is required.');
+});
+
+it('treats a message Dialo accepts as already failed as a failure', function () {
+    config(['sms.gateway' => 'dialo', 'sms.dialo.api_key' => 'dialo-test-key']);
+
+    Http::fake(['*' => Http::response(['data' => dialoMessage(['status' => 'failed', 'failed_reason' => 'Unknown subscriber'])], 201)]);
+
+    expect(app(SmsGateway::class)->sendSms('+265991234567', 'Hello'))->toBeNull();
+    expect(SmsLog::sole()->failure_reason)->toBe('Unknown subscriber');
+});
+
+it('reads a Dialo delivery back from the message resource', function () {
+    config(['sms.dialo.api_key' => 'dialo-test-key', 'sms.dialo.base_url' => 'https://dialo.test']);
+
+    Http::fake(['dialo.test/api/sms/messages/*' => Http::response(['data' => dialoMessage([
+        'status' => 'delivered', 'delivered_at' => '2026-12-03T19:13:59.000000Z',
+    ])])]);
+
+    $receipt = app(DialoSmsService::class)->fetchDeliveryStatus('01a23d53-e5e8-7395-afe9-738156662681');
+
+    expect($receipt->status)->toBe(SmsDeliveryStatus::DELIVERED)
+        ->and($receipt->recipient)->toBe('+265991234567')
+        ->and($receipt->reason)->toBeNull();
+});
+
+it('applies a Dialo delivery callback to the matching log row', function () {
+    $log = SmsLog::create([
+        'recipient' => '+265991234567',
+        'message' => 'Hello',
+        'gateway' => 'dialo',
+        'message_id' => 'DLO-1',
+        'delivery_status' => SmsDeliveryStatus::SENT,
+        'created_at' => now(),
+    ]);
+
+    postJson('/api/webhooks/sms/dialo', ['data' => dialoMessage([
+        'id' => 'DLO-1', 'status' => 'failed', 'failed_reason' => 'Absent subscriber',
+    ])])->assertOk();
+
+    $log->refresh();
+    expect($log->delivery_status)->toBe(SmsDeliveryStatus::FAILED)
+        ->and($log->failure_reason)->toBe('Absent subscriber');
 });
 
 // ── Delivery receipts ────────────────────────────────────────────────────
