@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\V1\RosterReconcileController;
 use App\Http\Controllers\Api\V1\SeasonController;
 use App\Http\Controllers\Api\V1\SmsLogController;
 use App\Http\Controllers\Api\V1\StatsController;
+use App\Http\Controllers\Api\V1\SupplierController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\VerificationController;
 use App\Http\Controllers\Api\V1\VoucherController;
@@ -475,6 +476,17 @@ Route::prefix('v1')->group(function () {
             Route::put('agro-dealers/{agroDealer}', [AgroDealerController::class, 'update']);
             Route::patch('agro-dealers/{agroDealer}', [AgroDealerController::class, 'update']);
             Route::delete('agro-dealers/{agroDealer}', [AgroDealerController::class, 'destroy']);
+        });
+
+        // ── Agro-dealers (companies) over the selling points ────────────
+        // Same grants as the selling points: whoever keeps one list keeps
+        // the other.
+        Route::get('suppliers', [SupplierController::class, 'index'])->middleware('permission:dealers.view');
+        Route::get('suppliers/{supplier}', [SupplierController::class, 'show'])->middleware('permission:dealers.view');
+        Route::middleware('permission:dealers.update')->group(function () {
+            Route::post('suppliers', [SupplierController::class, 'store']);
+            Route::put('suppliers/{supplier}', [SupplierController::class, 'update']);
+            Route::delete('suppliers/{supplier}', [SupplierController::class, 'destroy']);
         });
 
         // ── Redemptions ────────────────────────────────────────────────

@@ -27,6 +27,10 @@ class AgroDealerService
             }
             $dealer->save();
 
+            if (array_key_exists('supplier_ids', $data)) {
+                $dealer->suppliers()->sync($data['supplier_ids'] ?? []);
+            }
+
             Auditor::log(
                 'dealer.created',
                 $dealer,
@@ -53,6 +57,16 @@ class AgroDealerService
             $dealer->save();
 
             Auditor::logChange('dealer.updated', $dealer);
+
+            if (array_key_exists('supplier_ids', $data)) {
+                $changes = $dealer->suppliers()->sync($data['supplier_ids'] ?? []);
+                if ($changes['attached'] !== [] || $changes['detached'] !== []) {
+                    Auditor::log('dealer.suppliers_changed', $dealer, [
+                        'added' => $changes['attached'],
+                        'removed' => $changes['detached'],
+                    ]);
+                }
+            }
 
             return $dealer;
         });

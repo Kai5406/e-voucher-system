@@ -10,6 +10,7 @@ export interface DealerPayload {
   device_type: "SMARTPHONE" | "USSD";
   accreditation_status?: "PENDING" | "ACCREDITED" | "REVOKED";
   user_id?: string | null;
+  supplier_ids?: string[];
   gps_lat?: number | null;
   gps_lng?: number | null;
 }
@@ -45,7 +46,7 @@ export interface DealerPage {
 export async function exportDealersCsv(
   params: Omit<DealerPageParams, "page" | "per_page"> = {},
 ): Promise<void> {
-  await downloadFile("/v1/agro-dealers/export", `agro-dealers-${todayStamp()}.csv`, params);
+  await downloadFile("/v1/agro-dealers/export", `selling-points-${todayStamp()}.csv`, params);
 }
 
 export async function pageDealers(params: DealerPageParams = {}): Promise<DealerPage> {

@@ -8,7 +8,7 @@ import DealerEditPage from "./pages/DealerEditPage";
 export const dealersResource: ResourceConfig = {
   name: "agro-dealers",
   routeBase: "agro-dealers",
-  label: { singular: "Agro-dealer", plural: "Agro-dealers" },
+  label: { singular: "Selling point", plural: "Selling points" },
   icon: StoreIcon,
   navGroup: "redemption",
   navSort: 0,

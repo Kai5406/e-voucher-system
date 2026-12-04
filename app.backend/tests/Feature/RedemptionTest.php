@@ -7,6 +7,7 @@ use App\Models\Redemption;
 use App\Models\Role;
 use App\Models\RosterEntry;
 use App\Models\Season;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\FarmerService;
@@ -403,4 +404,29 @@ it('tells an unlinked counter the voucher number format too', function () {
 
     expect($numbers['format'])->toBeIn(['RANDOM', 'SEQUENTIAL', 'PROVIDED']);
     expect($numbers['example'])->not->toBe('');
+});
+
+it('records the agro-dealer when the selling point sells for one', function () {
+    ['voucher' => $voucher, 'dealer' => $dealer, 'dealerUser' => $user] = setupRedemptionCtx();
+    $supplier = Supplier::create(['code' => 'SFFRFM', 'name' => 'SFFRFM']);
+    $supplier->sellingPoints()->attach($dealer->id);
+
+    actingAs($user, 'sanctum')
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])
+        ->assertCreated();
+
+    expect(Redemption::where('voucher_id', $voucher->id)->pluck('supplier_id')->unique()->all())->toBe([$supplier->id]);
+});
+
+it('leaves the agro-dealer empty at a point that sells for none or several', function () {
+    ['voucher' => $voucher, 'dealer' => $dealer, 'dealerUser' => $user] = setupRedemptionCtx();
+    foreach (['SFFRFM', 'ADMARC'] as $code) {
+        Supplier::create(['code' => $code, 'name' => $code])->sellingPoints()->attach($dealer->id);
+    }
+
+    actingAs($user, 'sanctum')
+        ->postJson('/api/v1/redemptions', ['voucher_id' => $voucher->id, 'verification_method' => 'NATIONAL_ID'])
+        ->assertCreated();
+
+    expect(Redemption::where('voucher_id', $voucher->id)->whereNotNull('supplier_id')->exists())->toBeFalse();
 });

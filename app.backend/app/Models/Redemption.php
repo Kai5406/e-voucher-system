@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'unit',
     'quantity',
     'agro_dealer_id',
+    'supplier_id',
     'redeemed_by_user_id',
     'collected_by',
     'collected_by_farmer_id',
@@ -109,6 +110,12 @@ class Redemption extends Model
     public function agroDealer(): BelongsTo
     {
         return $this->belongsTo(AgroDealer::class);
+    }
+
+    /** The agro-dealer (company) the inputs were given out for. */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
     }
 
     public function redeemedBy(): BelongsTo

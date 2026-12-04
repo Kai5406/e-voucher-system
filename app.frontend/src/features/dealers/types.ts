@@ -1,4 +1,5 @@
 import type { DistrictRecord } from "../districts/types";
+import type { SupplierRef } from "../suppliers/types";
 
 export type DeviceType = "SMARTPHONE" | "USSD";
 export type AccreditationStatus = "PENDING" | "ACCREDITED" | "REVOKED";
@@ -24,6 +25,8 @@ export interface AgroDealerRecord {
   accreditation_status: AccreditationStatus;
   user_id: string | null;
   user?: { id: string; name: string; email: string };
+  /** The agro-dealers (companies) this selling point sells for. */
+  suppliers?: SupplierRef[];
   created_at: string;
   updated_at: string;
 }

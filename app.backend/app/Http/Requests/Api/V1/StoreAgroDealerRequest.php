@@ -27,6 +27,9 @@ class StoreAgroDealerRequest extends FormRequest
             'gps_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'device_type' => ['required', 'string', 'in:SMARTPHONE,USSD'],
             'accreditation_status' => ['nullable', 'string', 'in:PENDING,ACCREDITED,REVOKED'],
+            // The agro-dealers (companies) this point sells for.
+            'supplier_ids' => ['sometimes', 'array'],
+            'supplier_ids.*' => ['uuid', Rule::exists('suppliers', 'id')],
             'user_id' => ['nullable', 'uuid', Rule::exists('users', 'id'), Rule::unique('agro_dealers', 'user_id')],
         ];
     }

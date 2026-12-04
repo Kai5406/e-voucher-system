@@ -8,6 +8,8 @@ export interface DealerFormValues {
   device_type: "SMARTPHONE" | "USSD";
   accreditation_status: "PENDING" | "ACCREDITED" | "REVOKED";
   user_id: string;
+  /** The agro-dealers (companies) this point sells for. */
+  supplier_ids: string[];
   /** Kept as text in the form so a half-typed "-13." does not fight the parser. */
   gps_lat: string;
   gps_lng: string;
@@ -30,6 +32,7 @@ export function dealerSchema() {
     device_type: z.enum(["SMARTPHONE", "USSD"]),
     accreditation_status: z.enum(["PENDING", "ACCREDITED", "REVOKED"]),
     user_id: z.string(),
+    supplier_ids: z.array(z.string()),
     gps_lat: coordinate(-90, 90, "Latitude"),
     gps_lng: coordinate(-180, 180, "Longitude"),
   })

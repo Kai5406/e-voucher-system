@@ -38,6 +38,7 @@ final class Tenancy
         'verification_tickets', 'voucher_sheet_prints', 'remote_capture_stations',
         'remote_capture_pairings', 'remote_capture_requests', 'voucher_pins',
         'recapture_permits', 'farmer_revisions', 'redemption_pair_passes',
+        'suppliers', 'supplier_selling_points',
     ];
 
     /**

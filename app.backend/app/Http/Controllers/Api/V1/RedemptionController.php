@@ -179,6 +179,7 @@ class RedemptionController extends Controller
             'voucher.farmer.group.district',
             'voucher.farmer.group.epa',
             'agroDealer.district',
+            'supplier',
             'redeemedBy',
             'collector',
         ]);
@@ -247,7 +248,7 @@ class RedemptionController extends Controller
 
     public function show(Redemption $redemption): RedemptionResource
     {
-        return RedemptionResource::make($redemption->load(['voucher.farmer', 'agroDealer', 'redeemedBy', 'collector']));
+        return RedemptionResource::make($redemption->load(['voucher.farmer', 'agroDealer', 'supplier', 'redeemedBy', 'collector']));
     }
 
     /**
@@ -264,6 +265,7 @@ class RedemptionController extends Controller
             'Farmer' => fn (Redemption $r) => $r->voucher?->farmer?->full_name,
             'Farmer code' => fn (Redemption $r) => $r->voucher?->farmer?->farmer_code,
             'District' => fn (Redemption $r) => $r->voucher?->farmer?->group?->district?->name,
+            'Agro-dealer' => fn (Redemption $r) => $r->supplier?->name,
             'Dealer shop' => fn (Redemption $r) => $r->agroDealer?->shop_name,
             'Dealer code' => fn (Redemption $r) => $r->agroDealer?->shop_code,
             'Dealer district' => fn (Redemption $r) => $r->agroDealer?->district?->name,

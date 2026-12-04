@@ -27,6 +27,8 @@ import FormField from "../../../components/resource/FormField";
 import { FieldGrid, FormSection, FormShell, SegmentedField } from "../../../components/form";
 import { dealerSchema, type DealerFormValues } from "../schema";
 import { listUsers } from "../../users/api";
+import { listSuppliers } from "../../suppliers/api";
+import type { SupplierRecord } from "../../suppliers/types";
 import type { UserRecord } from "../../users/types";
 import { useDistricts } from "../../districts/useDistricts";
 import DistrictEpaPicker from "../../locations/components/DistrictEpaPicker";
@@ -44,7 +46,12 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
   const [redeemerUsers, setRedeemerUsers] = useState<UserRecord[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
+  const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const { districts } = useDistricts();
+
+  useEffect(() => {
+    listSuppliers().then(setSuppliers).catch(() => setSuppliers([]));
+  }, []);
 
   const {
     register,
@@ -64,6 +71,7 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
       device_type: "SMARTPHONE",
       accreditation_status: "PENDING",
       user_id: "",
+      supplier_ids: [],
       gps_lat: "",
       gps_lng: "",
       ...defaultValues,
@@ -173,11 +181,11 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
       >
         <FormSection
           icon={StoreIcon}
-          title="Shop"
-          description="Identity of the agro-dealer business — the shop and its owner."
+          title="Selling point"
+          description="The place where vouchers are redeemed, its owner, and the agro-dealer it sells for."
         >
           <FieldGrid cols={2}>
-            <FormField label="Shop name" required error={errors.shop_name?.message}>
+            <FormField label="Selling point name" required error={errors.shop_name?.message}>
               <TextField
                 hiddenLabel
                 fullWidth
@@ -195,6 +203,40 @@ export default function DealerForm({ defaultValues, submitLabel, onSubmit }: Dea
                 error={Boolean(errors.owner_name)}
               />
             </FormField>
+            <Box sx={{ gridColumn: { md: "1 / -1" } }}>
+              <Controller
+                name="supplier_ids"
+                control={control}
+                render={({ field }) => (
+                  <FormField
+                    label="Agro-dealer"
+                    error={errors.supplier_ids?.message}
+                    hint="Usually one. A shared market point can sell for several."
+                  >
+                    <Autocomplete
+                      multiple
+                      options={suppliers}
+                      value={suppliers.filter((s) => field.value.includes(s.id))}
+                      onChange={(_, picked) => field.onChange(picked.map((s) => s.id))}
+                      getOptionLabel={(s) => `${s.name} (${s.code})`}
+                      isOptionEqualToValue={(a, b) => a.id === b.id}
+                      renderTags={(value, getTagProps) =>
+                        value.map((s, index) => (
+                          <Chip size="small" label={s.code} {...getTagProps({ index })} key={s.id} />
+                        ))
+                      }
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          hiddenLabel
+                          placeholder={suppliers.length ? "Pick the agro-dealer" : "No agro-dealers yet. Add one under Agro-dealers."}
+                        />
+                      )}
+                    />
+                  </FormField>
+                )}
+              />
+            </Box>
           </FieldGrid>
         </FormSection>
 

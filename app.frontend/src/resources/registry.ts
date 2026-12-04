@@ -9,6 +9,7 @@ import {
   villagesResource,
 } from "../features/admin-units";
 import { dealersResource } from "../features/dealers/resource";
+import { suppliersResource } from "../features/suppliers/resource";
 import { farmersResource } from "../features/farmers/resource";
 import { groupsResource } from "../features/groups/resource";
 import {
@@ -41,6 +42,7 @@ export const resources: ResourceConfig[] = [
   // The printed sheet of those numbers - the paper backup for telling a
   // beneficiary their number, since an SMS gateway is not expected.
   voucherSheetsResource,
+  suppliersResource,
   dealersResource,
   redemptionsResource,
   // Notifications — the outbox, the carrier's delivery log, and the wording.

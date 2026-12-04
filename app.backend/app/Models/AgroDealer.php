@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
@@ -56,6 +57,17 @@ class AgroDealer extends Model
     public function registeredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'registered_by_id');
+    }
+
+    /**
+     * The agro-dealers (companies) this selling point sells for. Usually one;
+     * a shared market point can sell for several.
+     */
+    public function suppliers(): BelongsToMany
+    {
+        return $this->belongsToMany(Supplier::class, 'supplier_selling_points', 'agro_dealer_id', 'supplier_id')
+            ->using(SupplierSellingPoint::class)
+            ->withTimestamps();
     }
 
     public function redemptions(): HasMany

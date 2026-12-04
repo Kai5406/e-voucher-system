@@ -56,7 +56,7 @@ export default function DealerViewPage() {
     <>
       <PageHeader
         title={dealer.shop_name}
-        crumbs={[{ label: "Agro-dealers", to: "/agro-dealers" }, { label: dealer.shop_name }]}
+        crumbs={[{ label: "Selling points", to: "/agro-dealers" }, { label: dealer.shop_name }]}
         actions={
           <Button variant="contained" size="small" startIcon={<EditIcon sx={{ fontSize: 16 }} />} onClick={() => navigate(`/agro-dealers/${id}/edit`)}>
             Edit
@@ -67,9 +67,14 @@ export default function DealerViewPage() {
         <CardContent sx={{ p: 3 }}>
           <Stack spacing={3}>
             <Box>
-              <SectionTitle>Shop</SectionTitle>
+              <SectionTitle>Selling point</SectionTitle>
               <Stack spacing={2}>
                 <Field label="Name"><Typography>{dealer.shop_name}</Typography></Field>
+                <Field label="Agro-dealer">
+                  <Typography color={(dealer.suppliers ?? []).length ? "text.primary" : "text.disabled"}>
+                    {(dealer.suppliers ?? []).map((s) => s.name).join(", ") || "Not linked to an agro-dealer"}
+                  </Typography>
+                </Field>
                 <Field label="Code"><Typography sx={{ fontFamily: "monospace" }}>{dealer.shop_code}</Typography></Field>
                 <Field label="Owner"><Typography>{dealer.owner_name}</Typography></Field>
               </Stack>

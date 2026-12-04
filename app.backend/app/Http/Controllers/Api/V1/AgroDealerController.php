@@ -30,7 +30,7 @@ class AgroDealerController extends Controller
     private function filteredQuery(Request $request): Builder
     {
         $query = AgroDealer::query()
-            ->with(['user', 'district.region', 'epa']);
+            ->with(['user', 'district.region', 'epa', 'suppliers']);
 
         if ($search = $request->query('search')) {
             $like = '%'.$search.'%';
@@ -90,20 +90,20 @@ class AgroDealerController extends Controller
     {
         $dealer = $this->dealers->create($request->validated(), $request->user());
 
-        return AgroDealerResource::make($dealer->load(['user', 'district.region', 'epa']))
+        return AgroDealerResource::make($dealer->load(['user', 'district.region', 'epa', 'suppliers']))
             ->response()
             ->setStatusCode(201);
     }
 
     public function show(AgroDealer $agroDealer): AgroDealerResource
     {
-        return AgroDealerResource::make($agroDealer->load(['user', 'district.region', 'epa']));
+        return AgroDealerResource::make($agroDealer->load(['user', 'district.region', 'epa', 'suppliers']));
     }
 
     public function update(UpdateAgroDealerRequest $request, AgroDealer $agroDealer): AgroDealerResource
     {
         return AgroDealerResource::make(
-            $this->dealers->update($agroDealer, $request->validated())->load(['user', 'district.region', 'epa'])
+            $this->dealers->update($agroDealer, $request->validated())->load(['user', 'district.region', 'epa', 'suppliers'])
         );
     }
 
@@ -131,6 +131,7 @@ class AgroDealerController extends Controller
             'EPA' => fn (AgroDealer $d) => $d->epa?->name,
             'Device' => fn (AgroDealer $d) => $d->device_type,
             'Accreditation' => fn (AgroDealer $d) => $d->accreditation_status,
+            'Agro-dealer' => fn (AgroDealer $d) => $d->suppliers->pluck('name')->implode('; '),
             'Linked user' => fn (AgroDealer $d) => $d->user?->email,
             'Registered at' => fn (AgroDealer $d) => $d->created_at,
         ], 'agro-dealers-'.now()->format('Y-m-d'));

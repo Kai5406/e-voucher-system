@@ -93,11 +93,11 @@ export default function DealersListPage() {
     setDeleting(true);
     try {
       await deleteDealer(toDelete.id);
-      toast.success("Dealer deleted.", { description: toDelete.shop_name });
+      toast.success("Selling point deleted.", { description: toDelete.shop_name });
       setToDelete(null);
       await load();
     } catch {
-      toast.error("Unable to delete the dealer.");
+      toast.error("Unable to delete the selling point.");
     } finally {
       setDeleting(false);
     }
@@ -106,7 +106,7 @@ export default function DealersListPage() {
   const columns: GridColDef<AgroDealerRecord>[] = [
     {
       field: "shop_name",
-      headerName: "Shop",
+      headerName: "Selling point",
       flex: 1.4,
       minWidth: 240,
       renderCell: (params) => (
@@ -116,6 +116,19 @@ export default function DealersListPage() {
           primary={params.row.shop_name}
           secondary={params.row.shop_code}
         />
+      ),
+    },
+    {
+      field: "suppliers",
+      headerName: "Agro-dealer",
+      flex: 1,
+      minWidth: 160,
+      sortable: false,
+      valueGetter: (_value, row) => (row.suppliers ?? []).map((s) => s.code).join(", "),
+      renderCell: (params) => (
+        <Typography sx={{ fontSize: 13, color: params.value ? "text.primary" : "text.disabled" }}>
+          {params.value || "—"}
+        </Typography>
       ),
     },
     { field: "owner_name", headerName: "Owner", flex: 1, minWidth: 160 },
@@ -220,11 +233,11 @@ export default function DealersListPage() {
     },
   ];
 
-  const caption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "dealer" : "dealers"}`;
+  const caption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "selling point" : "selling points"}`;
 
   return (
     <>
-      <PageHeader title="Agro-dealers" subtitle="Accredited shops authorized to redeem vouchers for farmers." />
+      <PageHeader title="Selling points" subtitle="The places where vouchers are redeemed. Each one belongs to an agro-dealer and has one Dealer user." />
 
       <Box
         sx={{
@@ -268,11 +281,11 @@ export default function DealersListPage() {
             ) : (
               <EmptyState
                 icon={StoreIcon}
-                title="No agro-dealers registered yet"
-                description="Accredit shops to let them redeem vouchers in the field. Each dealer needs a shop name, owner, and district."
+                title="No selling points registered yet"
+                description="Add the places where vouchers are redeemed. Each one needs a name, owner, district and EPA."
                 primary={
                   canWrite
-                    ? { label: "Register first dealer", onClick: () => navigate("/agro-dealers/create") }
+                    ? { label: "Add first selling point", onClick: () => navigate("/agro-dealers/create") }
                     : undefined
                 }
               />
@@ -289,7 +302,7 @@ export default function DealersListPage() {
                 {can("dealers.export") && (
                   <ExportButton
                     onExport={() => exportDealersCsv({ search: search.trim() || undefined, ...filters })}
-                    successMessage="Dealers exported. Check your downloads."
+                    successMessage="Selling points exported. Check your downloads."
                   />
                 )}
                 {canWrite && (
@@ -310,8 +323,8 @@ export default function DealersListPage() {
       />
       <ConfirmDialog
         open={Boolean(toDelete)}
-        title="Delete agro-dealer"
-        message={`Delete ${toDelete?.shop_name ?? "this dealer"}? Their redemption history will be removed.`}
+        title="Delete selling point"
+        message={`Delete ${toDelete?.shop_name ?? "this selling point"}? Its redemption history will be removed.`}
         confirmLabel="Delete"
         loading={deleting}
         onConfirm={confirmDelete}

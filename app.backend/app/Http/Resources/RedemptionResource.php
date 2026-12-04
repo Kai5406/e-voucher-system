@@ -86,6 +86,12 @@ class RedemptionResource extends JsonResource
                 'shop_code' => $this->agroDealer->shop_code,
                 'shop_name' => $this->agroDealer->shop_name,
             ]),
+            'supplier_id' => $this->supplier_id,
+            'supplier' => $this->whenLoaded('supplier', fn () => $this->supplier ? [
+                'id' => $this->supplier->id,
+                'code' => $this->supplier->code,
+                'name' => $this->supplier->name,
+            ] : null),
             // Stakeholder request: the redemption receipt must show the human who
             // confirmed it (the dealer-side user logged in at the till), with a
             // signature line below. The user is loaded only when explicitly

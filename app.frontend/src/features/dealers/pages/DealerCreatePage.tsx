@@ -16,6 +16,7 @@ export default function DealerCreatePage() {
       device_type: values.device_type,
       accreditation_status: values.accreditation_status,
       user_id: values.user_id || null,
+      supplier_ids: values.supplier_ids,
       gps_lat: coordinateOrNull(values.gps_lat),
       gps_lng: coordinateOrNull(values.gps_lng),
     });
@@ -24,8 +25,8 @@ export default function DealerCreatePage() {
 
   return (
     <>
-      <PageHeader title="New agro-dealer" crumbs={[{ label: "Agro-dealers", to: "/agro-dealers" }, { label: "Create" }]} />
-      <DealerForm defaultValues={{}} submitLabel="Create dealer" onSubmit={submit} />
+      <PageHeader title="New selling point" crumbs={[{ label: "Selling points", to: "/agro-dealers" }, { label: "Create" }]} />
+      <DealerForm defaultValues={{}} submitLabel="Create selling point" onSubmit={submit} />
     </>
   );
 }

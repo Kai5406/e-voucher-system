@@ -269,6 +269,12 @@ class RedemptionService
         // One row per input, in package order. Only the last row of the
         // completing request carries `completes_voucher`, so that flag counts
         // vouchers completed, not bags in the final visit.
+        // The company the inputs are given out for. A point that sells for
+        // one agro-dealer only says which; a shared point, or one not yet
+        // linked, leaves it empty rather than guess.
+        $supplierIds = $dealer->suppliers()->pluck('suppliers.id');
+        $supplierId = $supplierIds->count() === 1 ? $supplierIds->first() : null;
+
         $rows = $requested->map(fn (PackageItem $item, int $i): Redemption => Redemption::create([
             'voucher_id' => $voucher->id,
             'package_item_id' => $item->id,
@@ -276,6 +282,7 @@ class RedemptionService
             'unit' => $item->unit,
             'quantity' => $item->quantity,
             'agro_dealer_id' => $dealer->id,
+            'supplier_id' => $supplierId,
             'redeemed_by_user_id' => $redeemedBy?->getKey(),
             'collected_by' => $collectedBy,
             'collected_by_farmer_id' => $collector?->id,

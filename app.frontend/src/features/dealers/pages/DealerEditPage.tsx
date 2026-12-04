@@ -27,6 +27,7 @@ export default function DealerEditPage() {
       device_type: values.device_type,
       accreditation_status: values.accreditation_status,
       user_id: values.user_id || null,
+      supplier_ids: values.supplier_ids,
       gps_lat: coordinateOrNull(values.gps_lat),
       gps_lng: coordinateOrNull(values.gps_lng),
     });
@@ -38,7 +39,7 @@ export default function DealerEditPage() {
       <PageHeader
         title={`Edit ${dealer.shop_name}`}
         crumbs={[
-          { label: "Agro-dealers", to: "/agro-dealers" },
+          { label: "Selling points", to: "/agro-dealers" },
           { label: dealer.shop_name, to: `/agro-dealers/${id}` },
           { label: "Edit" },
         ]}
@@ -52,6 +53,7 @@ export default function DealerEditPage() {
           device_type: dealer.device_type,
           accreditation_status: dealer.accreditation_status,
           user_id: dealer.user_id ?? "",
+          supplier_ids: (dealer.suppliers ?? []).map((s) => s.id),
           gps_lat: dealer.gps_lat == null ? "" : String(dealer.gps_lat),
           gps_lng: dealer.gps_lng == null ? "" : String(dealer.gps_lng),
         }}
