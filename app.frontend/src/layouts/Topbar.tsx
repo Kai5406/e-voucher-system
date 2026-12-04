@@ -4,7 +4,6 @@ import {
   AppBar,
   Avatar,
   Box,
-  Chip,
   Divider,
   ListItemIcon,
   Menu,
@@ -18,6 +17,7 @@ import PersonOutlineIcon from "@mui/icons-material/esm/PersonOutline";
 import { useNavigate } from "react-router-dom";
 import BrandLogo from "../components/brand/BrandLogo";
 import { useAuth } from "../context/AuthContext";
+import ActiveSeasonChip from "./ActiveSeasonChip";
 import { TOPBAR_HEIGHT } from "./constants";
 import ColorModeSwitch from "./ColorModeSwitch";
 import OfficeSwitcher from "./OfficeSwitcher";
@@ -110,12 +110,7 @@ export default function Topbar() {
 
         <Box sx={{ flex: 1 }} />
 
-        <Chip
-          label="2025/26 Season"
-          variant="outlined"
-          size="small"
-          sx={{ fontWeight: 700, display: { xs: "none", sm: "inline-flex" } }}
-        />
+        <ActiveSeasonChip />
         {/* Where the bell was: it did nothing. The office is the thing that
             changes everything on screen, so it gets the spot. */}
         <OfficeSwitcher />
