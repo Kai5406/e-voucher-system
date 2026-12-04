@@ -13,6 +13,7 @@ use App\Services\GroupService;
 use App\Services\PermissionsService;
 use App\Support\PermissionsCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 use function Pest\Laravel\actingAs;
 
@@ -234,4 +235,41 @@ it('the passed ticket pays out a hand-over from the phone', function () {
     $record = VerificationTicket::query()->find($ticket);
     expect($record->issued_to_id)->toBe($phone->getKey())
         ->and($record->isLive())->toBeTrue();
+});
+
+it('has room for every finger name in the PC answer', function () {
+    // SQLite ignores varchar widths, which is how an 8-character column took
+    // RIGHT_THUMB in every test here and refused LEFT_THUMB with a 500 on the
+    // live Postgres. So the width is read from the database that enforces it.
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        $this->markTestSkipped('Only Postgres enforces varchar widths.');
+    }
+
+    $width = (int) DB::scalar(
+        "select character_maximum_length from information_schema.columns
+         where table_name = 'remote_capture_requests' and column_name = 'verification_finger'"
+    );
+
+    $longest = collect(FingerPosition::cases())->max(fn (FingerPosition $finger) => strlen($finger->value));
+
+    expect($width)->toBeGreaterThanOrEqual($longest);
+});
+
+it('saves a PC answer for the longest finger name', function () {
+    ['pc' => $pc, 'phone' => $phone, 'station' => $station] = rvPaired();
+    $farmer = rvFarmer();
+    $id = rvAsk($phone, $station, $farmer);
+    $ticket = rvTicketFor($pc, $farmer);
+
+    $longest = collect(FingerPosition::cases())
+        ->sortByDesc(fn (FingerPosition $finger) => strlen($finger->value))
+        ->first();
+
+    actingAs($pc)->postJson("/api/v1/remote-verify/requests/{$id}/complete", [
+        'verification_ticket_id' => $ticket,
+        'verification_score' => 143,
+        'verification_finger' => $longest->value,
+    ])->assertOk();
+
+    expect(RemoteCaptureRequest::query()->find($id)->verification_finger)->toBe($longest->value);
 });
