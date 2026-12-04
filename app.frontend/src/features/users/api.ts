@@ -84,6 +84,15 @@ export async function deleteUser(id: string): Promise<void> {
   await api.delete(`/v1/users/${id}`);
 }
 
+/**
+ * Free the phone bound to a user, so another phone can sign in to the
+ * account (or another person can sign in on that phone). Also signs out
+ * the old phone. Audited on the server.
+ */
+export async function releaseUserDevice(id: string, reason?: string): Promise<void> {
+  await api.post(`/v1/users/${id}/release-device`, reason ? { reason } : {});
+}
+
 /** Assignable role names for the form select. */
 export async function listRoles(): Promise<string[]> {
   const { data } = await api.get<{ data: string[] }>("/v1/roles");

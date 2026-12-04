@@ -26,4 +26,7 @@ export interface UserRecord {
   working_district?: { id: string; name: string | null } | null;
   /** Every office this person can work in. */
   offices?: Office[];
+  /** A phone has claimed this account. Only that phone can sign in. */
+  device_bound?: boolean;
+  device_bound_at?: string | null;
 }
