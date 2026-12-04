@@ -1,12 +1,14 @@
 <?php
 
 use App\Models\AgroDealer;
+use App\Models\ExtensionPlanningArea;
 use App\Models\Farmer;
 use App\Models\Group;
 use App\Models\Package;
 use App\Models\PackageItem;
 use App\Models\Redemption;
 use App\Models\Role;
+use App\Models\RosterEntry;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\Voucher;
@@ -227,4 +229,78 @@ test('CSV exports leave ordinary values, including negative numbers, alone', fun
     // into text the reviewer cannot sum.
     expect($body)->toContain('Grace Mhone')
         ->and($body)->not->toContain("'Grace Mhone");
+});
+
+/**
+ * Place filters (2026-12-05): district, EPA and FO on farmers, redemptions
+ * and the beneficiary list, and the same filters on each export.
+ */
+function otherPlace(): array
+{
+    $district = testDistrict('BLK', 'Balaka', '912');
+    $epa = ExtensionPlanningArea::firstOrCreate(
+        ['code' => 'EPA-BLK'],
+        ['district_id' => $district->id, 'name' => 'Bazale'],
+    );
+
+    return [$district, $epa];
+}
+
+test('farmers list and export filter by district and EPA', function () {
+    ['group' => $group] = seedExportFixture();
+    [$district, $epa] = otherPlace();
+    $far = Group::create([
+        'name' => 'Bazale FO', 'group_code' => 'BLK013', 'type' => 'ASSOCIATION',
+        'district_id' => $district->id, 'epa_id' => $epa->id, 'status' => 'ACTIVE', 'max_members' => 30,
+    ]);
+    Farmer::create([
+        'group_id' => $far->id, 'farmer_code' => 'FARM-0009', 'full_name' => 'Grace Mwale',
+        'national_id' => 'BB11CC22', 'phone' => '0999111222', 'gender' => 'F', 'age' => 40, 'household_size' => 4,
+    ]);
+
+    actingAs(csvActor('admin'));
+
+    $this->getJson("/api/v1/farmers?district_id={$district->id}")
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.full_name', 'Grace Mwale');
+    $this->getJson("/api/v1/farmers?epa_id={$group->epa_id}")
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.full_name', 'John Phiri');
+
+    $body = $this->get("/api/v1/farmers/export?epa_id={$epa->id}")->streamedContent();
+    expect($body)->toContain('Grace Mwale')->not->toContain('John Phiri');
+});
+
+test('redemptions list and export filter by the member district, EPA and FO', function () {
+    ['group' => $group] = seedExportFixture();
+    [$district] = otherPlace();
+
+    actingAs(csvActor('admin'));
+
+    $this->getJson("/api/v1/redemptions?district_id={$group->district_id}")->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson("/api/v1/redemptions?epa_id={$group->epa_id}&group_id={$group->id}")->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson("/api/v1/redemptions?district_id={$district->id}")->assertOk()->assertJsonCount(0, 'data');
+
+    expect($this->get("/api/v1/redemptions/export?group_id={$group->id}")->streamedContent())->toContain('VCH-ABC123');
+    expect($this->get("/api/v1/redemptions/export?district_id={$district->id}")->streamedContent())->not->toContain('VCH-ABC123');
+});
+
+test('the beneficiary list exports with the same filters as the screen', function () {
+    [$district, $epa] = otherPlace();
+    $row = fn (string $fo, string $name, ?string $districtId) => RosterEntry::create([
+        'source_file' => 'list.xlsx', 'source_sheet' => 'S', 'source_row' => random_int(1, 99999),
+        'source_fo_code' => $fo, 'source_fo_name' => $fo.' FO', 'source_name' => $name,
+        'district_id' => $districtId, 'epa_id' => $districtId ? $epa->id : null,
+    ]);
+    $row('BLK013', 'Grace Mwale', $district->id);
+    $row('LLW001', 'Peter Banda', null);
+
+    actingAs(csvActor('admin'));
+
+    $this->getJson("/api/v1/roster?district_id={$district->id}")->assertOk()->assertJsonCount(1, 'data');
+
+    $response = $this->get('/api/v1/roster/export?source_fo_code=BLK013');
+    $response->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+    expect($response->streamedContent())->toContain('Grace Mwale')->toContain('FO code')->not->toContain('Peter Banda');
+
+    actingAs(csvActor('dealer'));
+    $this->get('/api/v1/roster/export')->assertForbidden();
 });

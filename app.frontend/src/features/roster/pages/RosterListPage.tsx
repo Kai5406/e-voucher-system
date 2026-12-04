@@ -20,9 +20,11 @@ import EmptyState from "../../../components/resource/EmptyState";
 import FilterChips, {
   type FilterDef,
 } from "../../../components/resource/FilterChips";
+import PlaceFilters from "../../../components/resource/PlaceFilters";
+import ExportButton from "../../../components/resource/ExportButton";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
-import { getRosterEntry, getRosterProgress, pageRoster } from "../api";
+import { exportRosterCsv, getRosterEntry, getRosterProgress, pageRoster } from "../api";
 import {
   MATCH_STATE_COLOURS,
   type RosterEntry,
@@ -305,6 +307,7 @@ export default function RosterListPage() {
         onChange={setFilters}
         caption={`${rowCount.toLocaleString()} rows`}
       />
+      <PlaceFilters value={filters} onChange={setFilters} foParam="source_fo_code" />
 
       <ResourceTable<RosterEntry>
         rows={rows}
@@ -322,6 +325,21 @@ export default function RosterListPage() {
             search={search}
             onSearchChange={setSearch}
             searchPlaceholder="Name, national ID, serial or FO…"
+            actions={
+              can("roster.export") ? (
+                <ExportButton
+                  onExport={() => {
+                    const { needs_attention, ...rest } = filters;
+                    return exportRosterCsv({
+                      search: search.trim() || undefined,
+                      ...rest,
+                      ...(needs_attention === "1" ? { needs_attention: 1 as const } : {}),
+                    });
+                  }}
+                  successMessage="Beneficiary list exported. Check your downloads."
+                />
+              ) : null
+            }
           />
         }
         slots={{

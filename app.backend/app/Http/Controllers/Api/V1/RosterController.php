@@ -10,12 +10,15 @@ use App\Http\Requests\Api\V1\SuggestRosterMatchesRequest;
 use App\Http\Resources\RosterEntryResource;
 use App\Models\Farmer;
 use App\Models\RosterEntry;
+use App\Services\Auditor;
+use App\Services\CsvExporter;
 use App\Services\RosterMatchService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The roster, for the console and for the registration app.
@@ -111,9 +114,10 @@ class RosterController extends Controller
     }
 
     /**
-     * Browse the roster. For the console's cleaning worklist.
+     * The one filtered roster query. The list and the export both read it, so
+     * a file always holds what the screen shows.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    private function filteredQuery(Request $request): Builder
     {
         $query = RosterEntry::query()->with(['farmer', 'section']);
 
@@ -144,11 +148,42 @@ class RosterController extends Controller
             });
         }
 
+        return $query->orderBy('source_fo_code')->orderBy('source_row');
+    }
+
+    /**
+     * Browse the roster. For the console's cleaning worklist.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
         return RosterEntryResource::collection(
-            $query->orderBy('source_fo_code')->orderBy('source_row')
+            $this->filteredQuery($request)
                 ->paginate(min((int) $request->query('per_page', 25), 100))
                 ->withQueryString()
         );
+    }
+
+    /**
+     * Stream the filtered roster as CSV. Same filters as the list.
+     */
+    public function export(Request $request, CsvExporter $csv): StreamedResponse
+    {
+        Auditor::log('export.roster', null, ['filters' => $request->query()]);
+
+        return $csv->stream($this->filteredQuery($request), [
+            'Serial' => fn (RosterEntry $r) => $r->source_serial,
+            'Name' => fn (RosterEntry $r) => $r->source_name,
+            'National ID' => fn (RosterEntry $r) => $r->source_national_id,
+            'Gender' => fn (RosterEntry $r) => $r->source_gender,
+            'District' => fn (RosterEntry $r) => $r->source_district,
+            'EPA' => fn (RosterEntry $r) => $r->source_epa,
+            'Section' => fn (RosterEntry $r) => $r->source_section,
+            'FO code' => fn (RosterEntry $r) => $r->source_fo_code,
+            'FO name' => fn (RosterEntry $r) => $r->source_fo_name,
+            'Voucher number' => fn (RosterEntry $r) => $r->voucher_code,
+            'Verified' => fn (RosterEntry $r) => $r->match_state?->value,
+            'Farmer code' => fn (RosterEntry $r) => $r->farmer?->farmer_code,
+        ], 'beneficiary-list-'.now()->format('Y-m-d'));
     }
 
     public function show(RosterEntry $rosterEntry): RosterEntryResource

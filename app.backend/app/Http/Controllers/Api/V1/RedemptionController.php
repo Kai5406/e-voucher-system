@@ -201,6 +201,16 @@ class RedemptionController extends Controller
         if ($dealerId = $request->query('agro_dealer_id')) {
             $query->where('agro_dealer_id', $dealerId);
         }
+        // Place filters follow the member, not the shop: a redemption counts
+        // where the member's group (the FO) sits.
+        foreach (['district_id', 'epa_id'] as $place) {
+            if ($value = $request->query($place)) {
+                $query->whereHas('voucher.farmer.group', fn ($g) => $g->where($place, $value));
+            }
+        }
+        if ($groupId = $request->query('group_id')) {
+            $query->whereHas('voucher.farmer', fn ($f) => $f->where('group_id', $groupId));
+        }
 
         $sort = $request->query('sort', '-redeemed_at');
         $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';

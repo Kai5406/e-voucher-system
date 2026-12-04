@@ -13,6 +13,7 @@ import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
 import EmptyState from "../../../components/resource/EmptyState";
 import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
+import PlaceFilters from "../../../components/resource/PlaceFilters";
 import FarmerAvatar from "../components/FarmerAvatar";
 import ExportButton from "../../../components/resource/ExportButton";
 import PersonIcon from "@mui/icons-material/esm/Person";
@@ -489,6 +490,7 @@ export default function FarmersListPage() {
           onChange={setFilters}
           caption={filteredCaption}
         />
+        <PlaceFilters value={filters} onChange={setFilters} />
       </Box>
 
       {hasSelection && allowBulk && (

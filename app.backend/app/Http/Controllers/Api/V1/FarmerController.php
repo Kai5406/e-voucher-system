@@ -69,6 +69,13 @@ class FarmerController extends Controller
         if ($groupId = $request->query('group_id')) {
             $query->where('group_id', $groupId);
         }
+        // Place filters. A farmer sits where their group (the FO) sits.
+        if ($districtId = $request->query('district_id')) {
+            $query->whereHas('group', fn ($g) => $g->where('district_id', $districtId));
+        }
+        if ($epaId = $request->query('epa_id')) {
+            $query->whereHas('group', fn ($g) => $g->where('epa_id', $epaId));
+        }
 
         // The fingerprint desk's queue: people the handset verified without
         // the fingers the programme needs, because its scanner would not read

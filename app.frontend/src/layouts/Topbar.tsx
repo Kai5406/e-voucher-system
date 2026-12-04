@@ -5,6 +5,7 @@ import {
   Avatar,
   Box,
   Divider,
+  IconButton,
   ListItemIcon,
   Menu,
   MenuItem,
@@ -13,6 +14,7 @@ import {
   Typography,
 } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/esm/Logout";
+import MenuIcon from "@mui/icons-material/esm/Menu";
 import PersonOutlineIcon from "@mui/icons-material/esm/PersonOutline";
 import { useNavigate } from "react-router-dom";
 import BrandLogo from "../components/brand/BrandLogo";
@@ -38,7 +40,7 @@ function initials(name?: string | null): string {
     .toUpperCase() || "?";
 }
 
-export default function Topbar() {
+export default function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -58,6 +60,17 @@ export default function Topbar() {
       }}
     >
       <Toolbar sx={{ height: TOPBAR_HEIGHT, gap: 1.5 }}>
+        {/* Phones and small tablets: the sidebar is hidden, so this opens it. */}
+        {onMenuClick && (
+          <IconButton
+            edge="start"
+            aria-label="Open menu"
+            onClick={onMenuClick}
+            sx={{ display: { xs: "inline-flex", md: "none" } }}
+          >
+            <MenuIcon />
+          </IconButton>
+        )}
         {/* Brand cluster — SAPP II mark + product wordmark. The logo's white
             background blends into the topbar's `background.paper`; the
             text rhymes the green SAPP II with the UNDP-blue product name. */}

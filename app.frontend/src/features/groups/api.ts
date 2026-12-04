@@ -21,6 +21,14 @@ export async function listGroups(): Promise<GroupRecord[]> {
   return data.data;
 }
 
+/** The groups (FOs) in one district, and one EPA when given. For list filters. */
+export async function listGroupsIn(place: { district_id: string; epa_id?: string }): Promise<GroupRecord[]> {
+  const { data } = await api.get<{ data: GroupRecord[] }>("/v1/groups", {
+    params: { all: 1, sort: "name", ...place },
+  });
+  return data.data;
+}
+
 export interface GroupPageParams {
   page?: number;
   per_page?: number;

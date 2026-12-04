@@ -553,6 +553,8 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:roster.view')->group(function () {
             Route::get('roster', [RosterController::class, 'index']);
             Route::get('roster/progress', [RosterController::class, 'progress']);
+            Route::get('roster/export', [RosterController::class, 'export'])
+                ->middleware('permission:roster.export');
             // The matching queue. Before roster/{rosterEntry} so it is not taken for an id.
             Route::get('roster/reconcile', [RosterReconcileController::class, 'index']);
             Route::get('roster/reconcile/{farmer}', [RosterReconcileController::class, 'show']);

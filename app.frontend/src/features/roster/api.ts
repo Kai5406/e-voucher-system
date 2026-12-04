@@ -1,4 +1,5 @@
 import { api } from "../../lib/api";
+import { downloadFile, todayStamp } from "../../lib/download";
 import type {
   ImportBatch,
   ImportBatchError,
@@ -38,6 +39,11 @@ export interface RosterPage {
 export async function pageRoster(params: RosterPageParams): Promise<RosterPage> {
   const { data } = await api.get<RosterPage>("/v1/roster", { params });
   return data;
+}
+
+/** The beneficiary list as CSV, with the same filters as the screen. */
+export async function exportRosterCsv(params: Omit<RosterPageParams, "page" | "per_page"> = {}): Promise<void> {
+  await downloadFile("/v1/roster/export", `beneficiary-list-${todayStamp()}.csv`, params);
 }
 
 export async function getRosterEntry(id: string): Promise<RosterEntry> {

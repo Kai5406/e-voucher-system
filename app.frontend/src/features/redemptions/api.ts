@@ -47,6 +47,10 @@ export interface RedemptionPageParams {
   search?: string;
   channel?: string;
   agro_dealer_id?: string;
+  district_id?: string;
+  epa_id?: string;
+  /** The member's FO. */
+  group_id?: string;
   sort?: string;
 }
 

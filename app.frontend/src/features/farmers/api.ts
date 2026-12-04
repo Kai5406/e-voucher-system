@@ -37,6 +37,8 @@ export interface FarmerPageParams {
   validation_status?: string;
   gender?: string;
   group_id?: string;
+  district_id?: string;
+  epa_id?: string;
   sort?: string;
 }
 

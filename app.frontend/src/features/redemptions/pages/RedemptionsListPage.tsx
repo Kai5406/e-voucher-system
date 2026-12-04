@@ -6,6 +6,7 @@ import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import EmptyState from "../../../components/resource/EmptyState";
 import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
+import PlaceFilters from "../../../components/resource/PlaceFilters";
 import ExportButton from "../../../components/resource/ExportButton";
 import ReceiptLongIcon from "@mui/icons-material/esm/ReceiptLong";
 import { exportRedemptionsCsv, pageRedemptions } from "../api";
@@ -246,6 +247,7 @@ export default function RedemptionsListPage() {
         }}
       >
         <FilterChips filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />
+        <PlaceFilters value={filters} onChange={setFilters} />
       </Box>
 
       <ResourceTable
