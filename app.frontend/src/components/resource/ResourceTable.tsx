@@ -1,49 +1,111 @@
-import type { Theme } from "@mui/material/styles";
-import type { ReactNode } from "react";
-import { Box, Paper } from "@mui/material";
-import { DataGrid, type DataGridProps, type GridValidRowModel } from "@mui/x-data-grid";
+import { alpha, useTheme, type Theme } from "@mui/material/styles";
+import { useMemo, useState, type ReactNode } from "react";
+import { Box, Collapse, Paper, useMediaQuery } from "@mui/material";
+import {
+  DataGrid,
+  type DataGridProps,
+  type GridPaginationModel,
+  type GridRowParams,
+  type GridValidRowModel,
+} from "@mui/x-data-grid";
+import TableViewControls from "./TableViewControls";
+import MobileRows from "./MobileRows";
+import { useTableSettings } from "./tableSettings";
 
 interface ResourceTableProps<R extends GridValidRowModel> extends DataGridProps<R> {
   /** Toolbar rendered inside the card, above the grid (e.g. search + actions). */
   toolbar?: ReactNode;
   /**
+   * A row under the toolbar for the filters in force (see `ActiveFilters`),
+   * so what narrows the rows sits next to the rows.
+   */
+  filterBar?: ReactNode;
+  /**
+   * Actions for the selected rows. Shown inside the card, under the toolbar,
+   * only while it is given: pass it when something is selected.
+   */
+  bulkBar?: ReactNode;
+  /**
    * When true (default), the table card fills a fixed slice of the viewport
-   * so every list page reads at the same height regardless of row count or
-   * whether a filter / bulk-actions bar is shown above. Empty states then
-   * occupy a substantial, consistent area instead of collapsing.
-   *
-   * Set false for inline tables embedded inside other cards (e.g. a "Members"
-   * grid on a Group view page).
+   * so every list page reads at the same height regardless of row count.
+   * Set false for inline tables embedded inside other cards.
    */
   fillHeight?: boolean;
+  /**
+   * The column picker and row-height switch. Shown by default when the
+   * table has a toolbar; set false to leave them out.
+   */
+  viewControls?: boolean;
+  /** Key for the saved column and row-height choice. Default: the page address. */
+  tableId?: string;
+  /**
+   * On a phone the rows become cards (default). Set false to keep the
+   * sideways-scrolling grid, e.g. for a wide numeric report.
+   */
+  mobileCards?: boolean;
+  /** Fields a phone card shows under its title. Default: the next four columns. */
+  mobileFields?: string[];
 }
 
 /**
  * Card-wrapped list table — the canonical resource grid.
  *
- * Visual contract (kept here so every list page looks the same without
- * per-page styling):
- *   - 56px rows: tall enough for "name + subtitle" identity cells without
- *     cramping single-line content; not so tall they feel airy.
- *   - Every cell vertically centered via flexbox — no drift when one column
- *     has multi-line content and another has a chip.
- *   - Horizontal-only borders, no column separators.
- *   - Quiet hover (faint green tint), refined selected state with a maize
- *     accent rail on the left of the selected row.
- *   - Tabular numerics by default — numbers in the same column line up.
- *   - Header band is a single hairline, no double-border.
+ * One component, switched on and off per page:
+ *   - toolbar, active filters and a bulk-action bar inside the one card;
+ *   - a column picker and a row-height switch, remembered per table;
+ *   - skeleton rows while loading, not a spinner over old rows;
+ *   - cards on a phone, drawn from the same column definitions.
+ *
+ * Visual contract: horizontal rules only, uppercase hairline header, quiet
+ * hover, a tinted selected row, tabular numerals, a visible keyboard focus
+ * ring, and themed scrollbars, in light and dark.
  */
 export default function ResourceTable<R extends GridValidRowModel>({
   toolbar,
+  filterBar,
+  bulkBar,
   fillHeight = true,
+  viewControls,
+  tableId,
+  mobileCards = true,
+  mobileFields,
   autoHeight: autoHeightProp,
   sx: sxProp,
   ...gridProps
 }: ResourceTableProps<R>) {
-  // When the card fills the viewport, the DataGrid must not autoHeight —
-  // otherwise it sizes to its rows and the empty state collapses to the
-  // header height. autoHeight stays available when consumers opt out.
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"), { noSsr: true });
+  const asCards = isPhone && mobileCards;
+  // Cards on a phone have no columns or row height to set.
+  const showControls = (viewControls ?? Boolean(toolbar)) && !asCards;
+
+  const [settings, updateSettings] = useTableSettings(tableId);
+
+  // The page's own visibility choices win over the saved ones.
+  const columnVisibilityModel = useMemo(
+    () => ({
+      ...Object.fromEntries(settings.hidden.map((field) => [field, false])),
+      ...(gridProps.columnVisibilityModel ?? {}),
+    }),
+    [settings.hidden, gridProps.columnVisibilityModel],
+  );
+
+  // Pages that do not hold their own page number still page their cards.
+  const [ownPage, setOwnPage] = useState<GridPaginationModel>({
+    page: 0,
+    pageSize: gridProps.initialState?.pagination?.paginationModel?.pageSize ?? 25,
+  });
+  const paginationModel = gridProps.paginationModel ?? ownPage;
+  const onPaginationModelChange = (model: GridPaginationModel) => {
+    setOwnPage(model);
+    gridProps.onPaginationModelChange?.(model, {} as Parameters<NonNullable<DataGridProps<R>["onPaginationModelChange"]>>[1]);
+  };
+
+  // When the card fills the viewport, the DataGrid must not autoHeight.
   const useAutoHeight = autoHeightProp ?? !fillHeight;
+  const cardFills = fillHeight && !asCards;
+
+  const NoRows = gridProps.slots?.noRowsOverlay as (() => ReactNode) | undefined;
 
   return (
     <Paper
@@ -52,125 +114,201 @@ export default function ResourceTable<R extends GridValidRowModel>({
         borderRadius: 2,
         overflow: "hidden",
         borderColor: "divider",
-        ...(fillHeight && {
+        ...(cardFills && {
           display: "flex",
           flexDirection: "column",
-          // 220px ≈ topbar (64) + main padding (32) + PageHeader (~70) +
-          // chrome buffer. Anything above the table (filter chip bar, bulk
-          // bar) eats into this; minHeight guarantees a comfortable
-          // empty-state stage even on very small viewports.
           height: "calc(100vh - 220px)",
           minHeight: 480,
         }),
       }}
     >
-      {toolbar && (
-        <Box sx={{ borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>{toolbar}</Box>
-      )}
-      <DataGrid<R>
-        autoHeight={useAutoHeight}
-        disableColumnMenu
-        disableRowSelectionOnClick
-        columnHeaderHeight={42}
-        rowHeight={56}
-        pageSizeOptions={[10, 25, 50]}
-        initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-        sx={[{
-          border: 0,
-          fontSize: 13,
-          fontFeatureSettings: '"tnum"',
-          fontVariantNumeric: "tabular-nums",
-
-          // ── Header band ─────────────────────────────────────────────
-          "& .MuiDataGrid-columnHeaders": {
-            // A faint blue band on light; a lifted surface on dark.
-            backgroundColor: (t: Theme) => (t.palette.mode === "dark" ? "rgba(255,255,255,0.04)" : "#f5f9fc"),
-            borderBottom: 1,
-            borderColor: "divider",
-          },
-          "& .MuiDataGrid-columnHeader": {
-            // Drop the inner bottom rule so the header is one clean line.
-            "&:focus, &:focus-within": { outline: "none" },
-          },
-          "& .MuiDataGrid-columnHeaderTitle": {
-            fontSize: 10.5,
-            fontWeight: 700,
-            letterSpacing: 0.7,
-            textTransform: "uppercase",
-            color: "text.secondary",
-          },
-          "& .MuiDataGrid-columnSeparator": { display: "none" },
-
-          // ── Cells: force perfect vertical centering ────────────────
-          // The .MuiDataGrid-cell wrapper is a flex container by default in
-          // v7 but we re-state it explicitly so multi-line content (identity
-          // cells, group cells) sits in the middle, never floats down.
-          "& .MuiDataGrid-cell": {
-            borderColor: "divider",
+      {(toolbar || showControls) && (
+        <Box
+          sx={{
             display: "flex",
             alignItems: "center",
-            paddingTop: 0,
-            paddingBottom: 0,
-            paddingLeft: 2,
-            paddingRight: 2,
-            outline: "none",
-            "&:focus, &:focus-within": { outline: "none" },
-          },
-
-          // Numeric / right-aligned cells stay tabular and tight.
-          "& .MuiDataGrid-cell--textRight": {
-            fontVariantNumeric: "tabular-nums",
-          },
-          "& .MuiDataGrid-columnHeader--alignRight .MuiDataGrid-columnHeaderTitleContainer": {
-            justifyContent: "flex-end",
-          },
-
-          // ── Rows ───────────────────────────────────────────────────
-          "& .MuiDataGrid-row": {
-            transition: "background-color .12s ease",
-          },
-          "& .MuiDataGrid-row:hover": {
-            backgroundColor: "rgba(0, 110, 182, 0.035)",
-          },
-          "& .MuiDataGrid-row.Mui-selected": {
-            backgroundColor: "rgba(0, 110, 182, 0.07)",
-            position: "relative",
-            "&:hover": { backgroundColor: "rgba(0, 110, 182, 0.10)" },
-            // Maize accent rail on the selected row, full-bleed.
-            "&::before": {
-              content: '""',
-              position: "absolute",
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 3,
-              backgroundColor: "#f9a825",
-            },
-          },
-
-          // ── Checkbox column tightening ─────────────────────────────
-          "& .MuiDataGrid-cellCheckbox, & .MuiDataGrid-columnHeaderCheckbox": {
-            paddingLeft: 1,
-            paddingRight: 0,
-          },
-
-          // ── Footer ─────────────────────────────────────────────────
-          "& .MuiDataGrid-footerContainer": {
+            borderBottom: 1,
             borderColor: "divider",
-            minHeight: 48,
-            paddingLeft: 1.5,
-          },
-          "& .MuiTablePagination-root": { fontSize: 12 },
-          "& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows": {
-            fontSize: 12,
-            color: "text.secondary",
-          },
+            flexShrink: 0,
+          }}
+        >
+          <Box sx={{ flex: 1, minWidth: 0 }}>{toolbar}</Box>
+          {showControls && (
+            <Box sx={{ pr: 2, pl: toolbar ? 0 : 2, py: toolbar ? 0 : 1 }}>
+              <TableViewControls
+                columns={gridProps.columns}
+                hidden={settings.hidden}
+                onHiddenChange={(hidden) => updateSettings({ hidden })}
+                density={settings.density}
+                onDensityChange={(density) => updateSettings({ density })}
+              />
+            </Box>
+          )}
+        </Box>
+      )}
 
-          // ── Overlays ───────────────────────────────────────────────
-          "& .MuiDataGrid-overlay": { bgcolor: "transparent" },
-        }, ...(Array.isArray(sxProp) ? sxProp : sxProp ? [sxProp] : [])]}
-        {...gridProps}
-      />
+      {filterBar && (
+        <Box sx={{ px: 2, py: 1, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>{filterBar}</Box>
+      )}
+
+      <Collapse in={Boolean(bulkBar)} unmountOnExit sx={{ flexShrink: 0 }}>
+        <Box
+          role="region"
+          aria-label="Actions for the selected rows"
+          sx={{
+            px: 2,
+            py: 1,
+            borderBottom: 1,
+            borderColor: "divider",
+            bgcolor: (t: Theme) => alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.16 : 0.06),
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            flexWrap: "wrap",
+          }}
+        >
+          {bulkBar}
+        </Box>
+      </Collapse>
+
+      {asCards ? (
+        <MobileRows<R>
+          rows={gridProps.rows ?? []}
+          columns={gridProps.columns}
+          hidden={settings.hidden.filter((f) => columnVisibilityModel[f] === false)}
+          getRowId={gridProps.getRowId}
+          loading={gridProps.loading}
+          onRowClick={
+            gridProps.onRowClick
+              ? (row) =>
+                  gridProps.onRowClick?.(
+                    { row, id: gridProps.getRowId ? gridProps.getRowId(row) : (row as unknown as { id: string }).id } as GridRowParams<R>,
+                    {} as Parameters<NonNullable<DataGridProps<R>["onRowClick"]>>[1],
+                    {} as Parameters<NonNullable<DataGridProps<R>["onRowClick"]>>[2],
+                  )
+              : undefined
+          }
+          fields={mobileFields}
+          paginationMode={gridProps.paginationMode}
+          paginationModel={paginationModel}
+          onPaginationModelChange={onPaginationModelChange}
+          rowCount={gridProps.rowCount}
+          empty={NoRows ? <NoRows /> : undefined}
+        />
+      ) : (
+        <DataGrid<R>
+          autoHeight={useAutoHeight}
+          disableColumnMenu
+          disableRowSelectionOnClick
+          columnHeaderHeight={44}
+          rowHeight={56}
+          density={settings.density}
+          pageSizeOptions={[10, 25, 50]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
+          sx={[
+            {
+              border: 0,
+              fontSize: 13,
+              fontFeatureSettings: '"tnum"',
+              fontVariantNumeric: "tabular-nums",
+              "--DataGrid-rowBorderColor": (t: Theme) => t.palette.divider,
+
+              // ── Header band ───────────────────────────────────────
+              "& .MuiDataGrid-columnHeaders, & .MuiDataGrid-container--top [role=row]": {
+                backgroundColor: (t: Theme) => (t.palette.mode === "dark" ? alpha("#fff", 0.04) : "#f5f9fc"),
+              },
+              "& .MuiDataGrid-columnHeader": {
+                "&:focus, &:focus-within": { outline: "none" },
+                "&:focus-visible": {
+                  outline: (t: Theme) => `2px solid ${t.palette.primary.main}`,
+                  outlineOffset: -2,
+                },
+              },
+              "& .MuiDataGrid-columnHeader--sortable": { cursor: "pointer" },
+              "& .MuiDataGrid-columnHeader--sorted .MuiDataGrid-columnHeaderTitle": { color: "text.primary" },
+              "& .MuiDataGrid-columnHeaderTitle": {
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: 0.6,
+                textTransform: "uppercase",
+                color: "text.secondary",
+              },
+              "& .MuiDataGrid-sortIcon": { fontSize: 16 },
+              "& .MuiDataGrid-columnSeparator": { display: "none" },
+
+              // ── Cells ─────────────────────────────────────────────
+              "& .MuiDataGrid-cell": {
+                display: "flex",
+                alignItems: "center",
+                py: 0,
+                px: 2,
+                outline: "none",
+                "&:focus, &:focus-within": { outline: "none" },
+              },
+              // Keyboard users still see where they are.
+              "& .MuiDataGrid-cell:focus-visible": {
+                outline: (t: Theme) => `2px solid ${t.palette.primary.main}`,
+                outlineOffset: -2,
+              },
+              "& .MuiDataGrid-cell--textRight": { fontVariantNumeric: "tabular-nums" },
+              "& .MuiDataGrid-columnHeader--alignRight .MuiDataGrid-columnHeaderTitleContainer": {
+                justifyContent: "flex-end",
+              },
+
+              // ── Rows ──────────────────────────────────────────────
+              "& .MuiDataGrid-row": { transition: "background-color .15s ease-out" },
+              "& .MuiDataGrid-row:hover": {
+                backgroundColor: (t: Theme) => alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.08 : 0.035),
+              },
+              "& .MuiDataGrid-row.Mui-selected": {
+                backgroundColor: (t: Theme) => alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.18 : 0.08),
+                "&:hover": {
+                  backgroundColor: (t: Theme) => alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.22 : 0.11),
+                },
+              },
+              ...(gridProps.onRowClick && { "& .MuiDataGrid-row": { cursor: "pointer" } }),
+
+              "& .MuiDataGrid-cellCheckbox, & .MuiDataGrid-columnHeaderCheckbox": { pl: 1, pr: 0 },
+
+              // ── Footer ────────────────────────────────────────────
+              "& .MuiDataGrid-footerContainer": { borderColor: "divider", minHeight: 48, pl: 1.5 },
+              "& .MuiTablePagination-root": { fontSize: 12 },
+              "& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows": {
+                fontSize: 12,
+                color: "text.secondary",
+                fontVariantNumeric: "tabular-nums",
+              },
+              "& .MuiTablePagination-actions .MuiIconButton-root": {
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1.5,
+                width: 30,
+                height: 30,
+                ml: 0.5,
+              },
+
+              // ── Scrollbars match the theme, not the browser ───────
+              "& .MuiDataGrid-scrollbar, & .MuiDataGrid-virtualScroller": {
+                scrollbarWidth: "thin",
+                scrollbarColor: (t: Theme) => `${alpha(t.palette.text.primary, 0.25)} transparent`,
+              },
+
+              "& .MuiDataGrid-overlay": { bgcolor: "transparent" },
+            },
+            ...(Array.isArray(sxProp) ? sxProp : sxProp ? [sxProp] : []),
+          ]}
+          {...gridProps}
+          columnVisibilityModel={columnVisibilityModel}
+          onColumnVisibilityModelChange={(model, details) => {
+            updateSettings({ hidden: Object.keys(model).filter((field) => model[field] === false) });
+            gridProps.onColumnVisibilityModelChange?.(model, details);
+          }}
+          slotProps={{
+            ...gridProps.slotProps,
+            loadingOverlay: { variant: "skeleton", noRowsVariant: "skeleton", ...gridProps.slotProps?.loadingOverlay },
+          }}
+        />
+      )}
     </Paper>
   );
 }

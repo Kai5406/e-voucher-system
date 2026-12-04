@@ -5,8 +5,9 @@ import PageHeader from "../../../components/resource/PageHeader";
 import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import EmptyState from "../../../components/resource/EmptyState";
-import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
-import PlaceFilters from "../../../components/resource/PlaceFilters";
+import type { FilterDef } from "../../../components/resource/FilterChips";
+import PlaceFilters, { PLACE_FILTER_LABELS, usePlaceName } from "../../../components/resource/PlaceFilters";
+import { ActiveFilters, FilterButton } from "../../../components/resource/TableFilters";
 import ExportButton from "../../../components/resource/ExportButton";
 import ReceiptLongIcon from "@mui/icons-material/esm/ReceiptLong";
 import { exportRedemptionsCsv, pageRedemptions } from "../api";
@@ -225,6 +226,7 @@ export default function RedemptionsListPage() {
     },
   ];
 
+  const placeName = usePlaceName();
   const caption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "redemption" : "redemptions"}`;
 
   return (
@@ -235,25 +237,20 @@ export default function RedemptionsListPage() {
           the log because it explains what the "Verified by" column can say. */}
       <VerificationPolicyCard />
 
-      <Box
-        sx={{
-          mb: 1.5,
-          px: 2,
-          py: 1,
-          borderRadius: 2,
-          border: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
-        }}
-      >
-        <FilterChips filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />
-        <PlaceFilters value={filters} onChange={setFilters} />
-      </Box>
-
       <ResourceTable
         rows={rows}
         columns={columns}
         loading={loading}
+        filterBar={
+          <ActiveFilters
+            filters={FILTERS}
+            value={filters}
+            onChange={setFilters}
+            labels={PLACE_FILTER_LABELS}
+            describe={placeName}
+            caption={caption}
+          />
+        }
         getRowId={(row) => row.id}
         paginationMode="server"
         rowCount={rowCount}
@@ -290,12 +287,17 @@ export default function RedemptionsListPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Search voucher code or dealer…"
             actions={
-              can("redemptions.export") ? (
-                <ExportButton
-                  onExport={() => exportRedemptionsCsv({ search: search.trim() || undefined, ...filters })}
-                  successMessage="Redemptions exported. Check your downloads."
-                />
-              ) : null
+              <>
+                <FilterButton filters={FILTERS} value={filters} onChange={setFilters} childrenLabel="Member's place">
+                  <PlaceFilters value={filters} onChange={setFilters} stacked />
+                </FilterButton>
+                {can("redemptions.export") && (
+                  <ExportButton
+                    onExport={() => exportRedemptionsCsv({ search: search.trim() || undefined, ...filters })}
+                    successMessage="Redemptions exported. Check your downloads."
+                  />
+                )}
+              </>
             }
           />
         }

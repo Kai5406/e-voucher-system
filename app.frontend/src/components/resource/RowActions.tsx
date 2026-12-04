@@ -1,6 +1,7 @@
-import { Fragment, type MouseEvent } from "react";
+import { Fragment, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Link, Stack } from "@mui/material";
+import { Box, IconButton, Link, Menu, MenuItem, Stack, Tooltip } from "@mui/material";
+import MoreHorizIcon from "@mui/icons-material/esm/MoreHoriz";
 
 export interface RowAction {
   /** Internal key. */
@@ -24,6 +25,11 @@ export interface RowAction {
 
 interface RowActionsProps {
   actions: RowAction[];
+  /**
+   * How many actions show as links. The rest fold into a "More" menu, so a
+   * row with six actions keeps a narrow column. Default 3.
+   */
+  inline?: number;
 }
 
 /**
@@ -33,10 +39,15 @@ interface RowActionsProps {
  * lonely orphans. Stops propagation so the host row's onClick (if any) doesn't
  * fire when an action is tapped.
  */
-export default function RowActions({ actions }: RowActionsProps) {
+export default function RowActions({ actions, inline = 3 }: RowActionsProps) {
   const navigate = useNavigate();
-  const visible = actions.filter((action) => !action.hidden);
-  if (visible.length === 0) return null;
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const all = actions.filter((action) => !action.hidden);
+  if (all.length === 0) return null;
+  // Folding one action into a menu saves nothing; fold two or more.
+  const split = all.length > inline + 1 ? inline : all.length;
+  const visible = all.slice(0, split);
+  const folded = all.slice(split);
 
   const handle = (event: MouseEvent<HTMLAnchorElement>, action: RowAction) => {
     event.stopPropagation();
@@ -112,6 +123,48 @@ export default function RowActions({ actions }: RowActionsProps) {
           </Link>
         </Fragment>
       ))}
+      {folded.length > 0 && (
+        <>
+          <Tooltip title="More actions">
+            <IconButton
+              size="small"
+              aria-label="More actions"
+              aria-haspopup="menu"
+              onClick={(event) => {
+                event.stopPropagation();
+                setAnchor(event.currentTarget);
+              }}
+              sx={{ ml: 0.5, width: 26, height: 26, color: "text.secondary" }}
+            >
+              <MoreHorizIcon sx={{ fontSize: 18 }} />
+            </IconButton>
+          </Tooltip>
+          <Menu
+            anchorEl={anchor}
+            open={Boolean(anchor)}
+            onClose={() => setAnchor(null)}
+            onClick={(event) => event.stopPropagation()}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
+          >
+            {folded.map((action) => (
+              <MenuItem
+                key={action.key}
+                dense
+                disabled={action.disabled}
+                onClick={() => {
+                  setAnchor(null);
+                  if (action.to) navigate(action.to);
+                  else action.onClick?.();
+                }}
+                sx={{ fontSize: 13, fontWeight: 600, color: action.tone === "danger" ? "error.main" : "text.primary" }}
+              >
+                {action.label}
+              </MenuItem>
+            ))}
+          </Menu>
+        </>
+      )}
     </Stack>
   );
 }

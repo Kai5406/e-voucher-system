@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Box, Button, Chip, Stack, Typography } from "@mui/material";
+import { Button, Chip, Stack, Typography } from "@mui/material";
 import { type GridColDef } from "@mui/x-data-grid";
 import AddIcon from "@mui/icons-material/esm/Add";
 import PersonIcon from "@mui/icons-material/esm/Person";
@@ -10,7 +10,8 @@ import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
 import EmptyState from "../../../components/resource/EmptyState";
-import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
+import type { FilterDef } from "../../../components/resource/FilterChips";
+import { ActiveFilters, FilterButton } from "../../../components/resource/TableFilters";
 import IdentityCell from "../../../components/resource/IdentityCell";
 import { useAuth } from "../../../context/AuthContext";
 import { useToast } from "../../../lib/toast";
@@ -221,21 +222,8 @@ export default function UsersListPage() {
     <>
       <PageHeader title="Users" subtitle="Manage system users and their roles." />
 
-      <Box
-        sx={{
-          mb: 1.5,
-          px: 2,
-          py: 1,
-          borderRadius: 2,
-          border: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
-        }}
-      >
-        <FilterChips filters={filterDefs} value={filters} onChange={setFilters} caption={caption} />
-      </Box>
-
       <ResourceTable
+        filterBar={<ActiveFilters filters={filterDefs} value={filters} onChange={setFilters} caption={caption} />}
         rows={rows}
         columns={columns}
         loading={loading}
@@ -280,7 +268,9 @@ export default function UsersListPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Search by name or email…"
             actions={
-              canWrite ? (
+              <>
+                <FilterButton filters={filterDefs} value={filters} onChange={setFilters} />
+                {canWrite && (
                 <Button
                   variant="contained"
                   size="small"
@@ -290,7 +280,8 @@ export default function UsersListPage() {
                 >
                   New user
                 </Button>
-              ) : null
+                )}
+              </>
             }
           />
         }

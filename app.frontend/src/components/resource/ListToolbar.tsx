@@ -47,7 +47,9 @@ export default function ListToolbar({
           ),
         }}
       />
-      {actions && <Box sx={{ display: "flex", gap: 1, ml: "auto" }}>{actions}</Box>}
+      {actions && (
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center", ml: { xs: 0, sm: "auto" } }}>{actions}</Box>
+      )}
     </Box>
   );
 }

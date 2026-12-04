@@ -10,7 +10,8 @@ import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
 import EmptyState from "../../../components/resource/EmptyState";
-import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
+import type { FilterDef } from "../../../components/resource/FilterChips";
+import { ActiveFilters, FilterButton } from "../../../components/resource/TableFilters";
 import IdentityCell from "../../../components/resource/IdentityCell";
 import ExportButton from "../../../components/resource/ExportButton";
 import { useAuth } from "../../../context/AuthContext";
@@ -256,21 +257,8 @@ export default function GroupsListPage() {
     <>
       <PageHeader title="Groups" subtitle="Farmer clubs and cooperatives registered in the programme." />
 
-      <Box
-        sx={{
-          mb: 1.5,
-          px: 2,
-          py: 1,
-          borderRadius: 2,
-          border: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
-        }}
-      >
-        <FilterChips filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />
-      </Box>
-
       <ResourceTable
+        filterBar={<ActiveFilters filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />}
         rows={rows}
         columns={columns}
         loading={loading}
@@ -316,6 +304,7 @@ export default function GroupsListPage() {
             searchPlaceholder="Search by name, code, district, leader…"
             actions={
               <>
+                <FilterButton filters={FILTERS} value={filters} onChange={setFilters} />
                 {can("groups.export") && (
                   <ExportButton
                     onExport={() => exportGroupsCsv({ search: search.trim() || undefined, ...filters })}

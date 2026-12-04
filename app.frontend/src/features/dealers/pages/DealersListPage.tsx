@@ -12,7 +12,8 @@ import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
 import EmptyState from "../../../components/resource/EmptyState";
-import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
+import type { FilterDef } from "../../../components/resource/FilterChips";
+import { ActiveFilters, FilterButton } from "../../../components/resource/TableFilters";
 import IdentityCell from "../../../components/resource/IdentityCell";
 import ExportButton from "../../../components/resource/ExportButton";
 import { useAuth } from "../../../context/AuthContext";
@@ -239,21 +240,8 @@ export default function DealersListPage() {
     <>
       <PageHeader title="Selling points" subtitle="The places where vouchers are redeemed. Each one belongs to an agro-dealer and has one Dealer user." />
 
-      <Box
-        sx={{
-          mb: 1.5,
-          px: 2,
-          py: 1,
-          borderRadius: 2,
-          border: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
-        }}
-      >
-        <FilterChips filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />
-      </Box>
-
       <ResourceTable
+        filterBar={<ActiveFilters filters={FILTERS} value={filters} onChange={setFilters} caption={caption} />}
         rows={rows}
         columns={columns}
         loading={loading}
@@ -299,6 +287,7 @@ export default function DealersListPage() {
             searchPlaceholder="Search by name, code, owner, district…"
             actions={
               <>
+                <FilterButton filters={FILTERS} value={filters} onChange={setFilters} />
                 {can("dealers.export") && (
                   <ExportButton
                     onExport={() => exportDealersCsv({ search: search.trim() || undefined, ...filters })}

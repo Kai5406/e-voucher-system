@@ -12,8 +12,9 @@ import ResourceTable from "../../../components/resource/ResourceTable";
 import ConfirmDialog from "../../../components/resource/ConfirmDialog";
 import RowActions from "../../../components/resource/RowActions";
 import EmptyState from "../../../components/resource/EmptyState";
-import FilterChips, { type FilterDef } from "../../../components/resource/FilterChips";
-import PlaceFilters from "../../../components/resource/PlaceFilters";
+import type { FilterDef } from "../../../components/resource/FilterChips";
+import PlaceFilters, { PLACE_FILTER_LABELS, usePlaceName } from "../../../components/resource/PlaceFilters";
+import { ActiveFilters, FilterButton } from "../../../components/resource/TableFilters";
 import FarmerAvatar from "../components/FarmerAvatar";
 import ExportButton from "../../../components/resource/ExportButton";
 import PersonIcon from "@mui/icons-material/esm/Person";
@@ -465,119 +466,97 @@ export default function FarmersListPage() {
     },
   ];
 
+  const placeName = usePlaceName();
   const hasSelection = selectionIds.length > 0;
   const allowBulk = canDelete || canValidate;
   const filteredCaption = `${rowCount.toLocaleString()} ${rowCount === 1 ? "farmer" : "farmers"}`;
+
+  const bulkBar = (
+    <>
+      <Typography sx={{ fontSize: 13, fontWeight: 700, color: "primary.dark", flexShrink: 0 }}>
+        {selectionIds.length} selected
+      </Typography>
+
+      {canValidate && (
+        <Stack direction="row" alignItems="center" gap={1}>
+          <TextField
+            select
+            size="small"
+            value={bulkStatus}
+            onChange={(e) => setBulkStatus(e.target.value as ValidationStatus | "")}
+            hiddenLabel
+            placeholder="Set status…"
+            sx={{ minWidth: 160, bgcolor: "background.paper" }}
+            SelectProps={{ displayEmpty: true }}
+          >
+            <MenuItem value="" disabled>
+              <Box component="span" sx={{ color: "text.disabled" }}>Set status…</Box>
+            </MenuItem>
+            <MenuItem value="VALIDATED">Validate</MenuItem>
+            <MenuItem value="REJECTED">Reject</MenuItem>
+            <MenuItem value="DEREGISTERED">Deregister</MenuItem>
+            <MenuItem value="PENDING">Reset to pending</MenuItem>
+          </TextField>
+          <Button
+            size="small"
+            variant="contained"
+            color="primary"
+            startIcon={<CheckCircleIcon sx={{ fontSize: 16 }} />}
+            disabled={!bulkStatus || bulkBusy}
+            onClick={() => void runBulkValidate()}
+          >
+            Apply
+          </Button>
+        </Stack>
+      )}
+
+      {canDelete && (
+        <Button
+          size="small"
+          variant="outlined"
+          color="error"
+          startIcon={<DeleteIcon sx={{ fontSize: 16 }} />}
+          disabled={bulkBusy}
+          onClick={() => setBulkDeleteOpen(true)}
+          sx={{ bgcolor: "background.paper" }}
+        >
+          Delete selected
+        </Button>
+      )}
+
+      <Box sx={{ flex: 1 }} />
+
+      <Button
+        size="small"
+        color="inherit"
+        startIcon={<CloseIcon sx={{ fontSize: 14 }} />}
+        disabled={bulkBusy}
+        onClick={() => setSelection([])}
+      >
+        Clear selection
+      </Button>
+    </>
+  );
 
   return (
     <>
       <PageHeader title="Farmers" subtitle="Beneficiaries verified under farmer groups." />
 
-      <Box
-        sx={{
-          mb: 1.5,
-          px: 2,
-          py: 1,
-          borderRadius: 2,
-          border: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
-        }}
-      >
-        <FilterChips
-          filters={FILTERS}
-          value={filters}
-          onChange={setFilters}
-          caption={filteredCaption}
-        />
-        <PlaceFilters value={filters} onChange={setFilters} />
-      </Box>
-
-      {hasSelection && allowBulk && (
-        <Box
-          sx={{
-            mb: 1.5,
-            px: 2,
-            py: 1.25,
-            borderRadius: 2,
-            border: 1,
-            borderColor: "primary.light",
-            bgcolor: "rgba(0,110,182,0.06)",
-            display: "flex",
-            alignItems: "center",
-            gap: 1.5,
-            flexWrap: "wrap",
-          }}
-        >
-          <Typography sx={{ fontSize: 13, fontWeight: 700, color: "primary.dark", flexShrink: 0 }}>
-            {selectionIds.length} selected
-          </Typography>
-
-          {canValidate && (
-            <Stack direction="row" alignItems="center" gap={1}>
-              <TextField
-                select
-                size="small"
-                value={bulkStatus}
-                onChange={(e) => setBulkStatus(e.target.value as ValidationStatus | "")}
-                hiddenLabel
-                placeholder="Set status…"
-                sx={{ minWidth: 160, bgcolor: "background.paper" }}
-                SelectProps={{ displayEmpty: true }}
-              >
-                <MenuItem value="" disabled>
-                  <Box component="span" sx={{ color: "text.disabled" }}>Set status…</Box>
-                </MenuItem>
-                <MenuItem value="VALIDATED">Validate</MenuItem>
-                <MenuItem value="REJECTED">Reject</MenuItem>
-                <MenuItem value="DEREGISTERED">Deregister</MenuItem>
-                <MenuItem value="PENDING">Reset to pending</MenuItem>
-              </TextField>
-              <Button
-                size="small"
-                variant="contained"
-                color="primary"
-                startIcon={<CheckCircleIcon sx={{ fontSize: 16 }} />}
-                disabled={!bulkStatus || bulkBusy}
-                onClick={() => void runBulkValidate()}
-              >
-                Apply
-              </Button>
-            </Stack>
-          )}
-
-          {canDelete && (
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              startIcon={<DeleteIcon sx={{ fontSize: 16 }} />}
-              disabled={bulkBusy}
-              onClick={() => setBulkDeleteOpen(true)}
-              sx={{ bgcolor: "background.paper" }}
-            >
-              Delete selected
-            </Button>
-          )}
-
-          <Box sx={{ flex: 1 }} />
-
-          <Button
-            size="small"
-            color="inherit"
-            startIcon={<CloseIcon sx={{ fontSize: 14 }} />}
-            disabled={bulkBusy}
-            onClick={() => setSelection([])}
-          >
-            Clear selection
-          </Button>
-        </Box>
-      )}
-
       <ResourceTable
         rows={rows}
         columns={columns}
         loading={loading}
+        bulkBar={hasSelection && allowBulk ? bulkBar : undefined}
+        filterBar={
+          <ActiveFilters
+            filters={FILTERS}
+            value={filters}
+            onChange={setFilters}
+            labels={PLACE_FILTER_LABELS}
+            describe={placeName}
+            caption={filteredCaption}
+          />
+        }
         getRowId={(row) => row.id}
         checkboxSelection={allowBulk}
         rowSelectionModel={selection}
@@ -630,6 +609,9 @@ export default function FarmersListPage() {
             searchPlaceholder="Search by name, national ID, code, phone, group…"
             actions={
               <>
+                <FilterButton filters={FILTERS} value={filters} onChange={setFilters} childrenLabel="Place">
+                  <PlaceFilters value={filters} onChange={setFilters} stacked />
+                </FilterButton>
                 {can("farmers.export") && (
                   <ExportButton
                     onExport={() => exportFarmersCsv({ search: search.trim() || undefined, ...filters })}

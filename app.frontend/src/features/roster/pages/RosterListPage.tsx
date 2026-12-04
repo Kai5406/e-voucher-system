@@ -17,10 +17,9 @@ import PageHeader from "../../../components/resource/PageHeader";
 import ListToolbar from "../../../components/resource/ListToolbar";
 import ResourceTable from "../../../components/resource/ResourceTable";
 import EmptyState from "../../../components/resource/EmptyState";
-import FilterChips, {
-  type FilterDef,
-} from "../../../components/resource/FilterChips";
-import PlaceFilters from "../../../components/resource/PlaceFilters";
+import type { FilterDef } from "../../../components/resource/FilterChips";
+import PlaceFilters, { PLACE_FILTER_LABELS, usePlaceName } from "../../../components/resource/PlaceFilters";
+import { ActiveFilters, FilterButton } from "../../../components/resource/TableFilters";
 import ExportButton from "../../../components/resource/ExportButton";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
@@ -79,6 +78,7 @@ export default function RosterListPage() {
   // and closed, a reload, or a shared link lands on the same rows.
   const { search, setSearch, filters, setFilters, paginationModel, setPaginationModel } = useListUrlState(25);
 
+  const placeName = usePlaceName();
   const [importOpen, setImportOpen] = useState(false);
   const [openRow, setOpenRow] = useState<RosterEntry | null>(null);
 
@@ -301,15 +301,17 @@ export default function RosterListPage() {
 
       {progress && <ProgressStrip progress={progress} />}
 
-      <FilterChips
-        filters={FILTERS}
-        value={filters}
-        onChange={setFilters}
-        caption={`${rowCount.toLocaleString()} rows`}
-      />
-      <PlaceFilters value={filters} onChange={setFilters} foParam="source_fo_code" />
-
       <ResourceTable<RosterEntry>
+        filterBar={
+          <ActiveFilters
+            filters={FILTERS}
+            value={filters}
+            onChange={setFilters}
+            labels={PLACE_FILTER_LABELS}
+            describe={placeName}
+            caption={`${rowCount.toLocaleString()} rows`}
+          />
+        }
         rows={rows}
         columns={columns}
         getRowId={(row) => row.id}
@@ -326,7 +328,11 @@ export default function RosterListPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Name, national ID, serial or FO…"
             actions={
-              can("roster.export") ? (
+              <>
+                <FilterButton filters={FILTERS} value={filters} onChange={setFilters} childrenLabel="Place">
+                  <PlaceFilters value={filters} onChange={setFilters} foParam="source_fo_code" stacked />
+                </FilterButton>
+                {can("roster.export") && (
                 <ExportButton
                   onExport={() => {
                     const { needs_attention, ...rest } = filters;
@@ -338,7 +344,8 @@ export default function RosterListPage() {
                   }}
                   successMessage="Beneficiary list exported. Check your downloads."
                 />
-              ) : null
+                )}
+              </>
             }
           />
         }
