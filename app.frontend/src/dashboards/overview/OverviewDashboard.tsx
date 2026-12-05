@@ -1,74 +1,114 @@
-import { useEffect, useState } from "react";
-import { Grid } from "@mui/material";
-import { BarChart, GaugeChart, PieChart } from "../../components/charts";
+import { Alert, Grid, Skeleton } from "@mui/material";
+import {
+  BarChart,
+  SegmentedBar,
+  VALIDATION_MEANING,
+  VOUCHER_MEANING,
+  toneForShare,
+} from "../../components/charts";
 import StatCard from "../components/StatCard";
 import ChartCard from "../components/ChartCard";
-import { getBreakdowns, getStats, type Stats, type StatsBreakdowns } from "../api";
-
-const VOUCHER_STATUS_ORDER = ["ISSUED", "REDEEMED", "CANCELLED", "EXPIRED"] as const;
+import GenderSplit from "../components/GenderSplit";
+import { count, percent, segmentsFrom, useProgrammeStats } from "../useProgrammeStats";
 
 export default function OverviewDashboard() {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [breakdowns, setBreakdowns] = useState<StatsBreakdowns | null>(null);
+  const { stats, breakdowns, error } = useProgrammeStats();
+  if (error) return <Alert severity="error">{error}</Alert>;
 
-  useEffect(() => {
-    void Promise.all([getStats(), getBreakdowns()]).then(([s, b]) => {
-      setStats(s);
-      setBreakdowns(b);
-    });
-  }, []);
+  const validated = breakdowns?.validation_status.VALIDATED ?? 0;
+  const farmers = stats?.registered_farmers ?? 0;
+  const issued = stats?.vouchers_issued ?? 0;
+  const redeemed = stats?.vouchers_redeemed ?? 0;
+  const rate = stats?.redemption_rate ?? 0;
 
-  const voucherStatusData = breakdowns
-    ? VOUCHER_STATUS_ORDER.filter((k) => (breakdowns.voucher_status[k] ?? 0) > 0).map((k) => ({
-        label: k.charAt(0) + k.slice(1).toLowerCase(),
-        value: breakdowns.voucher_status[k] ?? 0,
-      }))
-    : [];
-
-  const districtData = breakdowns
-    ? {
-        categories: breakdowns.groups_by_district.map((d) => d.district),
-        series: [{ name: "Groups", data: breakdowns.groups_by_district.map((d) => d.count) }],
-      }
-    : { categories: [], series: [] };
+  const districts = [...(breakdowns?.groups_by_district ?? [])].sort((a, b) => b.count - a.count);
 
   return (
     <Grid container spacing={2}>
-      <Grid item xs={12} sm={6} md={3}>
-        <StatCard label="Registered Farmers" value={stats?.registered_farmers ?? "—"} />
+      <Grid item xs={12} sm={6} lg={3}>
+        <StatCard
+          label="Farmers registered"
+          value={count(stats?.registered_farmers)}
+          hint={stats && breakdowns ? `${validated.toLocaleString()} validated · ${percent(validated, farmers)}%` : undefined}
+          to="/farmers"
+        />
       </Grid>
-      <Grid item xs={12} sm={6} md={3}>
-        <StatCard label="Groups Registered" value={stats?.total_groups ?? "—"} />
+      <Grid item xs={12} sm={6} lg={3}>
+        <StatCard label="Groups" value={count(stats?.total_groups)} hint="Clubs, cooperatives and FOs" to="/groups" />
       </Grid>
-      <Grid item xs={12} sm={6} md={3}>
-        <StatCard label="Vouchers Issued" value={stats?.vouchers_issued ?? "—"} />
+      <Grid item xs={12} sm={6} lg={3}>
+        <StatCard
+          label="Vouchers issued"
+          value={count(stats?.vouchers_issued)}
+          hint={stats ? `${Math.max(0, issued - redeemed).toLocaleString()} not yet redeemed` : undefined}
+          to="/vouchers"
+        />
       </Grid>
-      <Grid item xs={12} sm={6} md={3}>
-        <StatCard label="Vouchers Redeemed" value={stats?.vouchers_redeemed ?? "—"} />
+      <Grid item xs={12} sm={6} lg={3}>
+        <StatCard
+          label="Redemption rate"
+          value={stats ? `${rate}%` : null}
+          tone={stats ? toneForShare(rate, { good: 80, warning: 40 }) : undefined}
+          meter={stats ? rate : undefined}
+          hint={stats ? `${redeemed.toLocaleString()} of ${issued.toLocaleString()} vouchers` : undefined}
+          to="/redemptions"
+        />
       </Grid>
 
-      <Grid item xs={12} md={4}>
-        <ChartCard title="Redemption rate" subtitle="Across all issued vouchers.">
-          <GaugeChart
-            value={stats?.redemption_rate ?? 0}
-            label="Redeemed of issued"
-            thresholds={{ warning: 40, danger: 20 }}
-          />
+      <Grid item xs={12} md={6}>
+        <ChartCard title="Vouchers by status" subtitle="Where every issued voucher is in its life.">
+          {breakdowns ? (
+            <SegmentedBar ariaLabel="Vouchers by status" segments={segmentsFrom(breakdowns.voucher_status, VOUCHER_MEANING)} />
+          ) : (
+            <Skeleton variant="rounded" height={160} />
+          )}
         </ChartCard>
       </Grid>
-      <Grid item xs={12} md={4}>
-        <ChartCard title="Voucher status" subtitle="Lifecycle breakdown.">
-          <PieChart data={voucherStatusData} donut height={240} />
+      <Grid item xs={12} md={6}>
+        <ChartCard title="Farmers by validation" subtitle="The community validation pipeline.">
+          {breakdowns ? (
+            <SegmentedBar
+              ariaLabel="Farmers by validation"
+              segments={segmentsFrom(breakdowns.validation_status, VALIDATION_MEANING)}
+            />
+          ) : (
+            <Skeleton variant="rounded" height={160} />
+          )}
         </ChartCard>
       </Grid>
-      <Grid item xs={12} md={4}>
-        <ChartCard title="Groups by district" subtitle="Registered groups across SAPP II districts.">
-          <BarChart
-            series={districtData.series}
-            categories={districtData.categories}
-            horizontal
-            height={240}
-          />
+
+      <Grid item xs={12} md={6}>
+        <ChartCard title="Registered farmers by gender" subtitle="Everybody on the register.">
+          {breakdowns ? (
+            <GenderSplit counts={breakdowns.farmers_by_gender} ariaLabel="Registered farmers by gender" />
+          ) : (
+            <Skeleton variant="rounded" height={180} />
+          )}
+        </ChartCard>
+      </Grid>
+      <Grid item xs={12} md={6}>
+        <ChartCard title="Collected by gender" subtitle="People who have collected all or part of a voucher.">
+          {breakdowns ? (
+            <GenderSplit counts={breakdowns.redeemed_by_gender} ariaLabel="Collected by gender" />
+          ) : (
+            <Skeleton variant="rounded" height={180} />
+          )}
+        </ChartCard>
+      </Grid>
+
+      <Grid item xs={12}>
+        <ChartCard title="Groups by district" subtitle="Registered groups, largest first.">
+          {breakdowns ? (
+            <BarChart
+              ariaLabel="Groups by district"
+              horizontal
+              height={Math.max(140, districts.length * 32 + 52)}
+              categories={districts.map((d) => d.district)}
+              series={[{ name: "Groups", data: districts.map((d) => d.count) }]}
+            />
+          ) : (
+            <Skeleton variant="rounded" height={220} />
+          )}
         </ChartCard>
       </Grid>
     </Grid>

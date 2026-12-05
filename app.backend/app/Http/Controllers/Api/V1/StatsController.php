@@ -93,8 +93,25 @@ class StatsController extends Controller
             }
         }
 
+        // Gender, for IFAD's targeting: everybody registered, and the people
+        // who have collected (all or part of a voucher). People, not
+        // vouchers, so a farmer with two vouchers counts once.
+        $byGender = fn ($query): array => $query
+            ->selectRaw('gender, COUNT(*) as count')
+            ->groupBy('gender')
+            ->pluck('count', 'gender')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+
+        $farmersByGender = $byGender(Farmer::query());
+        $redeemedByGender = $byGender(
+            Farmer::query()->whereHas('vouchers', fn ($v) => $v->whereIn('status', ['REDEEMED', 'PARTIALLY_REDEEMED']))
+        );
+
         return response()->json([
             'data' => [
+                'farmers_by_gender' => $farmersByGender,
+                'redeemed_by_gender' => $redeemedByGender,
                 'voucher_status' => $voucherStatus,
                 'voucher_types' => $voucherTypes,
                 'groups_by_district' => $groupsByDistrict,

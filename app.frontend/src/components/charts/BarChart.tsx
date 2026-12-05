@@ -27,7 +27,8 @@ export default function BarChart({
   }));
 
   const showLegend = series.length > 1;
-  const axis = { scaleType: "band" as const, data: categories };
+  // Thin bars with air between them; a full band reads as a block.
+  const axis = { scaleType: "band" as const, data: categories, categoryGapRatio: 0.45, barGapRatio: 0.15 };
 
   return (
     <Box aria-label={ariaLabel} sx={{ width: "100%" }}>
@@ -52,6 +53,7 @@ export default function BarChart({
             itemMarkWidth: 10,
             itemMarkHeight: 10,
             padding: 0,
+            labelStyle: { fontSize: 12.5, fontWeight: 600 },
           },
         }}
         sx={sx}

@@ -6,7 +6,11 @@ import { theme } from "../../theme";
 import VerificationDashboard from "../../dashboards/verification/VerificationDashboard";
 import * as dashboardsApi from "../../dashboards/api";
 
-vi.mock("../../components/charts", () => ({ BarChart: () => null }));
+// The grid chart needs a real layout; the rest of the chart kit renders as is.
+vi.mock("../../components/charts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../components/charts")>()),
+  BarChart: () => null,
+}));
 
 const balaka = {
   district_id: "d-1",
@@ -49,5 +53,8 @@ describe("Verification dashboard", () => {
     expect(screen.getByText("5,012 of 10,024 lines")).toBeInTheDocument();
     expect(screen.getByText("310 today")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the list" }).getAttribute("href")).toBe("/farmers?f_on_list=to_check");
+    // The list breakdown says what each colour means, in words.
+    expect(screen.getByRole("img", { name: /Verified people against the PMU list: On the list 5,012/ })).toBeInTheDocument();
+    expect(screen.getByText("Not on the list")).toBeInTheDocument();
   });
 });

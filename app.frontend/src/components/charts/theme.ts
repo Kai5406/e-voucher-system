@@ -1,22 +1,21 @@
 import type { SxProps, Theme } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 
+/** Series colours in a fixed order, tested for colour-blind separation. */
+const SLOTS = {
+  light: ["#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
+  dark: ["#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
+};
+
 /**
- * Maps the MUI theme palette to an ordered chart palette. Series without an
- * explicit `color` get assigned colors from this list in order.
+ * Colours for series that are only identity (package types, a second line).
+ * Slot 1 is the office's own main colour; the rest follow a fixed order and
+ * are never cycled. A series that means good or bad takes a status tone from
+ * `status.ts` instead, never one of these.
  */
 export function useChartPalette(): string[] {
   const theme = useTheme();
-  return [
-    theme.palette.primary.main,
-    theme.palette.secondary.main,
-    theme.palette.primary.light,
-    theme.palette.warning.main,
-    theme.palette.error.main,
-    theme.palette.success.light ?? theme.palette.success.main,
-    theme.palette.primary.dark,
-    "#5d6f62",
-  ];
+  return [theme.palette.primary.main, ...SLOTS[theme.palette.mode]];
 }
 
 const BODY_FONT = '"Manrope", "Albert Sans", sans-serif';
@@ -40,7 +39,9 @@ export function useChartStyles() {
 
   const tickColor = theme.palette.text.secondary;
   const axisColor = theme.palette.divider;
-  const gridColor = "rgba(15, 23, 42, 0.06)";
+  // Solid hairlines one step off the surface: a dashed grid reads as a
+  // projection or a threshold, not as a grid.
+  const gridColor = theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.07)" : "rgba(15, 23, 42, 0.07)";
 
   const sx: SxProps<Theme> = {
     fontFamily: BODY_FONT,
@@ -67,7 +68,6 @@ export function useChartStyles() {
     "& .MuiChartsGrid-line": {
       stroke: gridColor,
       strokeWidth: 1,
-      strokeDasharray: "3 4",
     },
 
     "& .MuiChartsLegend-mark": { rx: 2, ry: 2 },

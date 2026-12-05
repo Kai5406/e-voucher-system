@@ -8,6 +8,7 @@ export default function PieChart({
   donut = false,
   height = 280,
   showLegend = true,
+  outerRadius = 112,
   valueFormatter,
   ariaLabel,
   engineProps,
@@ -38,8 +39,8 @@ export default function PieChart({
         series={[
           {
             data: muiData,
-            innerRadius: donut ? 68 : 0,
-            outerRadius: 112,
+            innerRadius: donut ? Math.round(outerRadius * 0.66) : 0,
+            outerRadius,
             paddingAngle: donut ? 2 : 1,
             cornerRadius: donut ? 6 : 2,
             arcLabel: undefined,

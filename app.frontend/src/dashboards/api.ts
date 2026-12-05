@@ -14,6 +14,10 @@ export interface DistrictCount {
 }
 
 export interface StatsBreakdowns {
+  /** Everybody registered, by gender (M / F). */
+  farmers_by_gender?: Record<string, number>;
+  /** People who have collected all or part of a voucher, by gender. */
+  redeemed_by_gender?: Record<string, number>;
   voucher_status: Record<string, number>;
   voucher_types: Record<string, number>;
   groups_by_district: DistrictCount[];

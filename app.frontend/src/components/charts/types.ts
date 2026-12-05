@@ -44,6 +44,8 @@ export interface PieChartProps {
   donut?: boolean;
   height?: number;
   showLegend?: boolean;
+  /** Outer radius in px. Default 112; the donut hole is two thirds of it. */
+  outerRadius?: number;
   valueFormatter?: (value: number) => string;
   ariaLabel?: string;
   engineProps?: Record<string, unknown>;
